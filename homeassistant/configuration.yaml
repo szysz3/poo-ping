@@ -1,0 +1,42 @@
+rest:
+  - resource: "http://YOUR_RPI_IP:8000/api/pooping"
+    scan_interval: 300
+    sensor:
+      - name: "PooPing Fill Level"
+        unique_id: pooping_fill_percent
+        value_template: "{{ value_json.fill_percent }}"
+        unit_of_measurement: "%"
+        icon: mdi:gauge
+        state_class: measurement
+        availability_template: "{{ value_json.fill_percent is not none }}"
+
+      - name: "PooPing Distance"
+        unique_id: pooping_distance_mm
+        value_template: "{{ value_json.distance_mm }}"
+        unit_of_measurement: "mm"
+        device_class: distance
+        state_class: measurement
+        availability_template: "{{ value_json.distance_mm is not none }}"
+
+      - name: "PooPing Battery Voltage"
+        unique_id: pooping_battery_v
+        value_template: "{{ value_json.battery_v }}"
+        unit_of_measurement: "V"
+        device_class: voltage
+        state_class: measurement
+        availability_template: "{{ value_json.battery_v is not none }}"
+
+      - name: "PooPing Battery Level"
+        unique_id: pooping_battery_percent
+        value_template: "{{ value_json.battery_percent }}"
+        unit_of_measurement: "%"
+        device_class: battery
+        state_class: measurement
+        availability_template: "{{ value_json.battery_percent is not none }}"
+
+      - name: "PooPing Sensor Status"
+        unique_id: pooping_sensor_status
+        value_template: "{{ value_json.status }}"
+        icon: mdi:TransmissionTower
+        json_attributes:
+          - last_update

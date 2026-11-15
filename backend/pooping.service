@@ -1,0 +1,15 @@
+[Unit]
+Description=PooPing LoRa REST Backend
+After=network.target
+
+[Service]
+User=pi
+WorkingDirectory=/opt/pooping
+Environment="SERIAL_PORT=/dev/ttyUSB0"
+Environment="STATE_FILE=/opt/pooping/last_state.json"
+ExecStart=/opt/pooping/venv/bin/uvicorn pooping_backend:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

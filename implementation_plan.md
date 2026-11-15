@@ -1,0 +1,242 @@
+# PooPing Implementation Documentation: Battery-Powered Septic Tank Level Sensor (LoRa 868.125 MHz + RPi REST + Home Assistant)
+
+## 1. Bill of Materials and System Architecture
+
+**PooPing** consists of an autonomous ultrasonic measurement node mounted on the septic tank lid and a receiving station running on a Raspberry Pi. Using a $2500\text{ mAh}$ Li-Po battery with measurements taken every $3\text{ hours}$ provides approximately $11\text{ to }16\text{ months}$ of operation, accounting for cell capacity loss in winter.
+
+### Core Components (First Batch – On Desk)
+
+| Component | SKU / Part No. | Role in System | Technical Notes |
+| :--- | :--- | :--- | :--- |
+| Feather 32u4 RFM95 | ADA-13280 | Microcontroller & radio | Requires soldering a U.FL connector |
+| Pololu 2810 MOSFET | PLL-04852 | Sensor power cutoff | Mechanical slide switch set permanently to OFF |
+| DFRobot SEN0311 | A02YYUW | Ultrasonic distance measurement | Dead zone $\approx 30\text{ mm}$; body $63.1 \times 29.5 \times 12.6\text{ mm}$ ($84.2\text{ mm}$ with ears, $75.9\text{ mm}$ hole pitch, $19.0\text{ mm}$ overall depth) |
+| Akyga Li-Po $2500\text{ mAh}$ | AKY0156 | Primary power source | $87.5 \times 51.0 \times 5.2\text{ mm}$; requires changing plug to JST PH $2.0$ |
+| JST PH $2.0$ Cable | cabJSTph2p | Feather power plug | Polarity verification required before plugging in |
+| Capacitors $100\ \mu\text{F}$ & $100\text{ nF}$ | PAS-00898 / 00210 | Current spike buffering | $2\times 100\ \mu\text{F}$ electrolytic (polarized!) + $2\times 100\text{ nF}$ ceramic |
+| ProtoBoard | DFR-15088 | Base board $78 \times 58\text{ mm}$ | M3 mounting hole spacing: $76 \times 56\text{ mm}$ |
+| u.FL-SMA Pigtail & Antenna | ANT0004 | $868\text{ MHz}$ RF path | Mounted in the $+X$ wall of the 3D enclosure |
+| SB Components 26579 | USB LoRa Dongle | Receiver on Raspberry Pi | SX126x UART DTU (Channel $18 = 868.125\text{ MHz}$) |
+
+### Mounting Hardware (Second Batch – Botland Order)
+
+* **U.FL SMD Antenna Connector (UCC-03865):** $2\text{ pcs}$ ($1$ used on the Feather antenna pads, $1$ spare).
+* **Female Pin Header $1 \times 40$ $2.54\text{ mm}$ (JUS-20029):** cut into $16\text{-pin}$, $12\text{-pin}$ (Feather), and $4\text{-pin}$ (Pololu) sockets.
+* **Screw Terminal Block ARK $2.54\text{ mm}$ 2-pin (KAB-09443):** $2\text{ pcs}$ joined into a 4-pin block for connecting the SEN0311 cable.
+* **Brass Threaded Heat-Set Inserts M3 (JUS-22039):** $10\text{ pcs}$ used ($4$ enclosure lid corners + $4$ PCB support corbels + $2$ SEN0311 bracket ear bosses).
+* **IP68 M12 Waterproof Cable Gland (KAB-08513):** seals the $\varnothing 4\text{ mm}$ sensor cable pass-through in the $+X$ enclosure wall.
+
+### Fasteners, Sealing & Shop Supplies Checklist
+
+* **A2 / A4 Stainless Steel M3 Screws & Washers:**
+  * **$4\times \text{M3} \times 10\text{ mm}$ socket-head cap screws + $4\times \text{M3}$ washers** (to bolt the heavy-duty lid to the enclosure).
+  * **$4\times \text{M3} \times 6\text{ mm}$ screws** (to secure the $78 \times 58\text{ mm}$ ProtoBoard onto the 4 internal corbels).
+  * **$2\times \text{M3} \times 8\text{ mm}$ screws + $2\times \text{M3}$ washers** (to secure the SEN0311's mounting ears onto `sen0311_bracket`).
+* **Concrete Mounting Hardware for `sen0311_bracket`:**
+  * **$2\times 5 \times 55\text{ mm}$ (or $5 \times 60\text{ mm}$) A2/A4 stainless steel screws + M5 washers + $2\times 8 \times 40\text{ mm}$ nylon wall plugs** (e.g., Fischer Duopower) to bolt the $28\text{ mm}$-tall bracket standoffs under the concrete lid.
+* **Lid Gasket & Corrosion Protection:**
+  * **$\varnothing 2.4\text{ mm}$ NBR/EPDM O-ring cord** ($\approx 38\text{ cm}$ length, cut with a $45^\circ$ scarf joint and bonded with cyanoacrylate), **OR** print the included `printable_tpu_gasket()` module in TPU 95A, **OR** fill the top-rim groove with neutral-cure sanitary silicone and let cure before closing.
+  * **Conformal coating** (e.g., Plastik 70 acrylic spray) or **neutral-cure sanitary silicone** to coat the bottom copper traces of the ProtoBoard against $\text{H}_2\text{S}$ gas.
+  * **Closed-cell PE/neoprene foam** ($3\text{–}5\text{ mm}$ thick) to line the battery bay around the Akyga Li-Po pouch.
+
+---
+
+## 2. Six Critical Technical Risks & Edge Cases Solved
+
+1. **Phantom Powering via UART Lines:** The SEN0311 draws $8\text{ to }15\text{ mA}$ when idle. Cutting `VCC` alone with the Pololu 2810 switch is insufficient because an active `Serial1` port on the Feather holds `TX1` (`D1`) at $3.3\text{ V}$, back-powering the sensor through its internal ESD diodes. Before turning off the Pololu switch (`D5 = LOW`), [`pooping_node.ino`](firmware/pooping_node/pooping_node.ino) calls `Serial1.end()` and sets pins `0` and `1` to high-impedance `INPUT`.
+2. **Reverse Battery Polarity:** The Feather 32u4 has **no reverse-polarity protection** on its `JST BAT` jack. Before plugging in the soldered `cabJSTph2p` lead, match the red/black wires against the `+` and `-` silkscreen markings next to the Feather's JST socket and verify with a multimeter.
+3. **Never Transmit Without an Antenna:** Powering up the RFM95 transmitter or the SB Components 26579 dongle without an $868\text{ MHz}$ antenna attached can permanently damage the RF power amplifier via reflected VSWR. For Phase 1 bench testing before soldering the U.FL SMD jack, solder an $82\text{ mm}$ quarter-wave wire into the `ANT` through-hole pad.
+4. **Channel Frequency & Protocol Alignment (`868.125 MHz` vs `868.100 MHz`):**
+   * `RadioHead` prepends proprietary headers, so the Feather uses `arduino-LoRa` (Sandeep Mistry) to emit raw LoRa frames.
+   * The **SB Components 26579** USB dongle uses an onboard UART-to-LoRa controller whose discrete channels follow $\text{Freq} = 850.125\text{ MHz} + \text{CH} \times 1.0\text{ MHz}$. Channel `18` (`0x12`) is **$868.125\text{ MHz}$** (not $868.100\text{ MHz}$). Both sides are aligned to **$868.125\text{ MHz}$** (`868125E3`), $\text{SF9}$, $\text{BW }125\text{ kHz}$, $\text{CR }4/5$, $\text{SyncWord }0\text{x}12$.
+5. **Cold-Weather Li-Po Sag & Electrolytic Capacitor Polarity:**
+   * At $-15^\circ\text{C}$, Li-Po internal resistance increases sharply. Two $100\ \mu\text{F}$ electrolytic + $100\text{ nF}$ ceramic capacitor pairs (one across Feather `BAT`/`GND`, one across Pololu `VOUT`/`GND`) buffer the $\sim 130\text{ mA}$ LoRa TX bursts and ultrasonic pings.
+   * **Edge Case:** Always connect the negative (`-`) stripe of the $100\ \mu\text{F}$ electrolytic capacitors to `GND`, and bend their leads $90^\circ$ so the capacitor cans lie **horizontally** against the ProtoBoard to clear the enclosure lid.
+6. **Non-Destructive SEN0311 JST Plug Extraction & Averaging Mode Safety:**
+   * Instead of cutting off the SEN0311's white 4-pin JST PH 2.0 connector, use a needle or hobby knife tip to lift the 4 tiny plastic locking tabs and slide the factory-crimped metal pins out of the housing. Feed the cable through the M12 gland and clamp the metal crimp pins directly into the 4-pin ARK screw terminal (`KAB-09443`)—the factory crimps act as miniature ferrules so the screws do not sever the thin copper strands.
+   * Because the SEN0311's `RX` (mode-select) pin has an internal pull-up resistor that defaults to Processed/Averaged mode when floating, `ARK pin 3` (`Yellow` or `Blue` wire) is parked on an **isolated (unconnected) ProtoBoard pad**, preventing any chance of shorting `VOUT` if a cable batch swaps `TX`/`RX` wire colors.
+
+---
+
+## 3. ProtoBoard Wiring & Component Layout
+
+### Physical Layout Rules on the $78 \times 58\text{ mm}$ ProtoBoard (`DFR-15088`)
+
+1. **Feather Orientation:** Position the Feather 32u4 sockets so the **U.FL antenna pad points toward the $+X$ edge** of the board (the side of the enclosure with the SMA bulkhead hole and M12 cable gland). This allows the short U.FL-to-SMA pigtail (`ANT0004`) to reach the $+X$ wall with a gentle, strain-free curve.
+2. **ARK Terminal Block Position:** Solder the 4-pin ARK terminal block (`KAB-09443`) along the $+X$ edge of the ProtoBoard with its wire openings facing $+X$ (toward the M12 cable gland).
+3. **Pololu 2810 Slide Switch:** Set the mechanical slide switch on the Pololu 2810 permanently to **OFF**.
+
+### Complete Point-to-Point Wiring Table
+
+| Source Point | Destination Point | Connection Purpose |
+| :--- | :--- | :--- |
+| Li-Po Battery `+` / `-` | Feather `JST BAT` connector | Primary system power |
+| $100\ \mu\text{F}$ (`+` to `BAT`, `-` to `GND`) + $100\text{ nF}$ | Feather `BAT` and `GND` pins | Spike buffering during LoRa transmission |
+| Feather pin `3V` ($3.3\text{ V}$) | Pololu 2810 pin `VIN` | MOSFET switch input power |
+| Feather pin `GND` | Pololu `GND` + ARK pin `2` (Black) | Common ground for system and sensor |
+| Feather pin `D5` | Pololu 2810 pin `ON` | Digital sensor power control (`HIGH` = ON) |
+| Pololu 2810 pin `VOUT` | ARK pin `1` (Red) | Switched $3.3\text{ V}$ power to SEN0311 `VCC` |
+| Isolated ProtoBoard pad (No Connect) | ARK pin `3` (Yellow / Blue `RX`) | Parked floating (internal pull-up enables Averaging Mode) |
+| $100\ \mu\text{F}$ (`+` to `VOUT`, `-` to `GND`) + $100\text{ nF}$ | Pololu `VOUT` and `GND` pins | Power filtering during ultrasonic ping |
+| Feather pin `0` (`RX1`) | ARK pin `4` (White / Green `TX`) | UART $9600\text{ bps}$ measurement frame reception |
+
+---
+
+## 4. Complete Step-by-Step Build, Flash & Deployment Guide
+
+### Phase 1: Bench Prototyping & 3D Printing (Before Botland Delivery)
+
+1. **Start the 3D Print on Bambu Lab A1:**
+   * Open [`case.scad`](case.scad) in OpenSCAD (with `part_to_render = "all"`), press **F6 (Render)**, export as `.stl`, import into **Bambu Studio**, click **Split to Objects**, and print in PETG using the settings in Section 8.
+   * *Optional:* If printing the gasket instead of using $\varnothing 2.4\text{ mm}$ O-ring cord, render `part_to_render = "gasket"` and print in **TPU 95A**.
+2. **Prepare & Charge the Li-Po Battery:**
+   * Plug the unweighted `cabJSTph2p` pigtail into the Feather's `JST BAT` jack and verify which wire aligns with the `+` marking on the Feather PCB.
+   * Cut the factory plug off the Akyga `AKY0156` battery **one wire at a time** (never cut both together!).
+   * Slide heat-shrink tubing onto the wires, solder red-to-`+` and black-to-`-`, shrink the tubing, verify voltage and polarity with a multimeter, and plug into the Feather with a Micro-USB cable attached to charge the cell.
+3. **Solder Male Headers & Temporary Bench Antenna:**
+   * Solder the male pin headers to the Feather 32u4 and Pololu 2810.
+   * Solder an $82\text{ mm}$ solid-core wire vertically into the round `ANT` through-hole on the Feather (keep the 3 adjacent SMD pads for the U.FL connector completely clean of solder).
+4. **Configure Arduino IDE & Flash Bench Firmware:**
+   * In Arduino IDE *Preferences*, add `https://adafruit.github.io/arduino-board-index/package_adafruit_index.json` and install **Adafruit AVR Boards** via Boards Manager.
+   * Install the **LoRa** (by Sandeep Mistry) and **Low-Power** (by Rocket Scream) libraries.
+   * Open [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino), temporarily set `SLEEP_CYCLES = 2` ($\approx 16\text{ s}$ cycle), select **Adafruit Feather 32u4**, and upload.
+   * **Visual Diagnostic Check:** On boot, the Feather's red LED (`D13`) stays solid ON for $5\text{ seconds}$ (the USB re-flashing window), turns OFF, and then **blinks twice** to confirm the RFM95 radio initialized at $868.125\text{ MHz}$. (If it blinks 5 times rapidly in a loop, the radio failed to initialize).
+5. **Configure the SB Components 26579 USB Dongle & Test End-to-End Link:**
+   * Screw the $868\text{ MHz}$ antenna onto the **SB Components 26579** dongle **before** plugging it into USB.
+   * Set the dongle's onboard jumper to **Configuration Mode**, open the configuration utility (`sbcshop/Usb_To_LoRa_Dongle_Software`), and configure:
+     * **Channel:** `18` ($850.125 + 18 \times 1.0 = 868.125\text{ MHz}$)
+     * **UART Baud Rate:** `9600 bps`, `8N1`
+     * **Air Data Rate:** `2.4 kbps`
+     * **Mode:** `Transparent Transmission`
+   * Move the jumper back to **Normal Mode**, unplug and replug the dongle, and verify on the Raspberry Pi (`minicom -D /dev/ttyUSB0 -b 9600` or running [`backend/pooping_backend.py`](backend/pooping_backend.py)) that JSON packets like `{"d":1240,"v":4.12}` arrive every $16\text{ seconds}$.
+   * Once verified, change `SLEEP_CYCLES` back to `1350` ($3\text{ hours}$) in [`pooping_node.ino`](firmware/pooping_node/pooping_node.ino) and re-upload (press **RESET** once to enter the 5-second upload window).
+
+### Phase 2: Final Hardware Assembly (After Botland Delivery)
+
+1. **Install M3 Brass Heat-Set Inserts (`JUS-22039`):**
+   * Set your soldering iron to $210^\circ\text{C}\text{–}220^\circ\text{C}$.
+   * Press **4 inserts** into the top corner bosses of `main_enclosure`, **4 inserts** into the wall-anchored $45^\circ$ PCB corbels inside `main_enclosure`, and **2 inserts** into the ear-mounting bosses (`75.9 mm` pitch) inside `sen0311_bracket`. Let cool completely.
+2. **Solder the U.FL SMD Connector (`UCC-03865`) on the Feather:**
+   * Desolder the temporary $82\text{ mm}$ wire from the `ANT` through-hole.
+   * Apply flux to the 3 U.FL SMD pads on the Feather, tin one outer `GND` pad, align the U.FL jack with tweezers (making sure the tiny center signal tab faces the signal trace to `ANT`), tack the tinned `GND` pad, then solder the opposite `GND` pad and the center signal pad.
+   * **Mandatory Multimeter Check:** Test continuity between the outer metal ring of the U.FL jack and Feather `GND` (should beep), and between the **center pin of the U.FL jack and `GND`** (**must NOT beep / must be open circuit**).
+3. **Assemble the ProtoBoard (`DFR-15088`, $78 \times 58\text{ mm}$):**
+   * Cut the female header strip (`JUS-20029`) into $16\text{-pin}$, $12\text{-pin}$, and $4\text{-pin}$ sections (sacrifice one pin to the cutter blade on each cut and sand the cut edge smooth).
+   * Solder the sockets, the 4-pin ARK terminal block (`KAB-09443`), the two horizontally-bent $100\ \mu\text{F}$ electrolytic capacitors (check `-` stripe to `GND`!), and the two $100\text{ nF}$ ceramic capacitors onto the ProtoBoard according to Section 3.
+   * Before plugging in the Feather and Pololu modules, verify continuity of all solder joints and confirm no short between `3V`, `BAT`, `VOUT`, and `GND`.
+4. **Verify Deep-Sleep Current Draw:**
+   * Plug the Feather and Pololu 2810 (switch in **OFF** position!) into the ProtoBoard sockets and connect the SEN0311 to the ARK block.
+   * Connect a multimeter in $\mu\text{A}$ mode in series with the battery `+` lead. After the 5-second boot LED window + first measurement ping (~2 seconds), confirm that deep-sleep current drops to **$150\text{–}300\ \mu\text{A}$**.
+5. **Coat the ProtoBoard & Install Hardware into the Enclosure:**
+   * Apply conformal coating or a thin layer of neutral-cure sanitary silicone to the bottom solder side of the ProtoBoard (keep the female sockets and ARK screws clean).
+   * Mount the M12 cable gland (`KAB-08513`) and the SMA bulkhead jack (`ANT0004`) into the $+X$ wall of `main_enclosure`.
+   * Place the Akyga Li-Po battery wrapped in thermal foam into the $92 \times 56\text{ mm}$ floor retention frame at the bottom of `main_enclosure`.
+   * Screw the $78 \times 58\text{ mm}$ ProtoBoard onto the 4 wall-anchored corbels using **$4\times \text{M3} \times 6\text{ mm}$** stainless screws, plug the battery into the Feather, and snap the U.FL pigtail onto the Feather's U.FL jack.
+
+### Phase 3: Septic Tank Installation, RPi Service & Home Assistant
+
+1. **Measure Tank Calibration Constants:**
+   * Measure the vertical distance in millimeters from the bottom face of the sensor under the lid to the empty tank floor (`DIST_EMPTY_MM`, e.g., `2000`) and to the maximum full wastewater level (`DIST_FULL_MM`, e.g., `300`—must be at least $100\text{ mm}$ below the sensor face to stay well outside the $30\text{ mm}$ blind zone).
+2. **Mount the SEN0311 & Bracket Under the Concrete Lid:**
+   * Seat the SEN0311 face-down into `sen0311_bracket` so its two black transducer tips sit flush with the bottom face, its rubber bezels nest inside the counterbores, and its cable exits through the side slot.
+   * Fasten the sensor's rear mounting ears ($75.9\text{ mm}$ pitch) into the bracket's M3 brass inserts using **$2\times \text{M3} \times 8\text{ mm}$** stainless screws + washers.
+   * Drill two $\varnothing 8\text{ mm}$ holes ($100.0\text{ mm}$ center-to-center) on the underside of the concrete lid at least **$15\text{–}20\text{ cm}$ away from the side walls** (so the ultrasonic beam cone does not reflect off the concrete riser wall), insert $8 \times 40\text{ mm}$ wall plugs, and bolt the bracket up with **$2\times 5 \times 55\text{ mm}$** stainless screws + washers.
+3. **Route the Sensor Cable & Seal the Enclosure:**
+   * Slide the 4 metal crimp pins out of the SEN0311's white JST PH 2.0 plastic housing, feed the cable through the M12 gland (`KAB-08513`) with a downward **drip loop** outside the gland, and clamp the 4 wires into the ARK screw terminal (`Pin 1: Red`, `Pin 2: Black`, `Pin 3: Yellow/Blue`, `Pin 4: White/Green`).
+   * Tighten the M12 gland dome nut firmly onto the cable jacket, seat the $\varnothing 2.4\text{ mm}$ O-ring / TPU gasket into the top-rim groove of `main_enclosure`, and bolt `enclosure_lid` down evenly using **$4\times \text{M3} \times 10\text{ mm}$** stainless screws + washers.
+4. **Deploy the Raspberry Pi Backend & Home Assistant Integration:**
+   * Follow Sections 6 and 7 below to start `pooping.service` with your measured `DIST_EMPTY_MM` / `DIST_FULL_MM` values and add the REST sensors in Home Assistant.
+
+---
+
+## 5. Microcontroller Firmware (Adafruit Feather 32u4 RFM95)
+
+Standalone file: [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino)
+
+Key features:
+* **5-Second Boot Window & LED Diagnostics:** Solid red LED (`D13`) for 5 seconds on reset allows effortless USB re-flashing before `USBDevice.detach()` turns off the USB PLL; **2 short blinks** confirm `LoRa.begin(868125E3)` succeeded (5 rapid blinks in a low-power sleep loop indicate radio hardware failure).
+* **3-Sample Median Filter:** Collects 3 checksum-verified UART frames from the SEN0311 and transmits the **median** value, completely rejecting single-ping acoustic reflections.
+* **Pre-Charged ADC Battery Measurement:** Performs a dummy `analogRead(VBAT_PIN)` + $5\text{ ms}$ settling delay after waking the ADC from `powerDown` so the $100\text{ k}\Omega / 100\text{ k}\Omega$ divider reads accurately.
+
+---
+
+## 6. Local REST API Backend on Raspberry Pi
+
+Standalone files:
+* [`backend/pooping_backend.py`](backend/pooping_backend.py)
+* [`backend/pooping.service`](backend/pooping.service)
+
+### Deployment Commands on Raspberry Pi
+
+```bash
+# 1. Create directory and virtual environment
+sudo mkdir -p /opt/pooping
+sudo chown $USER:$USER /opt/pooping
+cp backend/pooping_backend.py /opt/pooping/
+cd /opt/pooping
+python3 -m venv venv
+./venv/bin/pip install fastapi uvicorn pyserial
+
+# 2. Find the persistent USB serial path of the SB Components 26579 dongle
+ls -l /dev/serial/by-id/
+
+# 3. Install and enable the systemd service (edit DIST_EMPTY_MM, DIST_FULL_MM, and SERIAL_PORT if needed)
+sudo cp backend/pooping.service /etc/systemd/system/pooping.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now pooping.service
+
+# 4. Verify the API response
+curl http://localhost:8000/api/pooping
+```
+
+---
+
+## 7. Home Assistant Configuration (`configuration.yaml`)
+
+Standalone file: [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml)
+
+Copy the `rest:` block from [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) into your Home Assistant `configuration.yaml` (replacing `YOUR_RPI_IP` with your Raspberry Pi's IP address), then reload **RESTful Entities** in Home Assistant Developer Tools.
+
+Exposes 5 entities:
+* `sensor.pooping_fill_level` (`%`)
+* `sensor.pooping_distance` (`mm`)
+* `sensor.pooping_battery_voltage` (`V`)
+* `sensor.pooping_battery_level` (`%`)
+* `sensor.pooping_sensor_status` (`ok`, `sensor_error`, `stale`, `waiting_for_first_packet`, plus `last_update` attribute)
+
+---
+
+## 8. 3D Enclosure and Bracket Design for Bambu Lab A1
+
+The **Bambu Lab A1** build plate ($256 \times 256 \times 256\text{ mm}$) fits all three primary parts (main enclosure, heavy-duty lid, and SEN0311 under-lid bracket) in a single print job (`X ∈ [-62.8, +115.0] mm`, `Y ∈ [-90.8, +90.8] mm`), and [`case.scad`](case.scad) also includes an optional printable TPU gasket.
+
+### Generating `.stl` Files for Bambu Studio
+
+1. Download **OpenSCAD** (`openscad.org`) or use the browser-based **MakerWorld Parametric Model Maker**.
+2. Open [`case.scad`](case.scad), select the desired `part_to_render` option (`all`, `enclosure`, `lid`, `bracket`, or `gasket`), press **F6 (Render)**, and choose **Export as STL**.
+3. Import the generated `.stl` file into **Bambu Studio** and click **Split to Objects** on the top toolbar—all parts lay flat on the build plate and print **100% support-free**.
+
+### Parameters and Modules in [`case.scad`](case.scad)
+
+* **Enclosure Dimensions (`inner_l`, `inner_w`, `inner_h`, `wall`, `bottom_t`, `lid_t`, `inner_r`):** Define an internal cavity of $112 \times 72 \times 52\text{ mm}$, reinforced $5.0\text{ mm}$ side walls, $4.5\text{ mm}$ floor thickness, $5.0\text{ mm}$ lid base thickness, and $3.0\text{ mm}$ inner corner radius (`outer_r = inner_r + wall`).
+* **Wall-Anchored 45° PCB Support Corbels (`pcb_hole_dx = 76.0`, `pcb_hole_dy = 56.0`, `pcb_z = 18.0`, `pcb_offset_x = -3.0`):** Sized for the physical $78 \times 58\text{ mm}$ `DFR-15088` ProtoBoard ($76 \times 56\text{ mm}$ M3 hole spacing). Four support corbels anchor to the $\pm Y$ side walls and ramp inward at $45^\circ$ above $z = \text{bottom\_t} + 4.0\text{ mm}$ to support the four M3 heat-set insert bosses at $z = \text{bottom\_t} + 18.0\text{ mm}$. This leaves an unobstructed $92 \times 56\text{ mm}$ floor retention frame for the Akyga `AKY0156` Li-Po battery ($87.5 \times 51.0 \times 5.2\text{ mm}$) + thermal insulation foam, plus $20\text{ mm}$ of clearance on the $+X$ wall for the M12 gland and SMA connector.
+* **Inserts and Connector Cutouts (`insert_d`, `insert_depth`, `m12_d`, `m12_wall_t`, `sma_d`, `sma_wall_t`):** $\varnothing 4.1 \times 6.5\text{ mm}$ holes for M3 brass heat-set inserts (`JUS-22039`), a $\varnothing 12.4\text{ mm}$ hole with an internal $\varnothing 21.0\text{ mm}$ locknut recess (`m12_wall_t = 3.5 mm`) for the `KAB-08513` M12 cable gland, and a $\varnothing 6.5\text{ mm}$ hole with an internal $\varnothing 14.5\text{ mm}$ wrench recess (`sma_wall_t = 2.2 mm`) for the SMA bulkhead connector.
+* **Module `enclosure_lid()`:** Features a $5.0\text{ mm}$ base plate, an outer $2.0\text{ mm}$ perimeter drip-skirt overhang, an inner shear-alignment lip with a cross-rib stiffening lattice (and corner boss cutouts), an exposed $0.9\text{ mm}$ O-ring compression tongue, and M3 mounting holes with support-free sequential bridging counterbores.
+* **Module `sen0311_bracket()` (Calibrated from Caliper Measurements):**
+  * **Transducer & Rubber Bezel Seating (`bracket_base_h = 6.4`, `horn_spacing = 34.25`, `horn_d = 18.4`, `bezel_d = 23.6`, `bezel_depth = 4.6`):** Matches the measured $51.8\text{ mm}$ outer span and $16.7\text{ mm}$ inner gap ($\text{pitch} = 34.25\text{ mm}$, $\text{horn }\varnothing = 17.55\text{ mm}$) plus the $4.4\text{ mm}$ tall rubber bezel rings ($17.0 - 12.6\text{ mm}$) and $19.0\text{ mm}$ total thickness. Upward-stepping counterbores print without supports and seat the sensor's flat front plastic face at $Z = 6.4\text{ mm}$ with the transducer tips flush at $Z = 0.0\text{ mm}$.
+  * **Collar Pocket, Side Cable Slot & Ear Mounts (`sensor_body_l = 64.0`, `sensor_body_w = 30.4`, `sensor_box_h = 12.6`, `sensor_ear_pitch = 75.9`, `sensor_ear_step_h = 9.0`):** Wraps the $63.1 \times 29.5 \times 12.6\text{ mm}$ housing with a $14.5\text{ mm}$ side slot on the $+Y$ wall for the side-exiting cable boot and two M3 heat-set insert bosses at $x = \pm 37.95\text{ mm}$ ($75.9\text{ mm}$ pitch) to clamp the sensor's built-in mounting ears ($84.2\text{ mm}$ overall span).
+  * **Outer Concrete Standoffs (`plate_l = 116.0`, `plate_w = 38.0`, `standoff_pitch = 100.0`, `standoff_h = 28.0`):** Places the two $\varnothing 13\text{ mm}$ M5 concrete-anchor standoffs ($\varnothing 5.3\text{ mm}$ through-holes) at $x = \pm 50.0\text{ mm}$—completely outside the $84.2\text{ mm}$ sensor ears—holding the back of the sensor $9.0\text{ mm}$ clear of the concrete ceiling.
+
+### Recommended Bambu Studio Settings for Bambu Lab A1 (PETG Filament)
+
+1. **Layer & Nozzle:** $0.4\text{ mm}$ nozzle, **0.20 mm Strength @BBL A1** profile (or **0.20 mm Standard**).
+2. **Strength Tab (Rigidity & Watertightness):**
+   * **Wall loops:** `6` (produces a fully solid wall).
+   * **Top / Bottom shell layers:** `6` top layers and `6` bottom layers.
+   * **Sparse infill density:** `25%`, **Gyroid** infill pattern.
+3. **Filament Settings Tab (Inter-layer Sealing):**
+   * **Flow ratio:** increase by about $2\text{ to }3\%$ over the standard profile (e.g., from `0.95` to `0.98`) to seal micro-gaps between extrusions.
+   * **Nozzle temperature:** upper range for your PETG filament (typically $240^\circ\text{C}$ to $245^\circ\text{C}$).
+   * **Cooling:** limit maximum *Part cooling fan* speed to `30%–40%` (reduced airflow improves PETG layer adhesion).
+4. **Others Tab:**
+   * **Brim type:** `Outer brim only` with $5\text{ mm}$ width – prevents enclosure corners from warping off the Textured PEI plate.
