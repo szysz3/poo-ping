@@ -14,8 +14,8 @@
 | Akyga Li-Po $2500\text{ mAh}$ | AKY0156 | Primary power source | $87.5 \times 51.0 \times 5.2\text{ mm}$; requires changing plug to JST PH $2.0$ |
 | JST PH $2.0$ Cable | cabJSTph2p | Feather power plug | Polarity verification required before plugging in |
 | Capacitors $100\ \mu\text{F}$ & $100\text{ nF}$ | PAS-00898 / 00210 | Current spike buffering | $2\times 100\ \mu\text{F}$ electrolytic (polarized!) + $2\times 100\text{ nF}$ ceramic |
-| ProtoBoard | DFR-15088 | Base board $78 \times 58\text{ mm}$ | M3 mounting hole spacing: $76 \times 56\text{ mm}$ |
-| u.FL-SMA Pigtail & Antenna | ANT0004 | $868\text{ MHz}$ RF path | Mounted in the $+X$ wall of the 3D enclosure |
+| ProtoBoard | DFR-15088 | Base board $78 \times 58\text{ mm}$ | $\varnothing 3.5\text{ mm}$ holes; center-to-center spacing: $73.2 \times 52.9\text{ mm}$ ($76.7 \times 56.4\text{ mm}$ outer edge span) |
+| u.FL-SMA Pigtail & Antenna | ANT0004 | $868\text{ MHz}$ RF path | Fits internally inside the RF-transparent PETG enclosure (or external via `include_sma_hole = true`) |
 | SB Components 26579 | USB LoRa Dongle | Receiver on Raspberry Pi | SX126x UART DTU (Channel $18 = 868.125\text{ MHz}$) |
 
 ### Mounting Hardware (Second Batch – Botland Order)
@@ -31,7 +31,7 @@
 * **A2 / A4 Stainless Steel M3 Screws & Washers:**
   * **$4\times \text{M3} \times 10\text{ mm}$ socket-head cap screws + $4\times \text{M3}$ washers** (to bolt the heavy-duty lid to the enclosure).
   * **$4\times \text{M3} \times 6\text{ mm}$ screws** (to secure the $78 \times 58\text{ mm}$ ProtoBoard onto the 4 internal corbels).
-  * **$2\times \text{M3} \times 8\text{ mm}$ screws + $2\times \text{M3}$ washers** (to secure the SEN0311's mounting ears onto `sen0311_bracket`).
+  * **$2\times \text{M3} \times 12\text{ mm}$ screws + $2\times \text{M3}$ washers** (to clamp the 3-layer sensor sandwich: `sen0311_back_cover` + SEN0311 mounting ears + `sen0311_bracket`).
 * **Concrete Mounting Hardware for `sen0311_bracket`:**
   * **$2\times 5 \times 55\text{ mm}$ (or $5 \times 60\text{ mm}$) A2/A4 stainless steel screws + M5 washers + $2\times 8 \times 40\text{ mm}$ nylon wall plugs** (e.g., Fischer Duopower) to bolt the $28\text{ mm}$-tall bracket standoffs under the concrete lid.
 * **Lid Gasket & Corrosion Protection:**
@@ -129,7 +129,7 @@
    * Connect a multimeter in $\mu\text{A}$ mode in series with the battery `+` lead. After the 5-second boot LED window + first measurement ping (~2 seconds), confirm that deep-sleep current drops to **$150\text{–}300\ \mu\text{A}$**.
 5. **Coat the ProtoBoard & Install Hardware into the Enclosure:**
    * Apply conformal coating or a thin layer of neutral-cure sanitary silicone to the bottom solder side of the ProtoBoard (keep the female sockets and ARK screws clean).
-   * Mount the M12 cable gland (`KAB-08513`) and the SMA bulkhead jack (`ANT0004`) into the $+X$ wall of `main_enclosure`.
+   * Mount the M12 cable gland (`KAB-08513`) into the centered $+X$ wall hole of `main_enclosure`. (By default, `include_sma_hole = false` keeps a **single-hole enclosure** because PETG is RF-transparent at $868\text{ MHz}$—secure the `ANT0004` whip antenna along the upper inner wall of the enclosure away from the battery, or set `include_sma_hole = true` in [`case.scad`](case.scad) if you prefer an external SMA bulkhead).
    * Place the Akyga Li-Po battery wrapped in thermal foam into the $92 \times 56\text{ mm}$ floor retention frame at the bottom of `main_enclosure`.
    * Screw the $78 \times 58\text{ mm}$ ProtoBoard onto the 4 wall-anchored corbels using **$4\times \text{M3} \times 6\text{ mm}$** stainless screws, plug the battery into the Feather, and snap the U.FL pigtail onto the Feather's U.FL jack.
 
@@ -137,9 +137,10 @@
 
 1. **Measure Tank Calibration Constants:**
    * Measure the vertical distance in millimeters from the bottom face of the sensor under the lid to the empty tank floor (`DIST_EMPTY_MM`, e.g., `2000`) and to the maximum full wastewater level (`DIST_FULL_MM`, e.g., `300`—must be at least $100\text{ mm}$ below the sensor face to stay well outside the $30\text{ mm}$ blind zone).
-2. **Mount the SEN0311 & Bracket Under the Concrete Lid:**
+2. **Assemble the 3-Layer Sensor Sandwich & Mount Under the Concrete Lid:**
    * Seat the SEN0311 face-down into `sen0311_bracket` so its two black transducer tips sit flush with the bottom face, its rubber bezels nest inside the counterbores, and its cable exits through the side slot.
-   * Fasten the sensor's rear mounting ears ($75.9\text{ mm}$ pitch) into the bracket's M3 brass inserts using **$2\times \text{M3} \times 8\text{ mm}$** stainless screws + washers.
+   * Place `sen0311_back_cover` over the back of the sensor so its outer drip skirt overlaps the bracket collar and its cable hood covers the side cable exit.
+   * Fasten the entire 3-layer sandwich (`sen0311_back_cover` $\rightarrow$ SEN0311 mounting ears $\rightarrow$ `sen0311_bracket` M3 brass inserts at $75.9\text{ mm}$ pitch) using **$2\times \text{M3} \times 12\text{ mm}$** stainless screws + washers.
    * Drill two $\varnothing 8\text{ mm}$ holes ($100.0\text{ mm}$ center-to-center) on the underside of the concrete lid at least **$15\text{–}20\text{ cm}$ away from the side walls** (so the ultrasonic beam cone does not reflect off the concrete riser wall), insert $8 \times 40\text{ mm}$ wall plugs, and bolt the bracket up with **$2\times 5 \times 55\text{ mm}$** stainless screws + washers.
 3. **Route the Sensor Cable & Seal the Enclosure:**
    * Slide the 4 metal crimp pins out of the SEN0311's white JST PH 2.0 plastic housing, feed the cable through the M12 gland (`KAB-08513`) with a downward **drip loop** outside the gland, and clamp the 4 wires into the ARK screw terminal (`Pin 1: Red`, `Pin 2: Black`, `Pin 3: Yellow/Blue`, `Pin 4: White/Green`).
@@ -208,24 +209,23 @@ Exposes 5 entities:
 
 ## 8. 3D Enclosure and Bracket Design for Bambu Lab A1
 
-The **Bambu Lab A1** build plate ($256 \times 256 \times 256\text{ mm}$) fits all three primary parts (main enclosure, heavy-duty lid, and SEN0311 under-lid bracket) in a single print job (`X ∈ [-62.8, +115.0] mm`, `Y ∈ [-90.8, +90.8] mm`), and [`case.scad`](case.scad) also includes an optional printable TPU gasket.
+The **Bambu Lab A1** build plate ($256 \times 256 \times 256\text{ mm}$) fits all four primary parts (`main_enclosure`, `enclosure_lid`, `sen0311_bracket`, and `sen0311_back_cover`) in a single print job (`X ∈ [-84.8, +89.0] mm`, `Y ∈ [-100.0, +112.5] mm`), and [`case.scad`](case.scad) also includes an optional printable TPU gasket.
 
 ### Generating `.stl` Files for Bambu Studio
 
 1. Download **OpenSCAD** (`openscad.org`) or use the browser-based **MakerWorld Parametric Model Maker**.
-2. Open [`case.scad`](case.scad), select the desired `part_to_render` option (`all`, `enclosure`, `lid`, `bracket`, or `gasket`), press **F6 (Render)**, and choose **Export as STL**.
+2. Open [`case.scad`](case.scad), select the desired `part_to_render` option (`all`, `enclosure`, `lid`, `bracket`, `back_cover`, or `gasket`), press **F6 (Render)**, and choose **Export as STL**.
 3. Import the generated `.stl` file into **Bambu Studio** and click **Split to Objects** on the top toolbar—all parts lay flat on the build plate and print **100% support-free**.
 
 ### Parameters and Modules in [`case.scad`](case.scad)
 
-* **Enclosure Dimensions (`inner_l`, `inner_w`, `inner_h`, `wall`, `bottom_t`, `lid_t`, `inner_r`):** Define an internal cavity of $112 \times 72 \times 52\text{ mm}$, reinforced $5.0\text{ mm}$ side walls, $4.5\text{ mm}$ floor thickness, $5.0\text{ mm}$ lid base thickness, and $3.0\text{ mm}$ inner corner radius (`outer_r = inner_r + wall`).
-* **Wall-Anchored 45° PCB Support Corbels (`pcb_hole_dx = 76.0`, `pcb_hole_dy = 56.0`, `pcb_z = 18.0`, `pcb_offset_x = -3.0`):** Sized for the physical $78 \times 58\text{ mm}$ `DFR-15088` ProtoBoard ($76 \times 56\text{ mm}$ M3 hole spacing). Four support corbels anchor to the $\pm Y$ side walls and ramp inward at $45^\circ$ above $z = \text{bottom\_t} + 4.0\text{ mm}$ to support the four M3 heat-set insert bosses at $z = \text{bottom\_t} + 18.0\text{ mm}$. This leaves an unobstructed $92 \times 56\text{ mm}$ floor retention frame for the Akyga `AKY0156` Li-Po battery ($87.5 \times 51.0 \times 5.2\text{ mm}$) + thermal insulation foam, plus $20\text{ mm}$ of clearance on the $+X$ wall for the M12 gland and SMA connector.
-* **Inserts and Connector Cutouts (`insert_d`, `insert_depth`, `m12_d`, `m12_wall_t`, `sma_d`, `sma_wall_t`):** $\varnothing 4.1 \times 6.5\text{ mm}$ holes for M3 brass heat-set inserts (`JUS-22039`), a $\varnothing 12.4\text{ mm}$ hole with an internal $\varnothing 21.0\text{ mm}$ locknut recess (`m12_wall_t = 3.5 mm`) for the `KAB-08513` M12 cable gland, and a $\varnothing 6.5\text{ mm}$ hole with an internal $\varnothing 14.5\text{ mm}$ wrench recess (`sma_wall_t = 2.2 mm`) for the SMA bulkhead connector.
-* **Module `enclosure_lid()`:** Features a $5.0\text{ mm}$ base plate, an outer $2.0\text{ mm}$ perimeter drip-skirt overhang, an inner shear-alignment lip with a cross-rib stiffening lattice (and corner boss cutouts), an exposed $0.9\text{ mm}$ O-ring compression tongue, and M3 mounting holes with support-free sequential bridging counterbores.
-* **Module `sen0311_bracket()` (Calibrated from Caliper Measurements):**
-  * **Transducer & Rubber Bezel Seating (`bracket_base_h = 6.4`, `horn_spacing = 34.25`, `horn_d = 18.4`, `bezel_d = 23.6`, `bezel_depth = 4.6`):** Matches the measured $51.8\text{ mm}$ outer span and $16.7\text{ mm}$ inner gap ($\text{pitch} = 34.25\text{ mm}$, $\text{horn }\varnothing = 17.55\text{ mm}$) plus the $4.4\text{ mm}$ tall rubber bezel rings ($17.0 - 12.6\text{ mm}$) and $19.0\text{ mm}$ total thickness. Upward-stepping counterbores print without supports and seat the sensor's flat front plastic face at $Z = 6.4\text{ mm}$ with the transducer tips flush at $Z = 0.0\text{ mm}$.
-  * **Collar Pocket, Side Cable Slot & Ear Mounts (`sensor_body_l = 64.0`, `sensor_body_w = 30.4`, `sensor_box_h = 12.6`, `sensor_ear_pitch = 75.9`, `sensor_ear_step_h = 9.0`):** Wraps the $63.1 \times 29.5 \times 12.6\text{ mm}$ housing with a $14.5\text{ mm}$ side slot on the $+Y$ wall for the side-exiting cable boot and two M3 heat-set insert bosses at $x = \pm 37.95\text{ mm}$ ($75.9\text{ mm}$ pitch) to clamp the sensor's built-in mounting ears ($84.2\text{ mm}$ overall span).
-  * **Outer Concrete Standoffs (`plate_l = 116.0`, `plate_w = 38.0`, `standoff_pitch = 100.0`, `standoff_h = 28.0`):** Places the two $\varnothing 13\text{ mm}$ M5 concrete-anchor standoffs ($\varnothing 5.3\text{ mm}$ through-holes) at $x = \pm 50.0\text{ mm}$—completely outside the $84.2\text{ mm}$ sensor ears—holding the back of the sensor $9.0\text{ mm}$ clear of the concrete ceiling.
+* **Enclosure Dimensions & Lid-Closing Clearances (`inner_l`, `inner_w`, `inner_h`, `wall`, `bottom_t`, `lid_t`, `inner_r`, `lip_clearance = 0.50`):** Define an internal cavity of $112 \times 72 \times 52\text{ mm}$, reinforced $5.0\text{ mm}$ side walls, $4.5\text{ mm}$ floor thickness, and $5.0\text{ mm}$ lid base thickness. The vertical side-wall stiffening pilasters stop **$6.0\text{ mm}$ below the top rim** with a $45^\circ$ top taper so they never collide with the $4.0\text{ mm}$ inner lid alignment lip.
+* **Wall-Anchored 45° PCB Support Corbels (`pcb_hole_dx = 73.2`, `pcb_hole_dy = 52.9`, `pcb_z = 18.0`, `pcb_offset_x = -3.0`):** Sized for the physical $78 \times 58\text{ mm}$ `DFR-15088` ProtoBoard ($76.7 \times 56.4\text{ mm}$ outer hole span minus $\varnothing 3.5\text{ mm}$ hole diameter = **$73.2 \times 52.9\text{ mm}$** center-to-center hole spacing). Four support corbels anchor to the $\pm Y$ side walls and ramp inward at $\sim 45^\circ$ above $z = \text{bottom\_t} + 3.0\text{ mm}$ to support the four M3 heat-set insert bosses at $z = \text{bottom\_t} + 18.0\text{ mm}$. This leaves an unobstructed $92 \times 56\text{ mm}$ floor retention frame for the Akyga `AKY0156` Li-Po battery ($87.5 \times 51.0 \times 5.2\text{ mm}$) + thermal insulation foam.
+* **Single-Hole vs. Dual-Hole Wall Cutouts (`m12_d`, `m12_wall_t`, `include_sma_hole = false`):** By default, `include_sma_hole = false` produces a **single-hole enclosure** with one centered $\varnothing 12.4\text{ mm}$ M12 cable gland hole (with an internal $\varnothing 21.0\text{ mm}$ locknut recess) on the $+X$ wall, since the $868\text{ MHz}$ antenna can sit inside the RF-transparent PETG enclosure (whereas routing two round cables through one circular M12 gland would leave an unsealable figure-8 gap). Set `include_sma_hole = true` if an external panel-mount SMA hole is desired.
+* **Module `enclosure_lid()`:** Features a $5.0\text{ mm}$ base plate, an outer $2.0\text{ mm}$ perimeter drip-skirt overhang ($0.60\text{ mm}$/side clearance), an inner shear-alignment lip ($0.50\text{ mm}$/side clearance) with a cross-rib stiffening lattice and generous corner boss cutouts ($\varnothing 12.8\text{ mm}$), an exposed $0.9\text{ mm}$ O-ring compression tongue, and M3 mounting holes with support-free sequential bridging counterbores.
+* **Modules `sen0311_bracket()` & `sen0311_back_cover()` (3-Layer Sensor Sandwich):**
+  * **Front Bracket (`sen0311_bracket`):** Seats the SEN0311's $17.55\text{ mm}$ transducer tips and $4.4\text{ mm}$ rubber bezels into upward-stepping counterbores (`bracket_base_h = 6.4`, `horn_spacing = 34.25`, `horn_d = 18.4`, `bezel_d = 23.6`, `bezel_depth = 4.6`), wraps the $63.1 \times 29.5 \times 12.6\text{ mm}$ body (`sensor_body_l = 64.0`, `sensor_body_w = 30.4`, `sensor_box_h = 12.6`) with a $+Y$ cable slot, and provides two M3 brass insert bosses at $x = \pm 37.95\text{ mm}$ (`sensor_ear_pitch = 75.9`) plus two outer M5 concrete-anchor standoffs at $x = \pm 50.0\text{ mm}$ (`standoff_pitch = 100.0`, `standoff_h = 28.0`).
+  * **Back Cover (`sen0311_back_cover`):** Matches the exact outer contour (`70.4 × 36.8 mm` collar + `Ø12.0 mm` ear bosses at $75.9\text{ mm}$ pitch) of `sen0311_bracket` with a flat mating face that sits flush on the collar rim, self-aligning ear-slot clamping pads ($13.0\text{ mm}$ wide, $|x| > 32.6\text{ mm}$) that key into the $14.5\text{ mm}$ ear slots without hitting the collar walls, and two counterbored M3 through-holes at $75.9\text{ mm}$ pitch so two $\text{M3} \times 12\text{ mm}$ screws lock the 3-layer sandwich together.
 
 ### Recommended Bambu Studio Settings for Bambu Lab A1 (PETG Filament)
 

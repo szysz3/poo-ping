@@ -1,6 +1,6 @@
 /* [Render Selection] */
 // Choose which part to generate in Parametric Model Maker
-part_to_render = "all"; // [all:All Parts (Print Plate), enclosure:Main Enclosure, lid:Heavy-Duty Lid, bracket:SEN0311 Bracket, gasket:Printable TPU Gasket]
+part_to_render = "all"; // [all:All Parts (Print Plate), enclosure:Main Enclosure, lid:Heavy-Duty Lid, bracket:SEN0311 Front Bracket, back_cover:SEN0311 Back Cover, gasket:Printable TPU Gasket]
 
 /* [Enclosure Dimensions] */
 inner_l = 112.0; // [60:1:200]
@@ -17,9 +17,10 @@ lid_t = 5.0;     // [3.5:0.5:8.0]
 inner_r = 3.0;   // [1.5:0.5:10.0]
 
 /* [PCB & Hardware Mounts] */
-// DFR-15088 (78x58mm ProtoBoard) mounting hole spacing
-pcb_hole_dx = 76.0;
-pcb_hole_dy = 56.0;
+// DFR-15088 (78x58mm ProtoBoard) mounting hole center-to-center spacing
+// (76.7mm outer span - 3.5mm hole dia = 73.2mm; 56.4mm outer span - 3.5mm hole dia = 52.9mm)
+pcb_hole_dx = 73.2;
+pcb_hole_dy = 52.9;
 pcb_z = 18.0;
 pcb_offset_x = -3.0;
 
@@ -31,7 +32,9 @@ insert_depth = 6.5;
 m12_d = 12.4;
 // Remaining wall thickness for M12 cable gland threads
 m12_wall_t = 3.5;
-// SMA bulkhead clearance hole (ANT0004)
+// Set to false to keep a single-hole enclosure (mount 868 MHz antenna internally inside RF-transparent PETG box)
+include_sma_hole = false;
+// SMA bulkhead clearance hole (ANT0004, used only when include_sma_hole = true)
 sma_d = 6.5;
 // Remaining wall thickness for SMA bulkhead threads
 sma_wall_t = 2.2;
@@ -39,12 +42,12 @@ sma_wall_t = 2.2;
 /* [Waterproofing & Stiffening] */
 // Diameter of O-ring cord or TPU gasket
 oring_d = 2.4;
-// Clearance tolerance between lid lip and box interior
-lip_clearance = 0.35;
+// Clearance tolerance between lid lip and box interior (0.50mm per side prevents PETG binding)
+lip_clearance = 0.50;
 // Height of internal lid stiffening ribs
 lid_rib_h = 4.0;
 
-/* [SEN0311 Ultrasonic Bracket (Calibrated from Caliper Measurements)] */
+/* [SEN0311 Ultrasonic Bracket Sandwich (Calibrated from Caliper Measurements)] */
 // Protruding black transducer cylinder clearance diameter (measured 17.55mm)
 horn_d = 18.4;
 // Outer rubber transducer bezel counterbore diameter (measured ~22.5mm)
@@ -64,6 +67,8 @@ sensor_ear_pitch = 75.9;
 sensor_ear_step_h = 9.0;
 // Baseplate thickness (= 19.0mm overall thickness - 12.6mm box thickness so horn tips sit flush at Z=0)
 bracket_base_h = 6.4;
+// Back cover plate thickness (top layer of the sensor sandwich)
+back_cover_t = 3.6;
 // Bracket outer plate dimensions and M5 concrete anchor standoff spacing
 plate_l = 116.0;
 plate_w = 38.0;
@@ -110,6 +115,9 @@ module main_enclosure() {
     oring_center_w = inner_w + wall;
     oring_center_r = inner_r + wall / 2;
 
+    // Stop side-wall pilasters 6.0mm below the top rim so they never collide with the 4.0mm lid lip
+    pilaster_h = inner_h - lid_rib_h - 2.0;
+
     difference() {
         union() {
             // 1. Heavy-duty outer shell with bottom chamfer
@@ -133,10 +141,15 @@ module main_enclosure() {
                 }
             }
 
-            // 3. Side-wall vertical crush-stiffening pilasters (Y-walls, centered to clear PCB corbels)
-            for (y_sign = [-1, 1])
-                translate([pcb_offset_x, y_sign * (inner_w/2 - 1.2), bottom_t + inner_h/2])
-                    cube([5.0, 2.8, inner_h], center = true);
+            // 3. Side-wall vertical crush-stiffening pilasters (stopped 6mm below rim with 45-deg top taper)
+            for (y_sign = [-1, 1]) {
+                hull() {
+                    translate([pcb_offset_x, y_sign * (inner_w/2 - 1.2), bottom_t + (pilaster_h - 3.0)/2])
+                        cube([5.0, 2.8, pilaster_h - 3.0], center = true);
+                    translate([pcb_offset_x, y_sign * (inner_w/2 - 0.1), bottom_t + pilaster_h/2])
+                        cube([5.0, 0.2, pilaster_h], center = true);
+                }
+            }
 
             // 4. Wall-anchored 45-degree PCB support corbels (leaves entire 100x61mm floor open for 87.5x51mm Li-Po battery)
             for (x = [-pcb_hole_dx/2, pcb_hole_dx/2])
@@ -145,18 +158,18 @@ module main_enclosure() {
                     boss_y = y_sign * (pcb_hole_dy / 2);
                     wall_y = y_sign * (inner_w / 2 - 2.2);
 
-                    // Lower wall-hugging anchor strip (outside 61mm battery tray width)
-                    translate([boss_x, wall_y, bottom_t + 2.0])
-                        cube([9.0, 5.6, 4.0], center = true);
+                    // Lower wall-hugging anchor strip (outside 60mm battery tray width)
+                    translate([boss_x, wall_y, bottom_t + 1.5])
+                        cube([9.0, 5.6, 3.0], center = true);
 
-                    // 45-degree printable overhang ramp from wall strip (z=4..11) to PCB boss cylinder (z=11..18)
+                    // Printable ~45-degree overhang ramp from wall strip (z=3..11.5) to PCB boss cylinder (z=11.5..18)
                     hull() {
-                        translate([boss_x, wall_y, bottom_t + 4.0])
+                        translate([boss_x, wall_y, bottom_t + 3.0])
                             cube([9.0, 5.6, 0.1], center = true);
-                        translate([boss_x, boss_y, bottom_t + pcb_z - 7.0])
-                            cylinder(d = 9.0, h = 7.0);
-                        translate([boss_x, wall_y, bottom_t + pcb_z - 3.5])
-                            cube([9.0, 5.6, 7.0], center = true);
+                        translate([boss_x, boss_y, bottom_t + pcb_z - 6.5])
+                            cylinder(d = 9.0, h = 6.5);
+                        translate([boss_x, wall_y, bottom_t + pcb_z - 3.25])
+                            cube([9.0, 5.6, 6.5], center = true);
                     }
                 }
 
@@ -188,20 +201,22 @@ module main_enclosure() {
                 translate([x + pcb_offset_x, y, bottom_t + pcb_z - insert_depth])
                     cylinder(d = insert_d, h = insert_depth + 1);
 
-        // D. M12 cable gland hole + inner locknut wrench recess (+X wall)
-        translate([inner_l/2 - 2, -12, bottom_t + 30])
+        // D. M12 cable gland hole + inner locknut wrench recess (+X wall, centered at Y=0 when single hole)
+        m12_y_pos = include_sma_hole ? -12.0 : 0.0;
+        translate([inner_l/2 - 2, m12_y_pos, bottom_t + 30])
             rotate([0, 90, 0]) {
                 cylinder(d = m12_d, h = wall + 4);
                 cylinder(d = 21.0, h = 2.0 + max(0, wall - m12_wall_t));
             }
 
-        // E. SMA bulkhead hole + dynamic inner wrench recess (+X wall)
-        // Always leaves exact `sma_wall_t` regardless of wall thickness
-        translate([inner_l/2 - 2, 18, bottom_t + 34])
-            rotate([0, 90, 0]) {
-                cylinder(d = sma_d, h = wall + 4);
-                cylinder(d = 14.5, h = 2.0 + max(0, wall - sma_wall_t));
-            }
+        // E. Optional SMA bulkhead hole + dynamic inner wrench recess (+X wall)
+        if (include_sma_hole) {
+            translate([inner_l/2 - 2, 18, bottom_t + 34])
+                rotate([0, 90, 0]) {
+                    cylinder(d = sma_d, h = wall + 4);
+                    cylinder(d = 14.5, h = 2.0 + max(0, wall - sma_wall_t));
+                }
+        }
     }
 }
 
@@ -213,19 +228,25 @@ module enclosure_lid() {
     lip_outer_l = inner_l - 2 * lip_clearance;
     lip_outer_w = inner_w - 2 * lip_clearance;
     lip_r = max(0.8, inner_r - lip_clearance);
-    lip_thick = 3.2;
+    lip_thick = 3.0;
+
+    // 0.60mm per-side clearance on outer drip skirt so it slips over the box top rim without binding
+    skirt_inner_l = outer_l + 1.2;
+    skirt_inner_w = outer_w + 1.2;
+    skirt_outer_l = outer_l + 3.6;
+    skirt_outer_w = outer_w + 3.6;
 
     difference() {
         union() {
             // 1. Structural lid base plate (height = lid_t so inner ceiling at z = lid_t is flat)
-            rbox_chamfer_bottom(outer_l + 2.4, outer_w + 2.4, lid_t, outer_r + 1.2, 1.2);
+            rbox_chamfer_bottom(skirt_outer_l, skirt_outer_w, lid_t, outer_r + 1.8, 1.2);
 
             // 2. Outer perimeter drip-skirt ring overhanging top 2mm of enclosure walls
             translate([0, 0, lid_t - 0.01])
                 difference() {
-                    rbox(outer_l + 2.4, outer_w + 2.4, 2.01, outer_r + 1.2);
+                    rbox(skirt_outer_l, skirt_outer_w, 2.01, outer_r + 1.8);
                     translate([0, 0, -0.5])
-                        rbox(outer_l + 0.5, outer_w + 0.5, 3.0, outer_r + 0.25);
+                        rbox(skirt_inner_l, skirt_inner_w, 3.0, outer_r + 0.6);
                 }
 
             // 3. Inner shear-alignment lip + internal cross-rib grid for step resistance
@@ -252,11 +273,11 @@ module enclosure_lid() {
                         }
                     }
 
-                    // Cutouts around the 4 corner bosses so the lid closes flush
+                    // Generous cutouts (boss_d + 1.8mm = 0.9mm radial clearance) around the 4 corner bosses
                     for (x = [-inner_l/2 + boss_offset, inner_l/2 - boss_offset])
                         for (y = [-inner_w/2 + boss_offset, inner_w/2 - boss_offset])
                             translate([x, y, -0.5])
-                                cylinder(d = boss_d + 1.0, h = lid_rib_h + 1);
+                                cylinder(d = boss_d + 1.8, h = lid_rib_h + 1);
                 }
 
             // 4. Exposed O-ring compression tongue (presses into top-rim groove of box)
@@ -287,6 +308,7 @@ module enclosure_lid() {
     }
 }
 
+// Bottom/Front half of the sensor sandwich (mounts sensor & bolts to concrete lid)
 module sen0311_bracket() {
     collar_outer_l = sensor_body_l + 6.4;
     collar_outer_w = sensor_body_w + 6.4;
@@ -352,6 +374,56 @@ module sen0311_bracket() {
     }
 }
 
+// Top/Back half of the sensor sandwich (matches collar width 70.4x36.8mm flush and clamps sensor ears with 2x M3 screws)
+module sen0311_back_cover() {
+    collar_outer_l = sensor_body_l + 6.4; // 70.4mm (exact match to sen0311_bracket collar)
+    collar_outer_w = sensor_body_w + 6.4; // 36.8mm (exact match to sen0311_bracket collar)
+    ear_plug_h = 0.6; // Slots into the 14.5mm-wide +-X ear cutouts to clamp the ~3.0mm sensor ears
+
+    difference() {
+        union() {
+            // 1. Main protective back plate matching exact outer contour of sen0311_bracket collar + ear bosses
+            rbox(collar_outer_l, collar_outer_w, back_cover_t, 4.0);
+
+            for (x = [-sensor_ear_pitch/2, sensor_ear_pitch/2])
+                hull() {
+                    translate([x, 0, 0])
+                        cylinder(d = 12.0, h = back_cover_t);
+                    translate([x - sign(x) * 4.0, 0, 0])
+                        cylinder(d = 12.0, h = back_cover_t);
+                }
+
+            // 2. Self-aligning ear-slot clamping bosses (fit inside the 14.5mm-wide +-X slots at |x| > 32.6mm)
+            for (x = [-sensor_ear_pitch/2, sensor_ear_pitch/2])
+                intersection() {
+                    translate([x, 0, back_cover_t - 0.01])
+                        cylinder(d = 12.0, h = ear_plug_h + 0.01);
+                    translate([sign(x) * (sensor_body_l/2 + 6.6), 0, back_cover_t + ear_plug_h/2])
+                        cube([12.0, 13.0, ear_plug_h + 1.0], center = true);
+                }
+        }
+
+        // A. Shallow 0.4mm relief pocket over sensor body back so clamping force focuses on ears & collar rim
+        translate([0, 0, back_cover_t - 0.4])
+            rbox(sensor_body_l - 1.0, sensor_body_w - 1.0, 1.0, 1.5);
+
+        // B. M3 screw through-holes + counterbores at 75.9mm pitch (clamps Back Cover + Sensor Ears + Front Bracket)
+        for (x = [-sensor_ear_pitch/2, sensor_ear_pitch/2]) {
+            translate([x, 0, -0.1])
+                cylinder(d = 6.6, h = 1.6);
+            // Support-free bridge stage
+            translate([x, 0, 1.45])
+                cube([6.6, 3.4, 0.3], center = true);
+            translate([x, 0, -1.0])
+                cylinder(d = 3.4, h = back_cover_t + ear_plug_h + 2.0);
+        }
+
+        // C. Beveled cable exit relief on underside of +Y edge above the cable strain-relief slot
+        translate([0, collar_outer_w/2, back_cover_t])
+            cube([14.5, 6.8, 1.6], center = true);
+    }
+}
+
 // Optional printable TPU gasket if not using standard 2.4mm O-ring cord
 module printable_tpu_gasket() {
     oring_center_l = inner_l + wall;
@@ -368,15 +440,18 @@ module printable_tpu_gasket() {
 
 // Layout controller for MakerWorld Parametric Model Maker & Bambu Lab A1 (256x256mm)
 if (part_to_render == "all") {
-    translate([0, -48, 0]) main_enclosure();
-    translate([0, 48, 0]) enclosure_lid();
-    translate([96, 0, 0]) rotate([0, 0, 90]) sen0311_bracket();
+    translate([-22, -48, 0]) main_enclosure();
+    translate([-22, 48, 0]) enclosure_lid();
+    translate([68, -42, 0]) rotate([0, 0, 90]) sen0311_bracket();
+    translate([68, 68, 0]) rotate([0, 0, 90]) sen0311_back_cover();
 } else if (part_to_render == "enclosure") {
     main_enclosure();
 } else if (part_to_render == "lid") {
     enclosure_lid();
 } else if (part_to_render == "bracket") {
     sen0311_bracket();
+} else if (part_to_render == "back_cover") {
+    sen0311_back_cover();
 } else if (part_to_render == "gasket") {
     printable_tpu_gasket();
 }
