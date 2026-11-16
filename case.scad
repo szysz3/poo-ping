@@ -38,6 +38,8 @@ include_sma_hole = false;
 sma_d = 6.5;
 // Remaining wall thickness for SMA bulkhead threads
 sma_wall_t = 2.2;
+// Center-to-center Y spacing of external M5 keyhole mounting ears on main_enclosure (matches 100mm sensor bracket pitch)
+enclosure_mount_pitch = 100.0;
 
 /* [Waterproofing & Stiffening] */
 // Diameter of O-ring cord or TPU gasket
@@ -52,27 +54,33 @@ lid_rib_h = 4.0;
 horn_d = 18.4;
 // Outer rubber transducer bezel counterbore diameter (measured ~22.5mm)
 bezel_d = 23.6;
-// Rubber bezel height from flat front plastic face (17.0mm - 12.6mm = 4.4mm + 0.2mm clearance)
-bezel_depth = 4.6;
+// Rubber bezel counterbore depth (4.2mm depth compresses the 4.4mm rubber bezel by 0.2mm to seal against H2S/water)
+bezel_depth = 4.2;
 // Center-to-center transducer spacing ((51.8mm outer + 16.7mm inner) / 2)
 horn_spacing = 34.25;
-// Main rectangular sensor body pocket dimensions (measured 63.1 x 29.5mm + 0.9mm clearance)
-sensor_body_l = 64.0;
-sensor_body_w = 30.4;
-// Sensor rectangular body thickness from flat front plastic face to back ear face (measured 12.6mm)
-sensor_box_h = 12.6;
-// Mounting ear hole center-to-center spacing (measured 75.9mm, overall ear span 84.2mm)
-sensor_ear_pitch = 75.9;
-// Height of M3 ear-mounting bosses above pocket floor (leaves 3.6mm for ear thickness + clamping preload)
-sensor_ear_step_h = 9.0;
+// Main rectangular sensor body pocket dimensions (measured 63.1 x 29.5mm + 0.8mm clearance)
+sensor_body_l = 63.9;
+sensor_body_w = 30.3;
+// Sensor rectangular pocket depth from pocket floor to top rim (measured 12.6mm body + 1.0mm extra depth margin)
+sensor_box_h = 13.6;
+// Mounting ear hole center-to-center spacing (75.9mm outer hole span - 3.3mm hole dia = 72.6mm; overall ear span 84.2mm)
+sensor_ear_pitch = 72.6;
+// Enclosed internal ear pocket span (84.2mm ear span + 1.0mm clearance = 85.2mm, fully enclosed inside walls)
+sensor_ear_span = 85.2;
+sensor_ear_w = 14.6;
+// Height of M3 ear-mounting bosses above pocket floor (leaves 3.4mm for ear thickness + bezel compression preload)
+sensor_ear_step_h = 9.2;
+// Calibrated +Y cable strain-relief boss dimensions (measured 9.9mm wide x 3.2mm deep boss, 14.5mm total boot length)
+cable_boss_w = 11.0;        // 9.9mm boss width + 1.1mm clearance
+cable_boss_protrusion = 3.7; // 3.2mm boss depth + 0.5mm clearance beyond pocket wall
 // Baseplate thickness (= 19.0mm overall thickness - 12.6mm box thickness so horn tips sit flush at Z=0)
 bracket_base_h = 6.4;
 // Back cover plate thickness (top layer of the sensor sandwich)
-back_cover_t = 3.6;
-// Bracket outer plate dimensions and M5 concrete anchor standoff spacing
-plate_l = 116.0;
-plate_w = 38.0;
-standoff_pitch = 100.0;
+back_cover_t = 3.8;
+// Bracket outer plate dimensions and M5 concrete anchor standoff spacing (110mm pitch clears 360-deg back cover skirt)
+plate_l = 126.0;
+plate_w = 42.0;
+standoff_pitch = 110.0;
 standoff_h = 28.0;
 
 /* [Hidden] */
@@ -179,6 +187,59 @@ module main_enclosure() {
                     cube([96, 60, 4.5], center = true);
                     cube([92, 56, 6.0], center = true);
                 }
+
+            // 6. External heavy-duty +-Y mounting ears with gusset ribs (100mm pitch matching sensor bracket)
+            for (y_sign = [-1, 1]) {
+                ear_y = y_sign * (enclosure_mount_pitch / 2);
+                wall_outer_y = y_sign * (outer_w / 2);
+
+                // Base mounting flange (spans X = -17..+9mm to accommodate keyhole slot + gussets)
+                hull() {
+                    for (x_end = [-8.0, 0.0])
+                        translate([x_end, ear_y, 0])
+                            cylinder(d = 18.0, h = 5.8);
+                    translate([-4.0, wall_outer_y - y_sign * 2.0, 2.9])
+                        cube([26.0, 4.0, 5.8], center = true);
+                }
+
+                // Pair of 45-degree triangular stiffening gussets tying flange into +-Y enclosure walls (Z = 0..14mm)
+                for (gx = [-15.0, 7.0])
+                    hull() {
+                        translate([gx, (ear_y + wall_outer_y)/2, 2.9])
+                            cube([3.6, abs(ear_y - wall_outer_y) + 6.0, 5.8], center = true);
+                        translate([gx, wall_outer_y - y_sign * 1.0, 7.0])
+                            cube([3.6, 2.0, 14.0], center = true);
+                    }
+            }
+        }
+
+        // 0. Keyhole slots + locking detent counterbores in external +-Y mounting ears
+        for (y_sign = [-1, 1]) {
+            ear_y = y_sign * (enclosure_mount_pitch / 2);
+
+            // Wide entry hole at X = -8.0mm (lets M5 screw head up to 10.0mm pass through)
+            translate([-8.0, ear_y, -1.0])
+                cylinder(d = 10.4, h = 8.0);
+
+            // Narrow 5.4mm M5 shaft slot sliding from X = -8.0mm to X = 0.0mm (locked position)
+            hull() {
+                translate([-8.0, ear_y, -1.0])
+                    cylinder(d = 5.4, h = 8.0);
+                translate([0.0, ear_y, -1.0])
+                    cylinder(d = 5.4, h = 8.0);
+            }
+
+            // Upper slide track above Z = 5.0mm for screw head / washer clearance during slide
+            hull() {
+                translate([-8.0, ear_y, 5.0])
+                    cylinder(d = 11.0, h = 15.0);
+                translate([0.0, ear_y, 5.0])
+                    cylinder(d = 11.0, h = 15.0);
+            }
+
+            // 0.8mm deep circular locking detent pocket at X = 0.0mm (Z = 4.2mm) so box locks against sliding back
+            translate([0.0, ear_y, 4.2])
+                cylinder(d = 11.0, h = 15.0);
         }
 
         // A. Top-rim O-ring gasket groove (prints facing UP for clean sealing floor)
@@ -308,53 +369,69 @@ module enclosure_lid() {
     }
 }
 
-// Bottom/Front half of the sensor sandwich (mounts sensor & bolts to concrete lid)
+// Helper: Outer contour of the sealed SEN0311 collar + enclosed ear bays
+module sen0311_collar_outer(h_val, expand = 0.0) {
+    collar_outer_l = sensor_body_l + 8.0 + 2 * expand; // 71.9mm
+    collar_outer_w = sensor_body_w + 8.0 + 2 * expand; // 38.3mm
+    ear_outer_l = sensor_ear_span + 6.0 + 2 * expand;  // 91.2mm (encloses 84.2mm ears completely)
+    ear_outer_w = sensor_ear_w + 7.2 + 2 * expand;     // 21.8mm
+
+    union() {
+        rbox(collar_outer_l, collar_outer_w, h_val, 4.5 + expand);
+        rbox(ear_outer_l, ear_outer_w, h_val, 4.0 + expand);
+    }
+}
+
+// Bottom/Front half of the H2S/waterproof sensor sandwich (mounts sensor & bolts to concrete lid)
 module sen0311_bracket() {
-    collar_outer_l = sensor_body_l + 6.4;
-    collar_outer_w = sensor_body_w + 6.4;
+    collar_outer_w = sensor_body_w + 8.0;
 
     difference() {
         union() {
-            // 1. Reinforced baseplate (6.4mm thick to house 4.6mm rubber bezel counterbores + 1.8mm horn lip)
+            // 1. Reinforced baseplate (6.4mm thick to house 4.2mm rubber bezel counterbores + 2.2mm horn lip)
             rbox(plate_l, plate_w, bracket_base_h, 5.0);
 
-            // 2. Sensor body protective drip collar (12.6mm tall above pocket floor)
+            // 2. Fully-enclosed sensor body + ear protective housing (13.6mm deep above pocket floor, Z = 6.4..20.0mm)
             translate([0, 0, bracket_base_h])
-                rbox(collar_outer_l, collar_outer_w, sensor_box_h, 4.0);
+                sen0311_collar_outer(sensor_box_h, 0.0);
 
-            // 3. M3 ear-mounting bosses at 75.9mm pitch (supports 84.2mm sensor ears)
-            for (x = [-sensor_ear_pitch/2, sensor_ear_pitch/2])
-                hull() {
-                    translate([x, 0, bracket_base_h])
-                        cylinder(d = 12.0, h = sensor_ear_step_h);
-                    translate([x - sign(x) * 4.0, 0, bracket_base_h])
-                        cylinder(d = 12.0, h = sensor_ear_step_h);
-                }
-
-            // 4. Outer M5 concrete-anchor standoffs at 100.0mm pitch (outside 84.2mm sensor ears)
+            // 3. Outer M5 concrete-anchor standoffs at 110.0mm pitch (clears 360-deg back cover skirt completely)
             for (x = [-standoff_pitch/2, standoff_pitch/2])
                 translate([x, 0, 0]) {
                     cylinder(d = 13.0, h = standoff_h);
                     translate([0, 0, bracket_base_h])
-                        cylinder(d1 = 16.5, d2 = 13.0, h = 5.0);
+                        cylinder(d1 = 15.6, d2 = 13.0, h = 4.5);
                 }
         }
 
-        // A. Sensor rectangular body pocket (64.0 x 30.4mm, starting at Z = 6.4mm)
+        // A. Sensor rectangular body pocket (63.9 x 30.3mm, starting at Z = 6.4mm)
         translate([0, 0, bracket_base_h])
             rbox(sensor_body_l, sensor_body_w, sensor_box_h + 2.0, 2.0);
 
-        // B. Side-exiting cable strain-relief slot on +Y collar wall (14.5mm wide)
-        translate([0, sensor_body_w/2 + 3.0, bracket_base_h + sensor_box_h/2 + 1.0])
-            cube([14.5, 10.0, sensor_box_h + 2.0], center = true);
+        // B. Internal enclosed pockets for the 84.2mm mounting ears above Z = 6.4 + 9.2 = 15.6mm
+        //    (Surrounded by solid outer walls on +-X and +-Y so water/H2S cannot enter around the ears!)
+        translate([0, 0, bracket_base_h + sensor_ear_step_h])
+            rbox(sensor_ear_span, sensor_ear_w, sensor_box_h - sensor_ear_step_h + 2.0, 2.0);
 
-        // C. Clearance slots at +-X collar ends above Z = 6.4 + 9.0 = 15.4mm for the 84.2mm mounting ears
-        translate([0, 0, bracket_base_h + sensor_ear_step_h + (sensor_box_h - sensor_ear_step_h)/2 + 0.95])
-            cube([86.0, 14.5, sensor_box_h - sensor_ear_step_h + 2.0], center = true);
+        // C. Calibrated +Y cable strain-relief exit (from IMG_0845/0846/0847: 9.9mm wide x 3.2mm deep boss + 14.5mm boot):
+        //    - Full-depth internal pocket (11.0mm wide x 3.7mm deep down to Z = 6.4mm pocket floor) so the 9.9x3.2mm rectangular boss seats flush
+        //    - Deep outer U-slot (11.0mm wide, down to Z = 7.8mm = 11.2mm below top rim) so the rubber boot never bottoms out early
+        translate([-cable_boss_w/2, sensor_body_w/2 - 1.0, bracket_base_h])
+            cube([cable_boss_w, cable_boss_protrusion + 1.0, sensor_box_h + 2.0]);
+        translate([-cable_boss_w/2, sensor_body_w/2, bracket_base_h + 1.4])
+            cube([cable_boss_w, 8.0, sensor_box_h + 2.0]);
 
-        // D. Stepped ultrasonic transducer holes (34.25mm center pitch)
+        // D. Continuous 360-deg perimeter sealant / gasket groove on top rim of collar (Z = 19.0mm, 1.4mm wide x 1.2mm deep)
+        translate([0, 0, bracket_base_h + sensor_box_h - 1.2])
+            difference() {
+                sen0311_collar_outer(2.0, -1.2);
+                translate([0, 0, -0.5])
+                    sen0311_collar_outer(3.0, -2.6);
+            }
+
+        // E. Stepped ultrasonic transducer holes (34.25mm center pitch)
         //    - Z = 0..6.4mm: 18.4mm through-hole for 17.55mm black transducer tips
-        //    - Z = 1.8..6.4mm: 23.6mm upward counterbore for 4.4mm rubber bezel rings (prints support-free)
+        //    - Z = 2.2..6.4mm: 23.6mm counterbore (4.2mm deep) that compresses the 4.4mm rubber bezel by 0.2mm for an H2S/watertight front seal
         for (x = [-horn_spacing/2, horn_spacing/2]) {
             translate([x, 0, -1.0])
                 cylinder(d = horn_d, h = bracket_base_h + 2.0);
@@ -362,65 +439,83 @@ module sen0311_bracket() {
                 cylinder(d = bezel_d, h = bezel_depth + 1.0);
         }
 
-        // E. M3 heat-set insert holes (JUS-22039) at 75.9mm ear pitch
+        // F. M3 heat-set insert holes (JUS-22039) at calibrated 72.6mm ear pitch
         for (x = [-sensor_ear_pitch/2, sensor_ear_pitch/2])
             translate([x, 0, bracket_base_h + sensor_ear_step_h - insert_depth])
                 cylinder(d = insert_d, h = insert_depth + 1.0);
 
-        // F. M5 concrete mounting bolt through-holes at 100.0mm pitch
+        // G. M5 concrete mounting bolt through-holes at 110.0mm pitch
         for (x = [-standoff_pitch/2, standoff_pitch/2])
             translate([x, 0, -1.0])
                 cylinder(d = 5.3, h = standoff_h + 2.0);
     }
 }
 
-// Top/Back half of the sensor sandwich (matches collar width 70.4x36.8mm flush and clamps sensor ears with 2x M3 screws)
+// Top/Back half of the H2S/waterproof sensor sandwich (unbroken 360-deg overlapping drip skirt + sealing tongue + cable dam + ear clamping pads)
 module sen0311_back_cover() {
-    collar_outer_l = sensor_body_l + 6.4; // 70.4mm (exact match to sen0311_bracket collar)
-    collar_outer_w = sensor_body_w + 6.4; // 36.8mm (exact match to sen0311_bracket collar)
-    ear_plug_h = 0.6; // Slots into the 14.5mm-wide +-X ear cutouts to clamp the ~3.0mm sensor ears
+    collar_outer_w = sensor_body_w + 8.0;
+    skirt_clear = 0.45; // 0.45mm per-side clearance around enclosed collar+ear housing
+    skirt_wall = 2.0;
+    skirt_h = 2.2;
+    ear_plug_h = 0.6;   // Presses onto the top of the ~3.0mm sensor mounting ears inside the enclosed ear pockets
 
     difference() {
         union() {
-            // 1. Main protective back plate matching exact outer contour of sen0311_bracket collar + ear bosses
-            rbox(collar_outer_l, collar_outer_w, back_cover_t, 4.0);
-
-            for (x = [-sensor_ear_pitch/2, sensor_ear_pitch/2])
-                hull() {
-                    translate([x, 0, 0])
-                        cylinder(d = 12.0, h = back_cover_t);
-                    translate([x - sign(x) * 4.0, 0, 0])
-                        cylinder(d = 12.0, h = back_cover_t);
+            // 1. Main protective back plate + unbroken 360-deg outer overlapping drip skirt
+            sen0311_collar_outer(back_cover_t, skirt_clear + skirt_wall);
+            translate([0, 0, back_cover_t - 0.01])
+                difference() {
+                    sen0311_collar_outer(skirt_h + 0.01, skirt_clear + skirt_wall);
+                    translate([0, 0, -0.5])
+                        sen0311_collar_outer(skirt_h + 1.0, skirt_clear);
                 }
 
-            // 2. Self-aligning ear-slot clamping bosses (fit inside the 14.5mm-wide +-X slots at |x| > 32.6mm)
-            for (x = [-sensor_ear_pitch/2, sensor_ear_pitch/2])
-                intersection() {
-                    translate([x, 0, back_cover_t - 0.01])
-                        cylinder(d = 12.0, h = ear_plug_h + 0.01);
-                    translate([sign(x) * (sensor_body_l/2 + 6.6), 0, back_cover_t + ear_plug_h/2])
-                        cube([12.0, 13.0, ear_plug_h + 1.0], center = true);
+            // 2. Continuous perimeter sealing tongue (0.7mm tall) that presses into the top-rim sealant groove of sen0311_bracket
+            translate([0, 0, back_cover_t - 0.01])
+                difference() {
+                    sen0311_collar_outer(0.71, -1.45);
+                    translate([0, 0, -0.5])
+                        sen0311_collar_outer(1.8, -2.35);
                 }
+
+            // 3. Internal ear-clamping pads (press down onto the sensor's mounting ears inside the enclosed ear pockets)
+            for (x = [-sensor_ear_pitch/2, sensor_ear_pitch/2])
+                translate([x, 0, back_cover_t - 0.01])
+                    cylinder(d = 10.5, h = ear_plug_h + 0.01);
         }
 
-        // A. Shallow 0.4mm relief pocket over sensor body back so clamping force focuses on ears & collar rim
+        // A. Shallow 0.4mm relief pocket over sensor body back so clamping force focuses on ears, rubber bezels & rim seal
         translate([0, 0, back_cover_t - 0.4])
-            rbox(sensor_body_l - 1.0, sensor_body_w - 1.0, 1.0, 1.5);
+            rbox(sensor_body_l - 1.5, sensor_body_w - 1.5, 1.5, 1.5);
 
-        // B. M3 screw through-holes + counterbores at 75.9mm pitch (clamps Back Cover + Sensor Ears + Front Bracket)
+        // B. Slotted M3 screw through-holes (72.6mm nominal pitch +-0.8mm tolerance) + counterbores
         for (x = [-sensor_ear_pitch/2, sensor_ear_pitch/2]) {
-            translate([x, 0, -0.1])
-                cylinder(d = 6.6, h = 1.6);
+            hull() {
+                for (dx = [-0.8, 0.8])
+                    translate([x + dx, 0, -0.1])
+                        cylinder(d = 6.6, h = 1.6);
+            }
             // Support-free bridge stage
             translate([x, 0, 1.45])
-                cube([6.6, 3.4, 0.3], center = true);
-            translate([x, 0, -1.0])
-                cylinder(d = 3.4, h = back_cover_t + ear_plug_h + 2.0);
+                cube([8.2, 3.5, 0.3], center = true);
+            hull() {
+                for (dx = [-0.8, 0.8])
+                    translate([x + dx, 0, -1.0])
+                        cylinder(d = 3.5, h = back_cover_t + ear_plug_h + 2.0);
+            }
         }
 
-        // C. Beveled cable exit relief on underside of +Y edge above the cable strain-relief slot
-        translate([0, collar_outer_w/2, back_cover_t])
-            cube([14.5, 6.8, 1.6], center = true);
+        // C. Calibrated +Y cable boss & boot relief channel (from IMG_0845/0846/0847: 9.9mm wide x 3.2mm deep boss + 14.5mm boot):
+        //    - Cuts away the 0.7mm sealing tongue and +Y skirt across 11.4mm width, recessed 0.8mm into cover underside (z = 3.0mm)
+        //    - Adds an upward cable-bend bevel at the outer +Y edge so the 14.5mm boot can flex toward the concrete lid hole
+        translate([-(cable_boss_w + 0.4)/2, sensor_body_w/2 - 2.0, back_cover_t - 0.8])
+            cube([cable_boss_w + 0.4, 12.0, skirt_h + 2.0]);
+        hull() {
+            translate([0, collar_outer_w/2, back_cover_t - 0.7])
+                cube([cable_boss_w + 0.4, 0.2, 0.2], center = true);
+            translate([0, collar_outer_w/2 + skirt_clear + skirt_wall + 0.5, back_cover_t - 1.4])
+                cube([cable_boss_w + 0.4, 0.2, 1.6], center = true);
+        }
     }
 }
 
@@ -440,10 +535,10 @@ module printable_tpu_gasket() {
 
 // Layout controller for MakerWorld Parametric Model Maker & Bambu Lab A1 (256x256mm)
 if (part_to_render == "all") {
-    translate([-22, -48, 0]) main_enclosure();
-    translate([-22, 48, 0]) enclosure_lid();
-    translate([68, -42, 0]) rotate([0, 0, 90]) sen0311_bracket();
-    translate([68, 68, 0]) rotate([0, 0, 90]) sen0311_back_cover();
+    translate([-22, -55, 0]) main_enclosure();
+    translate([-22, 55, 0]) enclosure_lid();
+    translate([68, -46, 0]) rotate([0, 0, 90]) sen0311_bracket();
+    translate([68, 72, 0]) rotate([0, 0, 90]) sen0311_back_cover();
 } else if (part_to_render == "enclosure") {
     main_enclosure();
 } else if (part_to_render == "lid") {
