@@ -24,6 +24,7 @@ state = {
     "fill_percent": None,
     "battery_v": None,
     "battery_percent": None,
+    "enclosure_temp_c": None,
     "last_update": None,
     "status": "waiting_for_first_packet",
 }
@@ -36,7 +37,7 @@ def load_persisted_state() -> None:
         saved = json.loads(STATE_FILE.read_text(encoding="utf-8"))
         if isinstance(saved, dict):
             with state_lock:
-                for key in ("distance_mm", "fill_percent", "battery_v", "battery_percent", "last_update", "status"):
+                for key in ("distance_mm", "fill_percent", "battery_v", "battery_percent", "enclosure_temp_c", "last_update", "status"):
                     if key in saved:
                         state[key] = saved[key]
     except Exception:
@@ -92,6 +93,7 @@ def lora_serial_worker() -> None:
 
                         dist = payload.get("d")
                         vbat = payload.get("v")
+                        temp = payload.get("t")
 
                         with state_lock:
                             if isinstance(dist, (int, float)) and dist > 0:
@@ -105,6 +107,9 @@ def lora_serial_worker() -> None:
                             if isinstance(vbat, (int, float)):
                                 state["battery_v"] = round(float(vbat), 2)
                                 state["battery_percent"] = calc_battery_percent(float(vbat))
+
+                            if isinstance(temp, (int, float)):
+                                state["enclosure_temp_c"] = round(float(temp), 1)
 
                             state["last_update"] = datetime.now(timezone.utc).isoformat()
 

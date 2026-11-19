@@ -13,6 +13,9 @@
 // 1350 * 8s = 10800s (3 hours). Set to 2 (16s) for bench testing.
 const int SLEEP_CYCLES = 1350;
 
+// Optional calibration offset (in deg C) for the ATmega32u4 built-in silicon temperature sensor
+const int TEMP_OFFSET_C = 0;
+
 // 868.125 MHz matches Channel 18 (850.125 + 18 * 1.0 MHz) on SB Components 26579
 const long LORA_FREQ_HZ = 868125E3;
 
@@ -119,6 +122,9 @@ int readDistanceMM() {
 }
 
 float readBatteryVoltage() {
+  // Ensure default 3.3V AVCC reference and MUX5 cleared before reading A9
+  ADCSRB &= ~(1 << MUX5);
+  analogReference(DEFAULT);
   // Dummy read + delay charges the ADC sample-and-hold capacitor across the 100k/100k divider after sleep
   analogRead(VBAT_PIN);
   delay(5);
@@ -127,6 +133,28 @@ float readBatteryVoltage() {
   measuredvbat *= 3.3;
   measuredvbat /= 1024.0;
   return measuredvbat;
+}
+
+int readInternalTempC() {
+  // ATmega32u4 on-chip temperature sensor: 2.56V internal reference + MUX5..0 = 100111
+  ADMUX = (1 << REFS1) | (1 << REFS0) | 0x07;
+  ADCSRB |= (1 << MUX5);
+  delay(5); // Allow 2.56V bandgap reference to settle
+
+  // Dummy conversion to settle ADC after reference switch
+  ADCSRA |= (1 << ADSC);
+  while (ADCSRA & (1 << ADSC));
+
+  // Actual temperature conversion (~1 LSB/deg K, 273 LSB at 0 deg C)
+  ADCSRA |= (1 << ADSC);
+  while (ADCSRA & (1 << ADSC));
+  int raw = ADCW;
+
+  // Restore standard 3.3V AVCC reference for subsequent analogRead() calls
+  ADCSRB &= ~(1 << MUX5);
+  analogReference(DEFAULT);
+
+  return (raw - 273) + TEMP_OFFSET_C;
 }
 
 void enterDeepSleep(int cycles) {
@@ -143,6 +171,7 @@ void enterDeepSleep(int cycles) {
 void loop() {
   int distMM = readDistanceMM();
   float vbat = readBatteryVoltage();
+  int tempC = readInternalTempC();
 
   LoRa.idle();
   LoRa.beginPacket();
@@ -150,6 +179,8 @@ void loop() {
   LoRa.print(distMM);
   LoRa.print(",\"v\":");
   LoRa.print(vbat, 2);
+  LoRa.print(",\"t\":");
+  LoRa.print(tempC);
   LoRa.print("}");
   LoRa.endPacket();
 

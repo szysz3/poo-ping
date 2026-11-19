@@ -34,6 +34,14 @@ rest:
         state_class: measurement
         availability_template: "{{ value_json.battery_percent is not none }}"
 
+      - name: "PooPing Enclosure Temperature"
+        unique_id: pooping_enclosure_temp_c
+        value_template: "{{ value_json.enclosure_temp_c }}"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        availability_template: "{{ value_json.enclosure_temp_c is not none }}"
+
       - name: "PooPing Sensor Status"
         unique_id: pooping_sensor_status
         value_template: "{{ value_json.status }}"
