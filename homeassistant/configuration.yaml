@@ -45,6 +45,39 @@ rest:
       - name: "PooPing Sensor Status"
         unique_id: pooping_sensor_status
         value_template: "{{ value_json.status }}"
-        icon: mdi:TransmissionTower
+        icon: mdi:transmission-tower
         json_attributes:
           - last_update
+          - signal_quality
+
+      - name: "PooPing Sensor Health"
+        unique_id: pooping_sensor_health
+        value_template: "{{ value_json.sensor_health }}"
+        icon: mdi:heart-pulse
+        json_attributes:
+          - sample_spread_mm
+          - consecutive_errors
+          - signal_quality
+
+      - name: "PooPing Level Change"
+        unique_id: pooping_level_change_mm
+        value_template: "{{ value_json.level_change_mm }}"
+        unit_of_measurement: "mm"
+        state_class: measurement
+        icon: mdi:waves-arrow-up
+        availability_template: "{{ value_json.level_change_mm is not none }}"
+        json_attributes:
+          - rapid_fill_alert
+
+    binary_sensor:
+      - name: "PooPing Rapid Fill Alert"
+        unique_id: pooping_rapid_fill_alert
+        value_template: "{{ value_json.rapid_fill_alert | default(false) }}"
+        device_class: moisture
+        icon: mdi:water-alert
+
+      - name: "PooPing Sensor Cleaning Needed"
+        unique_id: pooping_sensor_cleaning_needed
+        value_template: "{{ value_json.sensor_health == 'needs_cleaning' }}"
+        device_class: problem
+        icon: mdi:spray-bottle

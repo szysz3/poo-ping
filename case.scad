@@ -1,6 +1,6 @@
 /* [Render Selection] */
 // Choose which part to generate in Parametric Model Maker
-part_to_render = "all"; // [all:All Parts (Print Plate), enclosure:Main Enclosure, lid:Heavy-Duty Lid, shield:Solar & UV Canopy, bracket:SEN0311 Front Bracket, back_cover:SEN0311 Back Cover, cable_armor:Mechanical Center-Reach C-Clamp Hanger Kit, gasket:Printable TPU Gasket]
+part_to_render = "all"; // [all:All Parts (Print Plate), enclosure:Main Enclosure, lid:Heavy-Duty Lid, shield:Solar & UV Canopy, bracket:SEN0311 Front Bracket, back_cover:SEN0311 Back Cover, cable_armor:Center-Reach C-Clamp & Boot Armor, top_mount:Top Enclosure Arm & Side Armor Cap, skids:Lid Leveling C-Skids (2x), sensor_guard:4-Deg Tilt Sensor Guard Add-On, gasket:Printable TPU Gasket]
 
 /* [Enclosure Dimensions] */
 inner_l = 112.0; // [60:1:200]
@@ -92,8 +92,10 @@ plate_w = 42.0;
 standoff_pitch = 110.0;
 // Flush 24.5mm standoff height (reduced by 3.5mm from 28.0mm based on measured ~3.7mm overhang, leaving 0.2mm clearance behind back_cover)
 standoff_h = 24.5;
-// Concrete septic lid thickness for the Over-the-Edge C-Clamp Hanger (measured ~55-60mm)
-lid_thickness = 58.0;
+// Concrete septic lid thickness for the Over-the-Edge C-Clamp Hanger (caliper measured 54.1mm)
+lid_thickness = 54.1;
+// Snug slip-on clearance added to lid_thickness for all C-jaws (54.1 + 1.1 = 55.2mm opening so it hugs the lid tightly)
+lid_jaw_clearance = 1.1;
 // Nominal radius from concrete lid outer edge to the center of the lid (~300mm for a 60cm lid; adjustable +-15mm via bolt holes)
 lid_center_reach = 300.0;
 
@@ -672,12 +674,12 @@ module solar_shield() {
     }
 }
 
-// Clip-On Concrete Lid Leveling C-Skid (2x included on the "cable_armor" plate for 3-point tripod leveling at +-120 deg)
-// Exact same 9.0mm bottom skid thickness and 60.0mm C-jaw as Segment 1 so the concrete lid sits 100% level on 3 printed PETG skids
+// Clip-On Concrete Lid Leveling C-Skid (2x on the dedicated "skids" plate for 3-point tripod leveling at +-120 deg)
+// Exact same 9.0mm bottom skid thickness and 55.2mm C-jaw as Segment 1 so the concrete lid sits 100% level on 3 printed PETG skids
 // and glides smoothly across the brick/mortar rim when sliding the lid open/closed (zero external rubber pads or mortar cutting!).
 module lid_leveling_skid() {
     skid_w = 24.0;       // Width of C-skid (printed as Z height on build plate so perimeters wrap continuously around C-bends)
-    jaw_gap = lid_thickness + 2.0; // 60.0mm jaw opening
+    jaw_gap = lid_thickness + lid_jaw_clearance; // 55.2mm snug jaw opening for 54.1mm concrete lid
     wall_t = 9.0;        // Exact same 9.0mm bottom skid thickness as Segment 1!
     top_l = 40.0;        // Top clamping leg length
     bot_l = 75.0;        // Bottom mortar-bearing skid runner length
@@ -689,7 +691,7 @@ module lid_leveling_skid() {
             translate([0, (bot_l - wall_t)/2, 0])
                 rbox(jaw_gap + 2 * wall_t, bot_l + wall_t, skid_w, 4.0);
 
-            // Cut out the 60.0mm concrete lid jaw space (X = -30..+30mm, Y = 0..+40mm)
+            // Cut out the 55.2mm concrete lid jaw space (X = -27.6..+27.6mm, Y = 0..+40mm)
             translate([0, top_l/2 + 0.1, -1.0])
                 rbox(jaw_gap, top_l + 0.2, skid_w + 2.0, 1.5);
 
@@ -719,35 +721,120 @@ module lid_leveling_skid() {
     }
 }
 
-// 5-Piece All-Printed Mechanical Over-the-Edge Center-Reach C-Clamp Hanger & 3-Point C-Skid Kit (part_to_render = "cable_armor")
-// Suspends sen0311_bracket at the EXACT CENTER of the lid (~300mm from outer edge), mounts main_enclosure on top,
-// and supports the concrete lid level on 3 printed 9.0mm C-skids with ZERO glue, ZERO drilling, and ZERO external pads!
-// All 5 pieces fit on a single 256x256mm Bambu Lab A1 build plate and print 100% support-free with ZERO floating cantilevers.
+// Helper: Extended Top Enclosure T-Arm & Enclosed Gland Tunnel (Segment 3, installed coords Z = 0..17mm -> rotated 180 on Y for printing)
+// - Forward tongue (Y_lid = -9..+60mm) matches Segment 1 Top Leg's EXACT 34.0mm width (X = -17..+17mm) so edges & 4 M5 holes align flush.
+// - Crossbar moved to Y_lid = +182.0mm so main_enclosure's M12 gland (+ solar_shield porch) clears M12 Gland Armor Boot (Y_lid = +74.0mm)
+//   by +8.0mm even during the -8.0mm keyhole drop-in slide!
+// - Concrete-floor cable transfer chamber (Y_lid = +65..+86mm, Z = 0..9mm) feeds directly into Segment 1's concrete-side groove at Y_lid = +65mm.
+module top_enclosure_t_arm() {
+    arm_w = 34.0;
+    rear_w = 41.0;        // Widened rear deck (X = -20.5..+20.5mm) supporting M12 boot flange & flush right shield wall
+    m5_nut_d = 9.4;
+    top_bar_l = enclosure_mount_pitch + 20.0; // 120.0mm
+    top_bar_w = 30.0;
+    top_deck_h = 8.0;     // Thickness of top deck resting over Segment 1 Top Leg (Z_concrete = 9..17mm)
+    total_arm_h = 17.0;   // 9.0mm concrete-resting rails/foot + 8.0mm top deck
+    boot_y = 74.0;        // Vertical cable drop port & M12 Gland Armor Boot centerline (6mm clear of rear M5 bolt heads)
+    keyhole_y = 182.0;    // 100mm-pitch main_enclosure keyhole screw centerline (clears boot during -8mm keyhole slide!)
+
+    translate([0, 0, total_arm_h])
+        rotate([0, 180, 0])
+            difference() {
+                union() {
+                    // 1a. Flush 34.0mm-wide forward mounting tongue matching Segment 1 Top Leg edge-for-edge (Y_lid = -9.0..+61.0mm)
+                    translate([0, (-9.0 + 61.0)/2, total_arm_h - top_deck_h])
+                        rbox(arm_w, 70.0, top_deck_h, 4.0);
+
+                    // 1b. Smooth flare from 34.0mm tongue (Y_lid = +59mm) to 41.0mm rear spine deck (Y_lid = +66..+182mm)
+                    hull() {
+                        translate([0, 59.0, total_arm_h - top_deck_h])
+                            rbox(arm_w, 4.0, top_deck_h, 2.0);
+                        translate([0, 67.5, total_arm_h - top_deck_h])
+                            rbox(rear_w, 4.0, top_deck_h, 2.0);
+                    }
+                    translate([0, (66.0 + keyhole_y)/2, total_arm_h - top_deck_h])
+                        rbox(rear_w, keyhole_y - 66.0, top_deck_h, 2.5);
+
+                    // 2. Main 100.0mm-pitch crossbar for main_enclosure keyhole screws (Y_lid = +167..+197mm)
+                    translate([0, keyhole_y, 0])
+                        rbox(top_bar_l, top_bar_w, total_arm_h, 5.0);
+
+                    // 3a. 9.0mm-tall concrete-resting left rail (X = -20.5..-14.5mm, Y_lid = +68..+169mm -> 3mm behind Segment 1 Top Leg)
+                    translate([-(rear_w/2 - 3.0), (68.0 + 169.0)/2, (total_arm_h - top_deck_h)/2])
+                        cube([6.0, 101.0, total_arm_h - top_deck_h + 0.02], center = true);
+
+                    // 3b. Right side shield wall beside cable transfer chamber (X = +17.0..+20.5mm, Y_lid = +68..+86mm)
+                    //     Flush with Segment 1 Side Armor Cap (+17..+20.5mm) while leaving Segment 1's +11.5..+17.0mm groove 100% unobstructed!
+                    translate([rear_w/2 - 1.75, (68.0 + 86.0)/2, (total_arm_h - top_deck_h)/2])
+                        cube([3.5, 18.0, total_arm_h - top_deck_h + 0.02], center = true);
+
+                    // 3c. 9.0mm-tall concrete-resting right rail behind transfer chamber (X = +14.5..+20.5mm, Y_lid = +86..+169mm)
+                    translate([rear_w/2 - 3.0, (86.0 + 169.0)/2, (total_arm_h - top_deck_h)/2])
+                        cube([6.0, 83.0, total_arm_h - top_deck_h + 0.02], center = true);
+                }
+
+                // A. Four M5 bolt holes matching Segment 1 Top Leg EXACTLY (Y_lid = 24 & 50, X_lid = -10.5 & +5.5mm)
+                for (cx = [-arm_w/2 + 6.5, arm_w/2 - 11.5])
+                    for (cy = [24.0, 50.0])
+                        translate([cx, cy, -1.0])
+                            cylinder(d = 5.4, h = total_arm_h + 2.0);
+
+                // B. Vertical cable drop-in port directly beneath M12 Gland Armor Boot (X_lid = 0, Y_lid = +74.0mm, 10x16mm pill slot)
+                hull() {
+                    for (dy = [-3.0, 3.0])
+                        translate([0, boot_y + dy, -1.0])
+                            cylinder(d = 10.0, h = total_arm_h + 2.0);
+                }
+                // 45-degree underside cable-bend relief flare toward Segment 1's +14.25mm groove exit at Y_lid = +65mm (prints upward -> 0 overhang!)
+                hull() {
+                    for (dy = [-3.0, 3.0])
+                        translate([0, boot_y + dy, total_arm_h - top_deck_h + 3.0])
+                            cylinder(d = 10.0, h = 0.2);
+                    translate([3.0, boot_y - 2.0, total_arm_h - top_deck_h - 0.5])
+                        cube([14.0, 16.0, 0.2], center = true);
+                }
+
+                // C. Two M3 pilot holes (2.9mm) at X_lid = +-14.0mm, Y_lid = +74.0mm for fastening M12 Gland Armor Boot
+                for (x_boot = [-14.0, 14.0])
+                    translate([x_boot, boot_y, total_arm_h - top_deck_h - 2.0])
+                        cylinder(d = 2.9, h = top_deck_h + 3.0);
+
+                // D. Two captive M5 hex nut traps (on concrete-facing bottom side) + M5 holes at 100.0mm pitch (at Y_lid = +182mm)
+                for (x_enc = [-enclosure_mount_pitch/2, enclosure_mount_pitch/2])
+                    translate([x_enc, keyhole_y, 0]) {
+                        translate([0, 0, -1.0])
+                            cylinder(d = 5.4, h = total_arm_h + 2.0);
+                        translate([0, 0, -0.1])
+                            cylinder(d = m5_nut_d, h = 4.6, $fn = 6);
+                    }
+            }
+}
+
+// PLATE 1: Center-Reach Under-Lid C-Clamp Hanger & Sensor Boot Shroud (part_to_render = "cable_armor")
+// Spaciously arranged inside 256x256mm with >= 18mm gap between every object (zero touching or brim merging).
 module lid_edge_armor() {
     cable_slot_w = 5.5;  // Clearance for 4.0mm SEN0311 cable
     arm_w = 34.0;        // Width of Segment 1 C-clamp arm (printed as Z height on build plate so perimeters wrap continuously around C-bends!)
-    jaw_gap = lid_thickness + 2.0; // 60.0mm opening slips over 55-60mm concrete lid and pinches tight with M5 clamping bolts
-    top_leg_l = 65.0;    // Reach onto TOP of concrete lid (bolts to Segment 3 Top Enclosure Crossbar + clamps concrete)
-    bot_leg_l = 165.0;   // Reach of Segment 1 UNDER the concrete lid (0..115mm crosses brick rim; 115..165mm forms splice socket inside open hole)
+    jaw_gap = lid_thickness + lid_jaw_clearance; // 55.2mm snug opening slips tightly over 54.1mm concrete lid and locks with M5 bolts
+    top_leg_l = 65.0;    // Reach onto TOP of concrete lid (bolts to Segment 3 Top Enclosure T-Arm + clamps concrete)
+    bot_leg_l = 162.0;   // Reach of Segment 1 UNDER the concrete lid (0..115mm crosses brick rim; 115..162mm forms splice ledge inside hole)
     wall_t = 9.0;        // Structural wall thickness of C-hook spine and 9.0mm load-bearing bottom skid
     ledge_h = 11.0;      // Solid build-plate-anchored lower support ledge for Segment 2 (Z = 0..11.0mm -> zero upper overhanging cheek!)
     tenon_w = 22.5;      // Width of Segment 2 telescoping rail (seats on Z = 11.0mm ledge up to Z = 33.5mm)
     m5_nut_d = 9.4;      // DIN 934 M5 hex nut pocket
 
     // =========================================================================
-    // SEGMENT 1 (Left of Build Plate): Over-the-Edge C-Clamp + Load-Bearing Under-Lid Skid Arm
-    // Prints lying on its side (Z = 0..34mm). Both the cable channel (Z = 28.5..34mm) and tenon seat (Z = 11..34mm)
-    // open all the way to the top surface Z = 34.0mm so there are ZERO overhanging roofs or floating cantilevers!
+    // SEGMENT 1 (Left Column): Over-the-Edge C-Clamp + Under-Lid Skid Arm (X ∈ [-115, -29.2], Y ∈ [-100, +71])
     // =========================================================================
-    translate([-85, -38, 0])
+    translate([-76.0, -91.0, 0])
         difference() {
             union() {
-                // 1. Main C-hook profile (Top Leg + 58mm Vertical Spine + 165mm Under-Lid Arm)
+                // 1. Main C-hook profile (Top Leg Y=0..65 + 9mm Vertical Spine Y=-9..0 + 162mm Bottom Arm Y=0..162)
                 difference() {
                     translate([0, (bot_leg_l - wall_t)/2, 0])
                         rbox(jaw_gap + 2 * wall_t, bot_leg_l + wall_t, arm_w, 4.0);
 
-                    // Cut out the concrete lid jaw space (X = -30..+30mm, Y = 0..+65mm)
+                    // Cut out the concrete lid jaw space (X = -27.6..+27.6mm, Y = 0..+65mm)
                     translate([0, top_leg_l/2 + 0.1, -1.0])
                         rbox(jaw_gap, top_leg_l + 0.2, arm_w + 2.0, 1.5);
 
@@ -760,25 +847,23 @@ module lid_edge_armor() {
                         cube([jaw_gap + wall_t, bot_leg_l - top_leg_l + 2.0, arm_w + 2.0], center = true);
                 }
 
-                // 2. Build-plate-anchored lower support ledge at inner end of Bottom Arm (Z = 0..11.0mm, Y = 115..165mm)
-                //    Rests directly on Z = 0 build plate with zero upper overhanging cheek, plus 45-deg sled-runner nose!
+                // 2. Build-plate-anchored lower support ledge at inner end of Bottom Arm (Z = 0..11.0mm, Y = 112..162mm)
                 hull() {
-                    translate([jaw_gap/2 + wall_t + 3.8, 140.0, ledge_h/2])
+                    translate([jaw_gap/2 + wall_t + 3.8, 137.0, ledge_h/2])
                         cube([8.0, 50.0, ledge_h], center = true);
-                    translate([jaw_gap/2 + wall_t - 0.5, 136.0, ledge_h/2])
+                    translate([jaw_gap/2 + wall_t - 0.5, 133.0, ledge_h/2])
                         cube([0.5, 58.0, ledge_h], center = true);
                 }
             }
 
             // A. Top-surface-open armored cable channel (Z = arm_w - cable_slot_w .. arm_w + 1.0 = 28.5..35.0mm)
-            //    Because it opens to the top of the print (Z = 34.0mm), no roof is printed over it -> ZERO overhang or cantilever!
             translate([0, (bot_leg_l + 20.0)/2 - 4.4, arm_w - cable_slot_w])
                 rbox(jaw_gap + 8.8, bot_leg_l + 20.0, cable_slot_w + 1.0, 4.0);
-            // Smooth top-edge ramp through the Bottom Arm wall at the splice socket (Y = 112..166mm, Z = 28.5..35.0mm)
+            // Smooth top-edge ramp through the Bottom Arm wall at the splice socket (Y = 109..163mm, Z = 28.5..35.0mm)
             hull() {
-                translate([jaw_gap/2 + 2.2, 112.0, arm_w - cable_slot_w/2 + 0.5])
+                translate([jaw_gap/2 + 2.2, 109.0, arm_w - cable_slot_w/2 + 0.5])
                     cube([4.4, 2.0, cable_slot_w + 1.0], center = true);
-                translate([jaw_gap/2 + wall_t - 1.5, 122.0, arm_w - cable_slot_w/2 + 0.5])
+                translate([jaw_gap/2 + wall_t - 1.5, 119.0, arm_w - cable_slot_w/2 + 0.5])
                     cube([6.0, 2.0, cable_slot_w + 1.0], center = true);
                 translate([jaw_gap/2 + wall_t - 1.5, bot_leg_l + 1.0, arm_w - cable_slot_w/2 + 0.5])
                     cube([6.0, 2.0, cable_slot_w + 1.0], center = true);
@@ -797,8 +882,8 @@ module lid_edge_armor() {
                         }
                 }
 
-            // C. Two M5 splice bolt holes + captive M5 hex nut traps with 45-deg conical entry chamfers (Y = 132mm & 152mm, Z = 18.5mm)
-            for (y_splice = [132.0, 152.0])
+            // C. Two M5 splice bolt holes + captive M5 hex nut traps with 45-deg conical entry chamfers (Y = 130mm & 150mm, Z = 18.5mm)
+            for (y_splice = [130.0, 150.0])
                 translate([jaw_gap/2 + wall_t/2, y_splice, ledge_h + 7.5])
                     rotate([0, 90, 0]) {
                         cylinder(d = 5.4, h = wall_t + 4.0, center = true);
@@ -807,62 +892,75 @@ module lid_edge_armor() {
                         translate([0, 0, -wall_t/2 + 4.0])
                             cylinder(d1 = m5_nut_d, d2 = 5.4, h = 1.9, $fn = 6);
                     }
+
+            // D. Three M3 self-tapping pilot holes (2.9mm) in the outer 4.6mm solid wall for locking Segment 1 Side Armor Cap
+            for (pt = [[-(jaw_gap/2 + wall_t - 2.3), 37.0], [0.0, -6.7], [(jaw_gap/2 + wall_t - 2.3), 95.0]])
+                translate([pt[0], pt[1], arm_w - 7.5])
+                    cylinder(d = 2.9, h = 8.5);
         }
 
     // =========================================================================
-    // SEGMENT 2 (Right of Build Plate): Telescoping Center-Reach Extension T-Bar (Reaches R = 260..325mm Center of Lid)
-    // Prints flat on build plate (Z = 0..10mm) with 100% flat Z = 0 base and all channels/pockets on top -> ZERO cantilevers!
+    // SEGMENT 2 (Right Column): Telescoping Center-Reach T-Bar (Crossbar X ∈ [-9, +121], Neck X ∈ [+36, +76], Y ∈ [-105, +105])
     // =========================================================================
-    ext_l = lid_center_reach - 105.0; // 195.0mm total length (115mm telescoping rail + 80mm flared neck & crossbar)
+    ext_l = lid_center_reach - 90.0; // 210.0mm total length
+    seg2_slot_w = 6.0;               // Extra-roomy 6.0mm cable channel along rail & neck for 4.0mm SEN0311 cable
 
-    translate([53, 26, 0])
+    translate([56.0, 0, 0])
         difference() {
             union() {
-                // 1. Long 115mm telescoping slide rail (22.5mm wide x 8.0mm thick along full length; rests on Segment 1's Z = 11.0mm ledge!)
+                // 1. Long 122mm telescoping slide rail (22.5mm wide x 8.0mm thick)
                 rbox(tenon_w, ext_l, 8.0, 2.0);
 
-                // 2. Flared 30.0mm wide x 10.0mm thick neck near the sensor crossbar (starts at Y = -ext_l/2 + 115mm, leaving 115mm of unobstructed slide rail!)
+                // 2. Widened 40.0mm x 10.0mm thick neck behind sensor crossbar (starts flaring cleanly at Y = +14mm, past M5 slot)
                 hull() {
-                    translate([0, -ext_l/2 + 115.0, 0])
+                    translate([0, 14.0, 0])
                         rbox(tenon_w, 4.0, 8.0, 2.0);
-                    translate([0, ext_l/2 - 36.0, 0])
-                        rbox(30.0, 40.0, 10.0, 3.0);
+                    translate([0, 28.0, 0])
+                        rbox(40.0, 4.0, 10.0, 3.0);
                 }
+                translate([0, 51.0, 0])
+                    rbox(40.0, 46.0, 10.0, 3.0);
 
-                // 3. Sensor-mounting crossbar at exact center of lid (Y = +ext_l/2 - 16mm, 134mm wide x 10.0mm thick for 110.0mm M5 pitch)
+                // 3. Sensor-mounting crossbar at exact center of lid (Y = +ext_l/2 - 16mm = +89.0mm, 130mm wide x 10.0mm thick)
                 translate([0, ext_l/2 - 16.0, 0])
-                    rbox_chamfer_bottom(standoff_pitch + 24.0, 32.0, 10.0, 5.0, 0.8);
+                    rbox_chamfer_bottom(standoff_pitch + 20.0, 32.0, 10.0, 5.0, 0.8);
             }
 
-            // A1. Full 4.4mm-deep top cable channel along the 115mm telescoping rail (Z = 3.6..8.5mm, in lane X = +6.0mm matching Segment 1's Z = 28.5..34mm!)
-            translate([6.0, -ext_l/2 + 60.0, 6.0])
-                cube([cable_slot_w, 124.0, 4.8], center = true);
-            // A2. Smooth ramp into full 4.5mm-deep top cable channel along the flared 10.0mm neck (Z = 5.5..10.5mm, lane X = +6.0mm)
+            // A1. Full 4.8mm-deep x 6.0mm-wide top cable channel along the telescoping rail (Z = 3.2..8.5mm)
+            translate([6.0, -ext_l/2 + 62.0, 3.2 + 5.3/2])
+                cube([seg2_slot_w, 128.0, 5.3], center = true);
+            // A2. Smooth ramp from 8.0mm rail (Z = 3.2) into 10.0mm neck channel (Z = 5.2, Y = +14..+26mm)
             hull() {
-                translate([6.0, -ext_l/2 + 115.0, 6.0])
-                    cube([cable_slot_w, 4.0, 4.8], center = true);
-                translate([6.0, -ext_l/2 + 128.0, 7.9])
-                    cube([cable_slot_w, 4.0, 4.8], center = true);
-                translate([6.0, ext_l/2 - 36.0, 7.9])
-                    cube([cable_slot_w, 4.0, 4.8], center = true);
+                translate([6.0, 14.0, 3.2 + 5.3/2])
+                    cube([seg2_slot_w, 4.0, 5.3], center = true);
+                translate([6.0, 26.0, 5.2 + 5.3/2])
+                    cube([seg2_slot_w, 4.0, 5.3], center = true);
             }
-            // A3. Centered pass-through cable entry slot at the sensor crossbar (X = 0.0mm, Y = ext_l/2 - 36..ext_l/2 - 14mm)
+            // A3a. Long gentle 18-deg upward cable slide ramp (Y = +26..+44mm: rises from Z = 0 at Y=+44 to Z = 5.2 at Y=+26; widens upward -> 0 overhang!)
             hull() {
-                translate([6.0, ext_l/2 - 36.0, 7.9])
-                    cube([cable_slot_w, 4.0, 4.8], center = true);
-                translate([0, ext_l/2 - 22.0, 5.0])
-                    cylinder(d = 8.0, h = 12.0, center = true);
+                translate([6.0, 26.0, 5.2 + 5.8/2])
+                    cube([seg2_slot_w, 2.0, 5.8], center = true);
+                translate([1.0, 44.0, 5.0])
+                    cube([12.0, 2.0, 12.0], center = true);
+            }
+            // A3b. Spacious full-depth entry throat (Y = +44..+62mm, 12mm wide, centered at X=0 at Y=+62 -> 5.4mm clear of sen0311_back_cover!)
+            //      Gives ~25-deg gentle S-curve (R ~ 21mm) from rubber boot tip (Y=+59.4, Z=-8.5) up into Segment 2's channel!
+            hull() {
+                translate([1.0, 44.0, 5.0])
+                    cube([12.0, 2.0, 12.0], center = true);
+                translate([0.0, 62.0, 5.0])
+                    cube([12.0, 2.0, 12.0], center = true);
             }
 
-            // B. Continuous 85mm M5 telescoping adjustment slot in lane X = -3.75mm (matches Segment 1 splice bolts at Z = 18.5mm!)
+            // B. Continuous 102mm M5 telescoping adjustment slot in lane X = -3.75mm (Y = -92..+10mm)
             hull() {
-                translate([-3.75, -ext_l/2 + 12.0, -1.0])
+                translate([-3.75, -ext_l/2 + 13.0, -1.0])
                     cylinder(d = 5.4, h = 14.0);
-                translate([-3.75, -ext_l/2 + 97.0, -1.0])
+                translate([-3.75, 10.0, -1.0])
                     cylinder(d = 5.4, h = 14.0);
             }
 
-            // C. Captive M5 stainless hex nut traps (on Z = 10mm top side, backed by 5.6mm solid floor) + M5 holes at 110.0mm pitch
+            // C. Captive M5 stainless hex nut traps (on Z = 10mm concrete-facing top side) + M5 holes at 110.0mm pitch
             for (x_sen = [-standoff_pitch/2, standoff_pitch/2])
                 translate([x_sen, ext_l/2 - 16.0, 0]) {
                     translate([0, 0, -1.0])
@@ -870,57 +968,159 @@ module lid_edge_armor() {
                     translate([0, 0, 10.0 - 4.4])
                         cylinder(d = m5_nut_d, h = 5.0, $fn = 6);
                 }
+
+            // D. Two M3 pilot holes (2.9mm) at X = +-15.5mm, Y = +48.0mm to fasten the taller Sensor Boot Armor Shroud underneath
+            for (x_shroud = [-15.5, 15.5])
+                translate([x_shroud, 48.0, -1.0])
+                    cylinder(d = 2.9, h = 12.0);
         }
 
     // =========================================================================
-    // SEGMENT 3 (Bottom-Left of Build Plate): Bolt-On Top Enclosure T-Crossbar (100.0mm M5 Keyhole Pitch)
-    // Prints with 100% flat Z = 0 base on build plate; cable groove & M5 nut pockets open on TOP (Z = 8.0mm) -> ZERO cantilevers!
-    // (Flip upside-down when bolting onto Segment 1's Top Leg so the Z = 8.0mm side faces down against Segment 1!)
+    // SEGMENT 5 (Center-Bottom Bay): Tall Spacious Sensor Boot Armor Shroud (X ∈ [-18, +24], Y ∈ [-59, -21], >= 19mm clear of Seg 1 & Seg 2!)
+    // +5.5mm taller (18.5mm total, 15.5mm internal height), 18mm wide x 34mm long pocket so rubber boot & cable curve gently (~25 deg) with zero kinking!
     // =========================================================================
-    top_bar_l = enclosure_mount_pitch + 26.0; // 126.0mm
-    top_bar_w = 34.0;
-    top_bar_h = 8.0;
-    clamp_dy = 26.0; // 50.0 - 24.0 = 26.0mm (matching Segment 1's Top Leg M5 hole Y spacing)
+    translate([3.0, -40.0, 0])
+        difference() {
+            rbox_chamfer_bottom(42.0, 38.0, 18.5, 4.0, 0.6);
 
-    translate([-62, -93, 0])
-        rotate([0, 0, 180])
+            // Spacious inner pocket (18mm wide x 34mm long x 15.5mm deep, open on +Y mouth right up to sen0311_back_cover at Y_s2 = +67.4mm)
+            translate([0, 2.5, 3.0 + 16.5/2])
+                cube([18.0, 35.0, 16.5], center = true);
+
+            // 2x M3 screw holes matching Segment 2 neck at X = +-15.5mm with support-free sequential bridging counterbores (fits M3x14-M3x16 screws!)
+            for (x_s = [-15.5, 15.5]) {
+                translate([x_s, 0, -0.1])
+                    cylinder(d = 6.6, h = 11.1);
+                translate([x_s, 0, 11.0])
+                    cube([6.6, 3.4, 0.3], center = true);
+                translate([x_s, 0, 11.25])
+                    cube([3.4, 3.4, 0.3], center = true);
+                translate([x_s, 0, 11.3])
+                    cylinder(d = 3.4, h = 8.5);
+            }
+        }
+}
+
+// PLATE 2: Extended Top Enclosure T-Arm, M12 Gland Armor Boot & Segment 1 Side Armor Cap (part_to_render = "top_mount")
+// Spaciously arranged inside 256x256mm (X ∈ [-113, +114], Y ∈ [-101, +105]) with >= 19.5mm gap between every object.
+module top_mount_and_covers() {
+    jaw_gap = lid_thickness + lid_jaw_clearance; // 55.2mm (exact match to Segment 1 C-jaw)
+    wall_t = 9.0;
+    top_leg_l = 65.0;
+    bot_leg_l = 162.0;
+
+    // 1. Segment 3: Extended Top Enclosure T-Arm (Crossbar X ∈ [-22, +98], Y ∈ [+75, +105]; Tongue X ∈ [+21, +55], Y ∈ [-101, -27])
+    translate([38.0, -92.0, 0])
+        top_enclosure_t_arm();
+
+    // 2. Segment 4: Bolt-On M12 Gland Armor Boot (Right side: X ∈ [+78, +114], Y ∈ [-33, -7], 19.5mm clear of Segment 3!)
+    //    Coaxial mouth at Z = 34.5mm matching main_enclosure's M12 gland centerline (bottom_t + 30.0 = 34.5mm); 40-deg self-supporting roof.
+    translate([96.0, -20.0, 0])
+        difference() {
+            union() {
+                rbox_chamfer_bottom(36.0, 26.0, 4.0, 3.0, 0.6);
+                translate([0, -2.0, 0])
+                    rbox(22.0, 22.0, 36.0, 3.0);
+                hull() {
+                    translate([0, -2.0, 36.0])
+                        rbox(22.0, 22.0, 0.2, 3.0);
+                    translate([0, -2.0, 47.0])
+                        rbox(4.0, 20.0, 0.2, 1.5);
+                }
+            }
+            // Open-front U-tunnel so boot can drop over an already-routed cable (40.2-deg self-supporting inner roof -> 0 supports!)
+            hull() {
+                translate([0, 2.0, -1.0])
+                    cube([13.0, 24.0, 0.2], center = true);
+                translate([0, 2.0, 36.0])
+                    cube([13.0, 24.0, 0.2], center = true);
+                translate([0, 2.0, 42.5])
+                    cube([2.0, 24.0, 0.2], center = true);
+            }
+            // Coaxial M12 cable-entry relief arch centered at Z = 34.5mm (matches main_enclosure M12 gland height!)
+            translate([0, 10.0, 34.5])
+                rotate([90, 0, 0])
+                    cylinder(d = 16.5, h = 10.0, center = true);
+            for (x_b = [-14.0, 14.0])
+                translate([x_b, 0, -1.0])
+                    cylinder(d = 3.4, h = 8.0);
+        }
+
+    // 3. One-Piece C-Shaped Side Armor Cap for Segment 1 (Left Column: X ∈ [-113, -35], Y ∈ [-85, +86], >= 52mm clear of Segment 3!)
+    //    Mirrored on X so that flipping it face-to-face (180 deg around Y) onto Segment 1's +Z=34mm open cable channel aligns
+    //    Top Leg, Bottom Arm, all 3 locating ribs (1.0mm tall -> 4.5mm clear depth for 4.0mm cable), and all 3 M3 screw holes 0.00mm exact!
+    translate([-74.0, -76.0, 0])
+        mirror([1, 0, 0])
             difference() {
                 union() {
-                    // Main 100mm-pitch crossbar for main_enclosure keyhole screws (at Y = +15mm)
-                    translate([0, 15.0, 0])
-                        rbox_chamfer_bottom(top_bar_l, top_bar_w, top_bar_h, 5.0, 0.8);
-                    // Forward mounting tongue that bolts over Segment 1's Top Leg (Y = -42..+15mm)
-                    translate([0, -14.0, 0])
-                        rbox_chamfer_bottom(arm_w + 4.0, 58.0, top_bar_h, 4.0, 0.8);
+                    difference() {
+                        translate([0, (bot_leg_l - wall_t)/2, 0])
+                            rbox_chamfer_bottom(jaw_gap + 2 * wall_t, bot_leg_l + wall_t, 3.5, 4.0, 0.5);
+                        translate([0, top_leg_l/2 + 0.1, -1.0])
+                            rbox(jaw_gap, top_leg_l + 0.2, 6.0, 1.5);
+                        translate([-(jaw_gap/2 + wall_t)/2 - 0.1, top_leg_l + (bot_leg_l - top_leg_l)/2 + 1.0, 3.0])
+                            cube([jaw_gap/2 + wall_t + 2.0, bot_leg_l - top_leg_l + 2.0, 6.0], center = true);
+                        translate([-wall_t/2, top_leg_l + (bot_leg_l - top_leg_l)/2 + 1.0, 3.0])
+                            cube([jaw_gap + wall_t, bot_leg_l - top_leg_l + 2.0, 6.0], center = true);
+                    }
+
+                    // 1.0mm-tall locating ribs (leave 4.5mm unobstructed Z-depth in Segment 1's 5.5mm groove so 4.0mm cable never pinches)
+                    for (rib = [[-(jaw_gap/2 + 0.9), 13.0, 1.8, 14.0], [(jaw_gap/2 + 0.9), 50.0, 1.8, 50.0], [0, -0.9, 30.0, 1.8]])
+                        translate([rib[0], rib[1], 3.5 + 0.5])
+                            cube([rib[2], rib[3], 1.0], center = true);
                 }
 
-                // 1. Four M5 through-holes on forward tongue matching Segment 1's Top Leg (Z = 6.5 & 22.5mm -> X = -10.5 & +5.5mm)
-                for (cx = [-arm_w/2 + 6.5, arm_w/2 - 11.5])
-                    for (cy = [-23.0 - clamp_dy/2, -23.0 + clamp_dy/2])
-                        translate([cx, cy, -1.0])
-                            cylinder(d = 5.4, h = top_bar_h + 2.0);
+                for (pt = [[-(jaw_gap/2 + wall_t - 2.3), 37.0], [0.0, -6.7], [(jaw_gap/2 + wall_t - 2.3), 95.0]])
+                    translate([pt[0], pt[1], -1.0])
+                        cylinder(d = 3.4, h = 7.0);
+            }
+}
 
-                // 2. Top-surface cable pass-through groove along the forward tongue (at Z = top_bar_h so Z = 0 is 100% flat on build plate!)
-                translate([arm_w/2 - cable_slot_w/2, -14.0, top_bar_h - 1.5])
-                    cube([cable_slot_w + 1.0, 65.0, 4.2], center = true);
+// PLATE 3: Dedicated Plate for 2x Clip-On Concrete Lid Leveling C-Skids (part_to_render = "skids")
+// Centered inside 256x256mm (X ∈ [-94, +94], Y ∈ [-42, +42]) with 32mm gap between the two skids.
+module lid_leveling_skids_plate() {
+    translate([-55.0, -33.0, 0])
+        lid_leveling_skid();
+    translate([55.0, -33.0, 0])
+        lid_leveling_skid();
+}
 
-                // 3. Two captive M5 stainless hex nut pockets + through-holes at 100.0mm pitch (at Y = +15mm) for main_enclosure keyhole screws
-                for (x_enc = [-enclosure_mount_pitch/2, enclosure_mount_pitch/2])
-                    translate([x_enc, 15.0, 0]) {
-                        translate([0, 0, -1.0])
-                            cylinder(d = 5.4, h = top_bar_h + 2.0);
-                        translate([0, 0, top_bar_h - 4.4])
-                            cylinder(d = m5_nut_d, h = 5.0, $fn = 6);
-                    }
+// PLATE 4: Bolt-On 4.0-Deg Condensation-Shedding Tilt Add-On (part_to_render = "sensor_guard")
+// 100% compatible with already-printed sen0311_bracket, sen0311_back_cover, and Segment 2.
+// Prints 100% support-free (126 x 26mm).
+module sensor_tilt_wedge() {
+    tilt_deg = 4.0;      // 4.0-deg X-axis tilt: 2*theta=8 deg stays deep inside 60-deg beam cone (<0.3% cosine error)
+    bar_l = plate_l;     // 126.0mm
+    bar_w = 26.0;        // Y ∈ [-13, +13]
+    h_thin = 2.0;        // Thin (-Y) side faces cable boot & Segment 5 so droplets roll AWAY from boot!
+    h_mid = h_thin + (bar_w / 2.0) * tan(tilt_deg); // 2.91mm at M5 bolt centerline (h_thick = 3.82mm at +Y)
+
+    difference() {
+        intersection() {
+            rbox(bar_l, bar_w, h_mid + 4.0, 4.0);
+            translate([0, 0, h_mid])
+                rotate([tilt_deg, 0, 0])
+                    translate([0, 0, -25.0])
+                        cube([bar_l + 20.0, bar_w + 20.0, 50.0], center = true);
+        }
+
+        // 2x Y-slotted M5 holes (5.8 x 7.2mm) at 110.0mm pitch so M5 bolts pass cleanly at 4.0 deg without binding
+        for (x = [-standoff_pitch/2, standoff_pitch/2])
+            hull() {
+                for (dy = [-0.7, 0.7])
+                    translate([x, dy, -1.0])
+                        cylinder(d = 5.8, h = h_mid + 6.0);
             }
 
-    // =========================================================================
-    // SEGMENTS 4 & 5 (Center Column of Build Plate): 2x Clip-On Lid Leveling C-Skids (+-120 deg around lid)
-    // =========================================================================
-    translate([-3, 8, 0])
-        lid_leveling_skid();
-    translate([-3, -80, 0])
-        lid_leveling_skid();
+        // Tactile V-notch on the THIN (-Y) center edge: point notch TOWARD sensor cable boot / Segment 5!
+        translate([0, -bar_w/2, h_mid/2])
+            rotate([0, 0, 45])
+                cube([3.2, 3.2, h_mid + 6.0], center = true);
+    }
+}
+
+module sensor_guard_plate() {
+    sensor_tilt_wedge();
 }
 
 // Optional printable TPU gasket if not using standard 2.4mm O-ring cord
@@ -955,6 +1155,12 @@ if (part_to_render == "all") {
     sen0311_back_cover();
 } else if (part_to_render == "cable_armor") {
     lid_edge_armor();
+} else if (part_to_render == "top_mount") {
+    top_mount_and_covers();
+} else if (part_to_render == "skids") {
+    lid_leveling_skids_plate();
+} else if (part_to_render == "sensor_guard") {
+    sensor_guard_plate();
 } else if (part_to_render == "gasket") {
     printable_tpu_gasket();
 }

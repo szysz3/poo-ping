@@ -1,12 +1,20 @@
 [Unit]
-Description=PooPing LoRa REST Backend
+Description=PooPing LoRa REST Backend (Ubuntu Server)
 After=network.target
 
 [Service]
-User=pi
+# Replace YOUR_UBUNTU_USER with your Ubuntu Server login username
+User=YOUR_UBUNTU_USER
+# dialout group grants access to USB serial devices (/dev/ttyUSB0 or /dev/serial/by-id/...)
+SupplementaryGroups=dialout
 WorkingDirectory=/opt/pooping
+# Tip: use the persistent path from `ls -l /dev/serial/by-id/` so port numbering never drifts on reboot
 Environment="SERIAL_PORT=/dev/ttyUSB0"
 Environment="STATE_FILE=/opt/pooping/last_state.json"
+# Calibrate these two values (in mm) to your septic tank before final deployment:
+Environment="DIST_EMPTY_MM=2500"
+Environment="DIST_FULL_MM=1000"
+Environment="RAPID_FILL_ALERT_MM=120"
 ExecStart=/opt/pooping/venv/bin/uvicorn pooping_backend:app --host 0.0.0.0 --port 8000
 Restart=always
 RestartSec=5
