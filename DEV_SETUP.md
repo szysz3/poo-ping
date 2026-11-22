@@ -75,7 +75,7 @@ Before wiring:
      * Hold your hand `< 30 cm` in front of the eyes — prints `{"d":-2,...,"q":2} (CLOSE_FOULING_<300mm)`.
      * If `d = -1 (SENSOR_TIMEOUT)`: verify Pololu slide switch is **`Off`**, `D5 → ON`, and the **GREEN** sensor wire goes to Feather **`RX`**.
 7. **Plug in the Li-Po Battery (Polarity Check First!):**
-   * Verify with eyes + multimeter that **Red (`+`) matches the `+` silkscreen** (left pin, closest to Micro-USB) and **Black (`-`) matches `-`** (right pin). Plug into `JST BAT` — amber `CHG` LED lights while charging over USB, and `"v"` reads `~3.7–4.2 V` when running on battery.
+   * With USB unplugged, confirm with a multimeter in continuity mode on the Feather's `JST BAT` pins: **Right pin (next to the `BAT` header pin) = `+` (RED)** and **Left pin (closest to Micro-USB) = `-` (`GND`, BLACK)**. *(Note: many Akyga / third-party JST-PH leads ship reversed — if Red is on the left, lift the white plastic tabs on the battery plug with a needle and swap the two metal pins one at a time before plugging in!)* Plug into `JST BAT` — amber `CHG` LED lights while charging over USB, and `"v"` reads `~3.7–4.2 V`.
 
 ---
 
