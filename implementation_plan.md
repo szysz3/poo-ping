@@ -4,7 +4,7 @@
 
 **PooPing** is an autonomous battery-powered septic tank level monitor ($10\text{ m}^3$ tank, $75\text{ cm} \times 54.1\text{ mm}$ concrete lid, $>100\text{ cm}$ riser clearance above full level):
 
-* **Outdoor Sensor Node:** `Adafruit Feather 32u4 RFM95` ($868.125\text{ MHz}$, $\text{SF9}$, $\text{BW }125\text{ kHz}$, $\text{CR }4/5$, $\text{SyncWord }0\text{x}12$) + `Pololu 2810` high-side MOSFET switch + `DFRobot SEN0311 / A02YYUW` ultrasonic sensor + `Akyga AKY0156` $2500\text{ mAh}$ Li-Po battery ($11\text{–}16\text{ months}$ autonomy at 3-hour deep sleep).
+* **Outdoor Sensor Node:** `Adafruit Feather 32u4 RFM95` ($868.125\text{ MHz}$, $\text{SF9}$, $\text{BW }125\text{ kHz}$, $\text{CR }4/5$, $\text{SyncWord }0\text{x}12$, $14\text{ dBm}$) + `Pololu 2810` high-side MOSFET switch + `DFRobot SEN0311 / A02YYUW` ultrasonic sensor + `Akyga AKY0156` $2500\text{ mAh}$ Li-Po battery ($15\text{–}21\text{ months}$ autonomy at 3-hour deep sleep, $\sim 115\text{–}155\ \mu\text{A}$ average).
 * **Indoor Gateway & Backend (No Raspberry Pi):** `Heltec WiFi LoRa 32 V3` (`ESP32-S3` + raw SPI `SX1262` + `0.96"` OLED + `ANT0004` $868\text{ MHz}$ antenna) connected directly via **USB-C** to a **Mac Mini running Ubuntu Server**, feeding [`backend/pooping_backend.py`](backend/pooping_backend.py) (`FastAPI` REST API) and **Home Assistant**.
 * **Production 3D Enclosure (`case_v2.scad`):** Simplified **8-part, 3-plate, 100% support-free PETG** design calibrated for the $75\text{ cm} \times 54.1\text{ mm}$ concrete lid with just **22 metal hardware pieces** (down from 13 parts / 6 plates / 51 pieces in v1).
 
@@ -15,7 +15,7 @@
 - [x] **Step 3 — Flash Heltec V3 Gateway (`pooping_gateway.ino`) & Verify End-to-End Link:** Live packets arriving on OLED & Mac Mini `/dev/ttyUSB0`.
 - [x] **Step 4 — Outdoor Septic-Lid Range Test, Multi-Tank `tanks.json` & 1-Click Installer:** **`-67.0 dBm` RSSI / `+10.5 dB` SNR** from outside on the concrete lid (`>60 dB` margin — simple internal `82 mm` wire antenna cleared!), calibrated `tanks.json` (`2590 / 1090 mm`, `10,000 L`, realistic 1S Li-Po curve), `backend/install_backend.sh` 1-click installer, and auto-generated Home Assistant package + dashboard/alerts.
 - [ ] **Step 5 — Print `case_v2.scad` (3 Plates in Light/White PETG) + `gateway_case.scad`** *(CURRENT STEP!)*
-- [ ] **Step 6 — Final `DFR-15088` ProtoBoard Soldering & Deep-Sleep Current Check** ($150\text{–}300\ \mu\text{A}$).
+- [ ] **Step 6 — Final `DFR-15088` ProtoBoard Soldering & Deep-Sleep Current Check** ($105\text{–}160\ \mu\text{A}$).
 - [ ] **Step 7 — Switch `pooping_node.ino` to `#define DEV_MODE 0`** (+ `TEMP_OFFSET_C`), run `docker compose up -d --build` on Mac Mini, mount on septic lid, verify real chimney reading, and copy `http://<MAC_MINI_IP>:8000/api/homeassistant/package` into Home Assistant.
 
 ---
@@ -67,7 +67,7 @@
 4. **Condensation, $\text{H}_2\text{S}$ Fouling & Rapid-Fill Protection:**
    * Hardware: $4.0^\circ$ built-in tilt on `sensor_arm` sheds droplets away from the rubber boot; rubber transducer bezels compress $0.2\text{ mm}$ against front counterbores. *(Deploy uncoated first; if needed later, use plastic-safe Rain-X Plastic Water Repellent only — never glass Rain-X with acetone!)*
    * Firmware (`pooping_node.ino`): 5-sample median + spread (`s`) burst with 1× `400 ms` retry; echoes `< 300 mm` report `d = -2, q = 2` (`close_fouling`) instead of fake `100% FULL`.
-   * Backend (`pooping_backend.py`): accepts clean rises up to `MAX_JUMP_UP_MM = 550 mm` (auto-bypassed near the narrow riser neck), fires `binary_sensor.pooping_rapid_fill_alert` immediately on any clean rise $\ge 120\text{ mm}$ in 3 hours (running toilet / open tap), and flags `binary_sensor.pooping_sensor_cleaning_needed` after `3` consecutive fouled/error cycles (`9 h`).
+   * Backend (`pooping_backend.py`): accepts clean rises up to `MAX_JUMP_UP_MM = 550 mm` (auto-bypassed near the narrow riser neck), fires `binary_sensor.pooping_septic_rapid_fill_alert` immediately on any clean rise $\ge 120\text{ mm}$ in 3 hours (running toilet / open tap), and flags `binary_sensor.pooping_septic_sensor_cleaning_needed` after `3` consecutive fouled/error cycles (`9 h`).
 5. **100% Concrete-Isolated Cable Routing (`case_v2.scad`):**
    * `c_clamp_arm` uses a recessed side snap-in conduit with **`2.5 mm` of unbroken solid PETG** separating the cable from the concrete lid everywhere — including concentric circular quarter-arc corners (`R_in = 2.5 mm`, `R_mid = 5.2 mm`, `R_out = 7.9 mm`) around both sharp $90^\circ$ concrete edges, plus **`3.1 mm` outer PETG armor** and `8` discrete `3.6 mm` snap-retention pinch pairs.
 
@@ -78,7 +78,7 @@
 | Source Point | Destination Point | Purpose |
 | :--- | :--- | :--- |
 | Li-Po Battery `+` (Red) / `-` (Black) | Feather `JST BAT` (`Right = +`, `Left = -`) | Primary power |
-| $100\ \mu\text{F}$ (`-` to `GND`) + $100\text{ nF}$ | Feather `BAT` and `GND` | Buffers $\sim 130\text{ mA}$ LoRa TX bursts in winter |
+| $100\ \mu\text{F}$ (`-` to `GND`) + $100\text{ nF}$ | Feather `BAT` and `GND` | Buffers $\sim 60\text{ mA}$ (`14 dBm`) LoRa TX bursts in winter |
 | Feather `3V` | Pololu 2810 `VIN` | MOSFET switch input |
 | Feather `GND` | Pololu `GND` + ARK Pin `2` (Black) | Common ground |
 | Feather `D5` | Pololu 2810 `ON` | Digital power gate (slide switch `Off`) |
@@ -91,7 +91,7 @@
 
 ## 5. Firmware, Backend & Home Assistant Files
 
-* **Node Firmware:** [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) — transmits `NODE_ID` (`"septic"` by default; set `"rainwater"` for a 2nd tank); currently `DEV_MODE 1` (5 s interval); flip to **`#define DEV_MODE 0`** before final deployment (3-hour deep sleep + `USBDevice.detach()`).
+* **Node Firmware:** [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) — transmits `NODE_ID` (`"septic"` by default; set `"rainwater"` for a 2nd tank); currently `DEV_MODE 1` (5 s interval); flip to **`#define DEV_MODE 0`** before final deployment (3-hour deep sleep, full ATmega32u4 USB/PLL/UHWCON/ADMUX/ACSR/DIDR2 shutdown, `14 dBm` winter-safe TX + 8 s WDT guard).
 * **Gateway Firmware (Heltec V3):** [`firmware/pooping_gateway/pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) — receives $868.125\text{ MHz}$ packets via `RadioLib` v8, displays live metrics on the $0.96"$ OLED, and emits `9600 8N1` JSON with `"rssi"` and `"snr"` over USB-C.
 * **Ubuntu Server Backend (Docker Compose or `systemd`):** [`docker-compose.yml`](docker-compose.yml) + [`backend/Dockerfile`](backend/Dockerfile) + [`backend/pooping_backend.py`](backend/pooping_backend.py) + [`backend/tanks.json`](backend/tanks.json) (`2590 / 1090 mm`, `10,000 L`, hot-reloads on edit) — run `docker compose up -d --build` on the Mac Mini (auto-seeds `./data/tanks.json`, supports USB hot-plug via USB-serial cgroup rules without `privileged: true`; or use `bash backend/install_backend.sh` for native `systemd`).
 * **Home Assistant:** Auto-generated at `http://<SERVER_IP>:8000/api/homeassistant/package` (static reference in [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml), plus Lovelace card & mobile alerts in [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml)) — exposes **11 sensors** (`Fill Level`, `Volume`, `Remaining Space`, `Distance`, `Battery Voltage`, `Battery Level` [1S Li-Po OCV curve], `Enclosure Temperature`, `LoRa Signal` [RSSI + SNR], `Status`, `Sensor Health`, `Level Change`) and **3 binary sensors** (`Rapid Fill Alert`, `Sensor Cleaning Needed`, `Battery Low`).

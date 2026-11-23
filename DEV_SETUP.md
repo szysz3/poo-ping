@@ -59,7 +59,7 @@ Before wiring:
 3. Install via **Library Manager**:
    * **`LoRa`** by *Sandeep Mistry*
    * **`Low-Power`** by *Rocket Scream*
-4. Open [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) and confirm line 16 has:
+4. Open [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) and confirm near the top it has:
    ```cpp
    #define DEV_MODE 1
    ```
@@ -68,7 +68,7 @@ Before wiring:
    * **2 short red LED blinks** on boot (RFM95 OK) and `[OK] RFM95 initialized: 868.125 MHz...`
    * Every **5 seconds** (LED flashes briefly during TX):
      ```text
-     TX -> {"d":1420,"v":4.21,"t":23,"s":4,"q":0}  (OK)
+     TX -> {"id":"septic","d":1420,"v":4.21,"t":23,"s":4,"q":0}  (OK)
      ```
    * **Quick sanity checks:**
      * Point sensor at ceiling/floor and move a flat book — `d` changes smoothly in `mm`.
@@ -99,7 +99,7 @@ Before wiring:
    * In **Serial Monitor**:
      ```text
      # [OK] Listening: 868.125 MHz, SF9, BW 125 kHz, CR 4/5, SyncWord 0x12, CRC ON
-     {"d":410,"v":4.13,"t":17,"s":0,"q":0,"rssi":-38.0,"snr":9.5}
+     {"id":"septic","d":410,"v":4.13,"t":17,"s":0,"q":0,"rssi":-38.0,"snr":9.5}
      ```
 
 ### 4.2 Plug into Your Mac Mini (Ubuntu Server) & Verify `/dev/ttyUSB0`
@@ -113,9 +113,9 @@ Before wiring:
    ls -l /dev/serial/by-id/
    # Usually points to /dev/ttyUSB0 (CP2102 USB-to-UART Bridge)
    ```
-3. **Quick 10-second live serial check on Ubuntu Server:**
+3. **Optional 10-second raw serial check (before Docker):**
    ```bash
-   /tmp/pooping-dev/bin/python -c "import serial; s=serial.Serial('/dev/ttyUSB0',9600,timeout=10); [print(s.readline().decode(errors='ignore').strip()) for _ in range(5)]"
+   stty -F /dev/ttyUSB0 9600 raw -echo && timeout 15 cat /dev/ttyUSB0
    ```
    You should see the JSON lines arriving every ~7 seconds straight from your Feather node!
 
@@ -123,24 +123,21 @@ Before wiring:
 
 ## Step 5: Run the Backend on Ubuntu Server
 
-### Interactive Development Run
+### Recommended 1-Command Production Deploy (Docker Compose)
 ```bash
-# Create venv once if not already present:
-python3 -m venv /tmp/pooping-dev
-/tmp/pooping-dev/bin/pip install fastapi uvicorn pyserial
+# Optional: pin persistent USB port so it never drifts across reboots:
+# echo "SERIAL_PORT=$(ls /dev/serial/by-id/*Silicon_Labs* | head -n1)" > .env
 
-SERIAL_PORT=/dev/ttyUSB0 \
-STATE_FILE=./dev_state.json \
-DIST_EMPTY_MM=2500 \
-DIST_FULL_MM=1000 \
-/tmp/pooping-dev/bin/uvicorn --app-dir backend pooping_backend:app --host 0.0.0.0 --port 8000
+docker compose up -d --build
 ```
+* Automatically creates `./data/tanks.json` (`2590 / 1090 mm`, `10,000 L` — hot-reloads on edit!) and persists `./data/last_state.json`.
+* Verify live telemetry:
+  ```bash
+  curl -s http://localhost:8000/api/pooping | python3 -m json.tool
+  ```
+* Open **`http://<MAC_MINI_IP>:8000/api/homeassistant/package`** in your browser to copy the auto-generated Home Assistant YAML.
 
-In a second terminal on Ubuntu Server:
-```bash
-curl -s http://localhost:8000/api/pooping | python3 -m json.tool
-```
-Confirm `distance_mm`, `fill_percent`, `battery_v`, `enclosure_temp_c`, `rssi_dbm`, `snr_db`, and `status: "ok"` all populate live!
+*(Non-Docker alternative: run `bash backend/install_backend.sh` for native `systemd` + `/opt/pooping/venv`.)*
 
 ### Quick Outdoor Range Test (Before Final Soldering & Printing!)
 * Leave the Heltec V3 running on your Mac Mini (`DEV_MODE = 1` on Feather, battery powered) and carry the breadboard Feather outside onto your **concrete septic lid**!
@@ -148,24 +145,12 @@ Confirm `distance_mm`, `fill_percent`, `battery_v`, `enclosure_temp_c`, `rssi_db
   * **`RSSI > -110 dBm` and `SNR > -5 dB`:** Your simple internal `82 mm` wire antenna has plenty of link margin — **no U.FL soldering needed!**
   * **`RSSI < -115 dBm` or dropped packets:** Upgrade to U.FL (`UCC-03865`) + external `ANT0004` antenna (or move Heltec closer to a window via Wi-Fi).
 
-### Permanent 24/7 Service on Ubuntu Server (When Ready)
-```bash
-sudo mkdir -p /opt/pooping
-sudo chown $USER:$USER /opt/pooping
-cp backend/pooping_backend.py /opt/pooping/
-python3 -m venv /opt/pooping/venv
-/opt/pooping/venv/bin/pip install fastapi uvicorn pyserial
-
-# Edit User=YOUR_UBUNTU_USER, SERIAL_PORT (use /dev/serial/by-id/...), DIST_EMPTY_MM, DIST_FULL_MM:
-sudo cp backend/pooping.service /etc/systemd/system/pooping.service
-sudo nano /etc/systemd/system/pooping.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now pooping.service
-```
-
 ---
 
 ## Step 6: Switch to Production Before Septic Tank Install
 
-1. In [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino), change **`#define DEV_MODE 1`** back to **`#define DEV_MODE 0`** (restores 3-hour deep sleep + `USBDevice.detach()` for ~11–16 months of battery life).
-2. Click **Upload** in Arduino IDE. *(Note: once `DEV_MODE 0` is running and USB is detached, press the Feather's **RESET** button once to enter the 5-second solid-LED USB upload window whenever you want to re-flash.)*
+1. In [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino):
+   * Set **`TEMP_OFFSET_C`** to match actual ambient temperature.
+   * Change **`#define DEV_MODE 1`** to **`#define DEV_MODE 0`** (3-hour deep sleep, full ATmega32u4 USB/PLL/bandgap/ACSR/DIDR2 shutdown, `14 dBm` winter-safe TX power).
+2. Click **Upload** in Arduino IDE. *(Note: once `DEV_MODE 0` is running and USB is shut down, press the Feather's **RESET** button once to enter the 5-second solid-LED USB upload window whenever you want to re-flash.)*
+3. **Recommended 30-second sleep-current check:** With USB unplugged and a multimeter in `µA` mode in series with the battery `+` lead, wait 8 seconds after boot and confirm deep-sleep current drops to **`~105–160 µA`** (`~15–21 months` realistic battery life, `>12 months` even in deep winter!).

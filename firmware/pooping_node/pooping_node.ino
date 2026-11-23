@@ -2,6 +2,7 @@
 #include <LoRa.h>
 #include <LowPower.h>
 #include <avr/power.h>
+#include <avr/wdt.h>
 
 #define RFM95_CS   8
 #define RFM95_RST  4
@@ -14,7 +15,7 @@
 #define NODE_ID "septic"
 
 // Set DEV_MODE to 1 for bench/tripod development (115200 USB Serial monitor + LoRa TX every 5s, USB stays active).
-// Set DEV_MODE to 0 for final septic tank battery deployment (3-hour deep sleep, USB detached, ~150-300uA sleep).
+// Set DEV_MODE to 0 for final battery deployment (3-hour deep sleep, full USB/PLL/bandgap shutdown, ~105-155uA sleep).
 // IMPORTANT: Always attach an 868 MHz antenna (82mm wire in ANT hole or U.FL + ANT0004) before powering up!
 #define DEV_MODE 1
 
@@ -34,8 +35,55 @@ const int MAX_SPREAD_MM = 80;
 
 // 868.125 MHz matches Channel 18 (850.125 + 18 * 1.0 MHz)
 const long LORA_FREQ_HZ = 868125E3;
+// 14 dBm (~55 mA peak TX) halves winter Li-Po voltage sag vs 17 dBm (~110 mA) while keeping >55 dB link margin!
+// Raise back to 17 only if in-situ RSSI drops below -105 dBm.
+const int LORA_TX_POWER_DBM = 14;
+
+#if !DEV_MODE
+void shutdownUsbHardware() {
+#if defined(USBCON)
+  USBDevice.detach();
+  UDCON |= (1 << DETACH);                                   // Disconnect USB D+/D- pull-up cleanly
+  UDIEN = 0;                                                // Clear USB device interrupt enables
+  USBINT = 0;                                               // Clear pending VBUS interrupt flags
+  USBCON |= (1 << FRZCLK);                                  // Freeze 48 MHz USB clock
+  PLLCSR &= ~(1 << PLLE);                                   // Turn off 48 MHz USB PLL (~1 mA saving)
+  USBCON &= ~((1 << USBE) | (1 << OTGPADE) | (1 << VBUSTE));// Disable USB controller + OTG/VBUS pads
+  UHWCON &= ~(1 << UVREGE);                                 // Turn off internal USB pad regulator (~200-400 uA)
+  power_usb_disable();                                      // Gate USB peripheral clock in PRR1
+#endif
+}
+#endif
+
+void configureLowPowerSilicon() {
+  // 1. Permanently disable on-chip Analog Comparator (~70 uA saving in sleep)
+  ACSR |= (1 << ACD);
+
+  // 2. Disable digital input Schmitt triggers on analog pins — critically ADC12 (A9 / VBAT),
+  //    which sits permanently at mid-rail (~1.9V) and would otherwise leak CMOS shoot-through current!
+  DIDR0 = 0xFF; // A0..A5
+  DIDR2 |= (1 << ADC12D) | (1 << ADC13D) | (1 << ADC10D) | (1 << ADC9D);
+
+  // 3. Pull up truly unused digital GPIOs so floating pins never oscillate in humid air
+  //    (Never pull up D0/D1 UART, D9/A9 VBAT divider, D5 SENSOR_PWR, or RFM95 SPI/CS/RST/INT pins!)
+  const uint8_t unusedPins[] = {2, 3, 6, 10, 11, 12, 30};
+  for (uint8_t i = 0; i < sizeof(unusedPins); i++) {
+    pinMode(unusedPins[i], INPUT_PULLUP);
+  }
+
+  // 4. Gate permanently unused AVR peripheral clocks (Timer0 stays ON for millis()/delay() while awake)
+  power_twi_disable();
+  power_timer1_disable();
+  power_timer3_disable();
+  PRR1 |= (1 << 4); // Timer4 (PRTIM4 bit 4, not defined in older iom32u4.h)
+  power_usart1_disable();
+}
 
 void setup() {
+  // Clear any prior Watchdog reset flag immediately so AVR never enters a 16ms WDT boot loop
+  MCUSR = 0;
+  wdt_disable();
+
   pinMode(SENSOR_PWR, OUTPUT);
   digitalWrite(SENSOR_PWR, LOW);
 
@@ -43,7 +91,11 @@ void setup() {
   digitalWrite(STATUS_LED, HIGH);
 
   pinMode(0, INPUT);
-  pinMode(1, INPUT);
+  pinMode(1, OUTPUT);
+  digitalWrite(1, LOW); // TX1 is unused; hold LOW so it never floats or phantom-powers anything
+  pinMode(VBAT_PIN, INPUT);
+
+  configureLowPowerSilicon();
 
 #if DEV_MODE
   Serial.begin(115200);
@@ -54,7 +106,7 @@ void setup() {
   Serial.println(F("\n=== PooPing Node (DEV_MODE=1, 5s interval) ==="));
   digitalWrite(STATUS_LED, LOW);
 #else
-  // 5-second startup window (LED solid ON) before USB detach so new firmware can be uploaded easily after reset
+  // 5-second startup window (LED solid ON) before USB shutdown so new firmware can be uploaded easily after reset
   delay(5000);
   digitalWrite(STATUS_LED, LOW);
 #endif
@@ -63,6 +115,8 @@ void setup() {
   if (!LoRa.begin(LORA_FREQ_HZ)) {
 #if DEV_MODE
     Serial.println(F("[ERROR] RFM95 LoRa init FAILED! Check board selection (Adafruit Feather 32u4)."));
+#else
+    shutdownUsbHardware();
 #endif
     // Rapid blink + deep sleep loop if radio fails to initialize (avoids draining battery in a busy loop)
     while (1) {
@@ -84,7 +138,7 @@ void setup() {
   LoRa.setSignalBandwidth(125E3);
   LoRa.setCodingRate4(5);
   LoRa.setSyncWord(0x12);
-  LoRa.setTxPower(17);
+  LoRa.setTxPower(LORA_TX_POWER_DBM);
   LoRa.enableCrc();
   LoRa.sleep();
 
@@ -97,9 +151,11 @@ void setup() {
   }
 
 #if DEV_MODE
-  Serial.println(F("[OK] RFM95 initialized: 868.125 MHz, SF9, BW 125 kHz, CR 4/5, SyncWord 0x12, 17 dBm"));
-#elif defined(USBCON)
-  USBDevice.detach();
+  Serial.print(F("[OK] RFM95 initialized: 868.125 MHz, SF9, BW 125 kHz, CR 4/5, SyncWord 0x12, "));
+  Serial.print(LORA_TX_POWER_DBM);
+  Serial.println(F(" dBm"));
+#else
+  shutdownUsbHardware();
 #endif
 }
 
@@ -170,6 +226,7 @@ void readDistance(int &distMM, int &spreadMM, uint8_t &quality) {
   digitalWrite(SENSOR_PWR, HIGH);
   delay(500);
 
+  power_usart1_enable();
   Serial1.begin(9600);
 
   int count = sampleBurst(distMM, spreadMM, quality);
@@ -191,16 +248,19 @@ void readDistance(int &distMM, int &spreadMM, uint8_t &quality) {
     }
   }
 
-  // Prevent phantom powering of SEN0311 through AVR UART ESD diodes
+  // Prevent phantom powering of SEN0311 through AVR UART ESD diodes & gate USART1 clock
   Serial1.end();
+  power_usart1_disable();
   pinMode(0, INPUT);
-  pinMode(1, INPUT);
+  pinMode(1, OUTPUT);
+  digitalWrite(1, LOW);
   digitalWrite(SENSOR_PWR, LOW);
 }
 
 float readBatteryVoltage() {
   // Ensure default 3.3V AVCC reference and MUX5 cleared before reading A9
   ADCSRB &= ~(1 << MUX5);
+  ADMUX = (1 << REFS0);
   analogReference(DEFAULT);
   // Dummy read + delay charges the ADC sample-and-hold capacitor across the 100k/100k divider after sleep
   analogRead(VBAT_PIN);
@@ -227,8 +287,10 @@ int readInternalTempC() {
   while (ADCSRA & (1 << ADSC));
   int raw = ADCW;
 
-  // Restore standard 3.3V AVCC reference for subsequent analogRead() calls
+  // CRITICAL: Immediately write ADMUX directly (analogReference() alone doesn't update ADMUX until next analogRead!)
+  // so the 2.56V internal bandgap reference shuts off completely before 3-hour deep sleep (~80 uA saving!)
   ADCSRB &= ~(1 << MUX5);
+  ADMUX = (1 << REFS0);
   analogReference(DEFAULT);
 
   return (raw - 273) + TEMP_OFFSET_C;
@@ -236,13 +298,20 @@ int readInternalTempC() {
 
 void enterDeepSleep(int cycles) {
   LoRa.sleep();
+  power_spi_disable();
+  power_usart1_disable();
   ADCSRA &= ~(1 << ADEN);
+  power_adc_disable();
 
+  // Pass ADC_ON because we already disabled ADEN & PRADC above: prevents LowPower from writing
+  // ADCSRA |= (1 << ADEN) while PRADC=1 on every 8-second wakeup tick!
   for (int i = 0; i < cycles; i++) {
-    LowPower.powerDown(SLEEP_8S, ADC_OFF, BOD_OFF);
+    LowPower.powerDown(SLEEP_8S, ADC_ON, BOD_OFF);
   }
 
+  power_adc_enable();
   ADCSRA |= (1 << ADEN);
+  power_spi_enable();
 }
 
 void loop() {
@@ -257,6 +326,9 @@ void loop() {
   digitalWrite(STATUS_LED, HIGH);
 #endif
 
+  // 8-second hardware Watchdog guard around blocking LoRa TX: if an RFM95/SPI glitch ever
+  // occurred in deep winter cold, MCU auto-resets instead of hanging awake at 55 mA!
+  wdt_enable(WDTO_8S);
   LoRa.idle();
   LoRa.beginPacket();
   LoRa.print("{\"id\":\"");
@@ -273,6 +345,7 @@ void loop() {
   LoRa.print(quality);
   LoRa.println("}");
   LoRa.endPacket();
+  wdt_disable();
 
 #if DEV_MODE
   LoRa.sleep();

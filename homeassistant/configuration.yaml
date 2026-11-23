@@ -12,23 +12,23 @@ rest:
         unit_of_measurement: "%"
         icon: mdi:gauge
         state_class: measurement
-        availability_template: "{{ value_json.fill_percent is not none }}"
+        availability: "{{ value_json is mapping and value_json.fill_percent is not none }}"
 
       - name: "PooPing Septic Volume"
         unique_id: pooping_volume_liters
         value_template: "{{ value_json.volume_liters }}"
         unit_of_measurement: "L"
-        device_class: volume
+        device_class: volume_storage
         state_class: measurement
-        availability_template: "{{ value_json.volume_liters is not none }}"
+        availability: "{{ value_json is mapping and value_json.volume_liters is not none }}"
 
       - name: "PooPing Septic Remaining Space"
         unique_id: pooping_remaining_liters
         value_template: "{{ value_json.remaining_liters }}"
         unit_of_measurement: "L"
-        device_class: volume
+        device_class: volume_storage
         state_class: measurement
-        availability_template: "{{ value_json.remaining_liters is not none }}"
+        availability: "{{ value_json is mapping and value_json.remaining_liters is not none }}"
 
       - name: "PooPing Septic Distance"
         unique_id: pooping_distance_mm
@@ -36,7 +36,7 @@ rest:
         unit_of_measurement: "mm"
         device_class: distance
         state_class: measurement
-        availability_template: "{{ value_json.distance_mm is not none }}"
+        availability: "{{ value_json is mapping and value_json.distance_mm is not none }}"
 
       - name: "PooPing Septic Battery Voltage"
         unique_id: pooping_battery_v
@@ -44,7 +44,7 @@ rest:
         unit_of_measurement: "V"
         device_class: voltage
         state_class: measurement
-        availability_template: "{{ value_json.battery_v is not none }}"
+        availability: "{{ value_json is mapping and value_json.battery_v is not none }}"
 
       - name: "PooPing Septic Battery Level"
         unique_id: pooping_battery_percent
@@ -52,7 +52,7 @@ rest:
         unit_of_measurement: "%"
         device_class: battery
         state_class: measurement
-        availability_template: "{{ value_json.battery_percent is not none }}"
+        availability: "{{ value_json is mapping and value_json.battery_percent is not none }}"
 
       - name: "PooPing Septic Enclosure Temperature"
         unique_id: pooping_enclosure_temp_c
@@ -60,7 +60,7 @@ rest:
         unit_of_measurement: "°C"
         device_class: temperature
         state_class: measurement
-        availability_template: "{{ value_json.enclosure_temp_c is not none }}"
+        availability: "{{ value_json is mapping and value_json.enclosure_temp_c is not none }}"
 
       - name: "PooPing Septic LoRa Signal"
         unique_id: pooping_rssi_dbm
@@ -68,7 +68,7 @@ rest:
         unit_of_measurement: "dBm"
         device_class: signal_strength
         state_class: measurement
-        availability_template: "{{ value_json.rssi_dbm is not none }}"
+        availability: "{{ value_json is mapping and value_json.rssi_dbm is not none }}"
         json_attributes:
           - snr_db
 
@@ -95,7 +95,7 @@ rest:
         unit_of_measurement: "mm"
         state_class: measurement
         icon: mdi:waves-arrow-up
-        availability_template: "{{ value_json.level_change_mm is not none }}"
+        availability: "{{ value_json is mapping and value_json.level_change_mm is not none }}"
         json_attributes:
           - rapid_fill_alert
 
@@ -116,4 +116,4 @@ rest:
         unique_id: pooping_battery_low
         value_template: "{{ value_json.battery_percent is not none and value_json.battery_percent <= 15 }}"
         device_class: battery
-        availability_template: "{{ value_json.battery_percent is not none }}"
+        availability: "{{ value_json is mapping and value_json.battery_percent is not none }}"

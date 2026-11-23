@@ -8,8 +8,8 @@ Battery-powered ultrasonic tank level sensor (`868.125 MHz` LoRa) sending live t
 
 ```text
 [Tank Node(s): Feather 32u4 RFM95 + Pololu 2810 + SEN0311 + 2500mAh Li-Po]
-        │  868.125 MHz LoRa (SF9, BW 125 kHz, CR 4/5, SyncWord 0x12)
-        │  11–16 months battery life (3-hour deep sleep, 150–300 µA)
+        │  868.125 MHz LoRa (SF9, BW 125 kHz, CR 4/5, SyncWord 0x12, 14 dBm)
+        │  15–21 months battery life (3-hour deep sleep, ~115–155 µA avg)
         ▼
 [Indoor Gateway: Heltec WiFi LoRa 32 V3 (SX1262 + 0.96" OLED + ANT0004)]
         │  USB-C (9600 8N1 JSON + live RSSI/SNR)
@@ -56,7 +56,7 @@ Auto-detects `/dev/serial/by-id/...`, installs `/opt/pooping` + `pooping.service
 
 ## Configuring Tanks & Adding a 2nd Tank (e.g. Rainwater for Plants)
 
-Edit **`/opt/pooping/tanks.json`** anytime — **changes hot-reload automatically** with zero restart (fill %, liters, and remaining space update on the next API call):
+Edit **`./data/tanks.json`** (Docker Compose) or **`/opt/pooping/tanks.json`** (native `systemd`) anytime — **changes hot-reload automatically** with zero restart (fill %, liters, and remaining space update on the next API call):
 
 ```json
 {
@@ -90,8 +90,46 @@ Edit **`/opt/pooping/tanks.json`** anytime — **changes hot-reload automaticall
 
 To add a second node on a rainwater tank:
 1. Change `#define NODE_ID "rainwater"` in [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) and flash the second Feather.
-2. Add the `"rainwater"` block to `/opt/pooping/tanks.json` (see [`backend/tanks.example.json`](backend/tanks.example.json)).
+2. Add the `"rainwater"` block to `./data/tanks.json` (or `/opt/pooping/tanks.json`, see [`backend/tanks.example.json`](backend/tanks.example.json)).
 3. Re-fetch `http://<YOUR_SERVER_IP>:8000/api/homeassistant/package` — both tanks now share the same single Heltec V3 gateway and backend!
+
+---
+
+## Power Management & Winter Battery Life (`2500 mAh` Li-Po)
+
+[`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) (`DEV_MODE 0`) wakes once every **3 hours** (`1350 × 8 s` WDT cycles) and applies full ATmega32u4 silicon-level power shutdown:
+* **Full USB hardware shutdown** (`USBDevice.detach()` + `UDCON` detach + `UDIEN`/`USBINT` clear + `FRZCLK` + `PLLCSR` PLL off + `USBCON` `USBE`/`OTGPADE`/`VBUSTE` off + `UHWCON` pad regulator off + `power_usb_disable()`).
+* **Immediate `2.56 V` bandgap shutoff** (`ADMUX = (1 << REFS0)`) after reading internal temperature.
+* **Analog Comparator off** (`ACSR |= (1 << ACD)`) + **Digital Input Buffers disabled** on `A0–A5` and critically on `A9/VBAT` (`DIDR2 |= (1 << ADC12D)`) to stop mid-rail CMOS shoot-through + clean `PRADC`/`ADEN` gating across all `1350` WDT sleep ticks.
+* **Zero sensor phantom power:** `Serial1.end()`, `power_usart1_disable()`, `D0=INPUT` & unused `D1=OUTPUT LOW`, then `Pololu 2810` cuts sensor `VCC` (`<0.1 µA` off-state).
+* **Winter-safe `14 dBm` LoRa TX (`~55 mA` peak)** + `2× 100 µF` / `100 nF` buffer capacitors halve cold-weather Li-Po voltage sag while keeping `>55 dB` link margin (`-67 dBm` verified on septic lid at `17 dBm`), plus an **8-second hardware Watchdog** around blocking LoRa TX so an RF/SPI glitch in deep cold can never hang the radio awake.
+
+| Component / Mode | Current Draw | Notes |
+| :--- | :---: | :--- |
+| Feather 32u4 LDO (`AP2112K`) + `A9` `200 kΩ` divider + `MCP73831` | `~75–90 µA` | Hardware floor of unmodified Feather 32u4 |
+| ATmega32u4 `PWR_DOWN` + 8 s WDT + factory `2.6 V` BOD (`0xCB`) + RFM95 sleep | `~25–30 µA` | ATmega32u4 BOD is fuse-controlled (`~20 µA`); USB/PLL/ACSR/ADMUX/DIDR2 off |
+| `Pololu 2810` OFF + `BAT` `100 µF` cap DC leakage | `~2–5 µA` | `VOUT` `100 µF` cap sits at `0 V` during sleep (`0 µA`) |
+| Active sensing (`2 s @ 21 mA`) + LoRa TX (`0.29 s @ 61 mA`) / 3 h | `~6 µA` avg | Negligible vs. sleep floor (even constant timeouts stay `<14 µA`) |
+| **Total Expected Average** | **`~115–155 µA`** | **`~15–21 months`** realistic life (`1900 mAh` winter/self-discharge derated; still **`>12 months`** even at `200 µA`!) |
+
+---
+
+## 3D Printing & Hardware BOM (Bambu Lab A1, 0 Supports)
+
+Print in **white or light-grey PETG** (`0.20 mm` layers, `6` walls, `6` top/bottom, `25%` Gyroid, flow `0.98`, fan `30–40%`, `5 mm` outer brim):
+* **[`case_v2.scad`](case_v2.scad)** — 3 plates (`plate1_box`, `plate2_canopy_skids`, `plate3_arms`), calibrated for a **`75 cm × 54.1 mm`** concrete lid (`319–386 mm` telescoping reach, `2.5 mm` rounded concrete-isolated cable conduit, tool-less snap-on solar canopy, bolt-free leveling skids).
+* **[`gateway_case.scad`](gateway_case.scad)** — 1 mini plate (`both`, ~25 g, 0 screws) for the Heltec V3 beside your Mac Mini.
+* **Total metal fasteners (22 pieces):** `4×` M3 brass inserts (`JUS-22039`, lid corners only), `4× M3×10` screws (lid), `7×` M5 hex nuts (`DIN 934`), `2× M5×16` pan-head screws (box keyhole), `3× M5×20` bolts + washers (`1` lid pinch + `2` arm splice), `2× M5×25` bolts + washers (clamps sensor cup onto `4.0°` backplate).
+
+---
+
+## Final Pre-Deployment Checklist
+
+1. **Solder & coat `DFR-15088` ProtoBoard** per [`implementation_plan.md`](implementation_plan.md) (check `-` stripes on the two horizontal `100 µF` caps go to `GND`, Pololu slide switch permanently **`Off`**).
+2. **Flash production firmware:** In [`pooping_node.ino`](firmware/pooping_node/pooping_node.ino), set `TEMP_OFFSET_C`, flip **`#define DEV_MODE 0`**, and Upload. *(To re-flash later after USB shuts down, press the Feather's **RESET** button once for the 5-second solid-LED upload window.)*
+3. **Verify sleep current (30 s):** Measure battery `+` lead in `µA` mode 8 seconds after boot → confirm **`~105–160 µA`** (guarantees 12–21 months including winter).
+4. **Mount on septic lid & verify chimney reading:** Confirm `/api/pooping` reads true liquid depth (not a `~900–1000 mm` echo off the bottom chimney ledge) and adjust `dist_empty_mm` / `dist_full_mm` in `./data/tanks.json` if needed (hot-reloads automatically).
+5. **Recharging (once every 12–18 months):** When Home Assistant fires `binary_sensor.pooping_septic_battery_low` (`≤ 15%` / `~3.68 V`), pop off the snap-on `solar_shield`, slide `main_enclosure` `8 mm` off its inline keyholes, undo the `4× M3×10` lid screws, and recharge over Micro-USB.
 
 ---
 

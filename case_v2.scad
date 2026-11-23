@@ -474,90 +474,83 @@ module solar_shield() {
                     }
 
             // 5. Four Tool-Less Compliant PETG Snap-Clip Cantilevers (2 per +-Y side, gripping under enclosure_lid's drip skirt!)
-            //    - Lid sits at Z_shield = shield_t + shield_air_gap (11.2mm) .. 11.2 + lid_t + 2.5 (18.7mm)
-            //    - Compliant arm descends from roof (Z = 3.2..23.5mm) right beside lid edge (Y = +-43.4mm) with a 1.6mm
-            //      inward barb hooking cleanly underneath the lid's drip skirt at Z = 19.0mm (45-deg lead-in ramp -> 0 supports!)
-            for (x_clip = [-34.0, 34.0])
+            //    - Placed at X = +-24.0mm (12mm wide -> X ∈ [+-18, +-30]), 100% clear of outer shroud exhaust vents!
+            //    - Anchored cleanly to the solid 3.2mm roof plate with a 4.0mm flared root; 45-deg symmetric barb -> 0 supports!
+            for (x_clip = [-24.0, 24.0])
                 for (y_sign = [-1, 1]) {
-                    arm_y = y_sign * (skirt_outer_w / 2 + 1.5); // 44.5mm (2.4mm thick arm, 1.1mm clear of outer shroud wall for flex!)
-                    // Vertical cantilever stem anchored to roof with flared root
+                    arm_y = y_sign * (skirt_outer_w / 2 + 1.5); // 44.5mm (2.4mm thick arm, 2.3mm flex gap to outer shroud wall!)
+                    // Solid continuous vertical cantilever stem from roof (Z = shield_t) all the way through barb (Z = 24.5mm)
                     hull() {
-                        translate([x_clip, arm_y + y_sign * 0.8, shield_t + 1.0])
-                            cube([11.0, 3.6, 2.0], center = true);
-                        translate([x_clip, arm_y, shield_t + 4.5])
-                            cube([11.0, 2.4, 2.0], center = true);
+                        translate([x_clip, arm_y + y_sign * 0.6, shield_t + 0.8])
+                            cube([12.0, 3.8, 1.6], center = true);
+                        translate([x_clip, arm_y, shield_t + 4.0])
+                            cube([12.0, 2.4, 2.0], center = true);
                     }
-                    translate([x_clip, arm_y, shield_t + 12.2])
-                        cube([11.0, 2.4, 17.5], center = true);
+                    translate([x_clip, arm_y, shield_t + 10.8])
+                        cube([12.0, 2.4, 21.6], center = true);
 
-                    // 45-deg self-supporting snap barb hooking 1.4mm under enclosure_lid drip skirt (Z_lid_bottom = 18.7mm)
+                    // 45-deg self-supporting symmetric snap barb hooking 1.05mm under enclosure_lid drip skirt (Z_lid_bottom = 18.7mm)
                     hull() {
                         translate([x_clip, arm_y, shield_t + shield_air_gap + lid_t + 2.7])
-                            cube([11.0, 2.4, 0.4], center = true);
-                        translate([x_clip, arm_y - y_sign * 1.45, shield_t + shield_air_gap + lid_t + 4.2])
-                            cube([11.0, 2.2, 0.8], center = true);
-                        translate([x_clip, arm_y, shield_t + shield_air_gap + lid_t + 6.4])
-                            cube([11.0, 2.4, 0.4], center = true);
+                            cube([12.0, 2.4, 0.4], center = true);
+                        translate([x_clip, arm_y - y_sign * 1.45, shield_t + shield_air_gap + lid_t + 4.3])
+                            cube([12.0, 2.2, 0.8], center = true);
+                        translate([x_clip, arm_y, shield_t + shield_air_gap + lid_t + 6.3])
+                            cube([12.0, 2.4, 0.4], center = true);
                     }
                 }
 
-            // 6. Two X-axis locating bump stops (prevent longitudinal shift along the lid drip skirt)
+            // 6. Two X-axis locating bump stops (prevent longitudinal shift along the lid drip skirt; 0 overhang)
             for (x_stop = [-skirt_outer_l/2 - 1.5, skirt_outer_l/2 + 1.5])
                 translate([x_stop, 0, shield_t + (shield_air_gap + 5.0)/2])
                     cube([2.4, 16.0, shield_air_gap + 5.0], center = true);
         }
 
-        // A. Top perimeter hot-air exhaust louvers (prints 100% support-free!)
-        for (x = [-36.0, 0.0, 36.0])
-            translate([x, 0, shield_t + 5.0])
-                rotate([90, 0, 0])
-                    hull() {
-                        for (dx = [-4.5, 4.5])
-                            translate([dx, 0, 0])
-                                cylinder(d = 5.0, h = shield_w + 10.0, center = true);
-                    }
-        for (y = [-20.0, 20.0])
-            translate([shield_cx, y, shield_t + 5.0])
-                rotate([0, 90, 0])
-                    hull() {
-                        for (dy = [-4.5, 4.5])
-                            translate([0, dy, 0])
-                                cylinder(d = 5.0, h = shield_l + 10.0, center = true);
-                    }
+        // A. Top perimeter hot-air exhaust vents — TRUE 45-DEG PEAKED ARCHES cut ONLY through outer 3mm shroud walls!
+        //    Zero flat horizontal bridges, zero slicer support warnings, and NEVER intersects the internal snap-clips!
+        //    A1. Six vents on +-Y outer walls at X = -48, 0, +48 (18mm clear of snap-clips at X = +-24!)
+        for (x_v = [-48.0, 0.0, 48.0])
+            for (y_sign = [-1, 1])
+                hull() {
+                    translate([x_v, y_sign * (shield_w/2 - shroud_wall/2), shield_t + 3.8])
+                        cube([10.0, shroud_wall + 2.0, 3.6], center = true);
+                    translate([x_v, y_sign * (shield_w/2 - shroud_wall/2), shield_t + 10.6])
+                        cube([0.4, shroud_wall + 2.0, 0.2], center = true);
+                }
+        //    A2. Four vents on +-X outer walls at Y = -22, +22 (cuts ONLY the outer 3mm -X and +X porch walls!)
+        for (y_v = [-22.0, 22.0])
+            for (x_wall = [shield_cx - shield_l/2 + shroud_wall/2, shield_cx + shield_l/2 - shroud_wall/2])
+                hull() {
+                    translate([x_wall, y_v, shield_t + 3.8])
+                        cube([shroud_wall + 2.0, 10.0, 3.6], center = true);
+                    translate([x_wall, y_v, shield_t + 10.6])
+                        cube([shroud_wall + 2.0, 0.4, 0.2], center = true);
+                }
 
-        // B. Bottom cool-air intake arches on +-Y walls (zero overhang — opens at top of print!)
-        for (x_in = [-42.0, 0.0, 42.0])
-            hull() {
-                translate([x_in, 0, shield_t + shroud_h - 2.0])
-                    rotate([90, 0, 0])
-                        cylinder(d = 12.0, h = shield_w + 10.0, center = true);
-                translate([x_in, 0, shield_t + shroud_h + 6.0])
-                    rotate([90, 0, 0])
-                        cylinder(d = 12.0, h = shield_w + 10.0, center = true);
-            }
+        // B. Bottom cool-air intake notches on +-Y outer walls (45-deg self-supporting trapezoids opening at top of print -> 0 supports!)
+        for (x_in = [-44.0, 0.0, 44.0])
+            for (y_sign = [-1, 1])
+                hull() {
+                    translate([x_in, y_sign * (shield_w/2 - shroud_wall/2), shield_t + shroud_h - 8.0])
+                        cube([6.0, shroud_wall + 2.0, 0.4], center = true);
+                    translate([x_in, y_sign * (shield_w/2 - shroud_wall/2), shield_t + shroud_h + 1.0])
+                        cube([24.0, shroud_wall + 2.0, 0.4], center = true);
+                }
 
-        // C. Compact bottom-rim U-arch on -X wall ONLY to clear main_enclosure's far -X inline keyhole tab (26mm wide x 10mm tall)
+        // C. Compact bottom-rim 45-deg trapezoid notch on -X wall ONLY to clear main_enclosure's far -X inline keyhole tab (26mm x 12.5mm)
         hull() {
-            for (dy = [-7.0, 7.0])
-                translate([-shield_l/2 + shield_cx, dy, shield_t + shroud_h - 6.0])
-                    rotate([0, 90, 0])
-                        cylinder(d = 10.0, h = 20.0, center = true);
-            for (dy = [-7.0, 7.0])
-                translate([-shield_l/2 + shield_cx, dy, shield_t + shroud_h + 6.0])
-                    rotate([0, 90, 0])
-                        cylinder(d = 10.0, h = 20.0, center = true);
+            translate([shield_cx - shield_l/2 + shroud_wall/2, 0, shield_t + shroud_h - 12.5])
+                cube([shroud_wall + 2.0, 18.0, 0.4], center = true);
+            translate([shield_cx - shield_l/2 + shroud_wall/2, 0, shield_t + shroud_h + 1.0])
+                cube([shroud_wall + 2.0, 45.0, 0.4], center = true);
         }
 
-        // D. Subtle bottom-rim saddle notch on +X porch outer wall (clears 36mm-wide Top Arm flush at Z_top_leg = 0 while sealing cable!)
+        // D. Subtle bottom-rim 45-deg intake notch on +X porch outer wall (clears Top Arm while keeping cable 100% shaded!)
         hull() {
-            for (dy = [-14.0, 14.0])
-                translate([shield_l/2 + shield_cx, dy, shield_t + shroud_h - 2.0])
-                    rotate([0, 90, 0])
-                        cylinder(d = 10.0, h = 20.0, center = true);
-            for (dy = [-14.0, 14.0])
-                translate([shield_l/2 + shield_cx, dy, shield_t + shroud_h + 6.0])
-                    rotate([0, 90, 0])
-                        cylinder(d = 10.0, h = 20.0, center = true);
+            translate([shield_cx + shield_l/2 - shroud_wall/2, 0, shield_t + shroud_h - 7.5])
+                cube([shroud_wall + 2.0, 26.0, 0.4], center = true);
+            translate([shield_cx + shield_l/2 - shroud_wall/2, 0, shield_t + shroud_h + 1.0])
+                cube([shroud_wall + 2.0, 43.0, 0.4], center = true);
         }
     }
 }
@@ -939,6 +932,7 @@ module sensor_arm() {
         }
 
         // E. Two M5 Sensor-Clamping Holes + Captive M5 Hex Nut Traps drilled PERPENDICULAR to the 4.0-deg tilted plane!
+        //    Includes 45-deg self-supporting conical ceiling chamfer above the hex nut -> prints 100% support-free!
         on_tilted_sensor_plane()
             for (x_sen = [-standoff_pitch/2, standoff_pitch/2])
                 translate([x_sen, 0, 0]) {
@@ -946,6 +940,9 @@ module sensor_arm() {
                     // Captive M5 hex nut pocket recessed into the Z = 0 concrete-facing underside
                     translate([0, 0, -(back_z_mid + 1.0)])
                         cylinder(d = m5_nut_d, h = 5.6, $fn = 6);
+                    // 45-deg self-supporting taper from M5 hex nut (9.4mm) to M5 bolt hole (5.4mm)
+                    translate([0, 0, -(back_z_mid + 1.0) + 5.55])
+                        cylinder(d1 = m5_nut_d, d2 = 5.4, h = 2.0, $fn = 6);
                 }
         }
 
