@@ -1,0 +1,23 @@
+services:
+  pooping:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pooping
+    restart: unless-stopped
+    ports:
+      - "${POOPING_PORT:-8000}:8000"
+    environment:
+      # Tip: for multi-USB hosts, set SERIAL_PORT=/dev/serial/by-id/usb-Silicon_Labs_... in a .env file
+      SERIAL_PORT: "${SERIAL_PORT:-/dev/ttyUSB0}"
+      BAUD_RATE: "${BAUD_RATE:-9600}"
+      TANKS_CONFIG: "/data/tanks.json"
+      STATE_FILE: "/data/last_state.json"
+    # Mount ./data so tanks.json (auto-created on first boot, hot-reloads on edit!) & last_state.json persist
+    # Mount /dev with strict USB-serial-only cgroup rules (major 188=ttyUSB*, 166=ttyACM*) so unplug/replug auto-reconnects!
+    volumes:
+      - ./data:/data
+      - /dev:/dev
+    device_cgroup_rules:
+      - "c 188:* rmw"
+      - "c 166:* rmw"

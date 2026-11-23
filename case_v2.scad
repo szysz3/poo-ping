@@ -775,7 +775,7 @@ module c_clamp_arm() {
                     cube([4.0, 10.0, arm_w - chan_z_bot + 2.0], center = true);
             }
 
-            //    A6. Smooth Bottom-Arm Outer Exit Ramp at Y = 168..182mm (exits X = +38.6 directly into sensor_arm's X=+8mm groove!)
+            //    A6. Smooth Bottom-Arm Outer Exit Ramp at Y = 168..182mm (exits X = +38.6 directly into sensor_arm's X=-7.8mm groove!)
             //        Stays at Z = 28.5..36.0mm -> passes 12.5mm ABOVE the two M5 splice bolts (at Z = 16.0mm, Y = 187 & 207)!
             hull() {
                 translate([jaw_gap/2 + chan_mid, 168.0, chan_z_bot + (arm_w - chan_z_bot + 2.0)/2])
@@ -805,7 +805,7 @@ module c_clamp_arm() {
                             cylinder(d1 = 5.4, d2 = m5_nut_d, h = 1.9, $fn = 6);
                     }
 
-            // D. Two M5 Under-Lid Splice Bolts for sensor_arm (Y = 187.0 & 207.0 mm, Z = 16.0 mm -> X_sarm = -7.0 mm!)
+            // D. Two M5 Under-Lid Splice Bolts for sensor_arm (Y = 187.0 & 207.0 mm, Z = 16.0 mm -> rigid rotation X_sarm = +7.0 mm!)
             for (y_splice = [187.0, 207.0])
                 translate([jaw_gap/2 + wall_t/2, y_splice, ledge_h + 6.0])
                     rotate([0, 90, 0]) {
@@ -837,7 +837,7 @@ module c_clamp_arm() {
 // =============================================================================
 module sensor_arm() {
     ext_l = 236.0;              // Y ∈ [-118, +118] -> fits 256mm bed with 20mm spare!
-    tenon_w = 26.0;             // Matches Z = 10..36mm on c_clamp_arm (X_sarm = Z_cclamp - 23.0)
+    tenon_w = 25.4;             // Fits Z_c = 10..36mm bay on c_clamp_arm with 0.6mm clearance (rigid rotation: Z_c = 23.0 - X_s!)
     rail_t = 8.0;               // Rail thickness
     sensor_cy = 92.0;           // Sensor transducer centerline on arm
     back_z_mid = 11.5;          // Midpoint Z of the 4.0-deg tilted sealed sensor backplate
@@ -901,12 +901,13 @@ module sensor_arm() {
             translate([0, 0, -0.4])
                 rbox(sensor_body_l - 1.5, sensor_body_w - 1.5, 2.0, 1.5);
 
-        // B. Concrete-Side Bottom Cable Channel (Z = 0..4.8mm, X = +8.0mm -> aligns straight with c_clamp_arm Z = 31.0mm conduit!)
+        // B. Concrete-Side Bottom Cable Channel (Z = 0..4.8mm, X = -7.8mm -> rigid rotation Z_c = 23.0 - (-7.8) = 30.8mm!)
+        //    Aligns dead-center with c_clamp_arm's Z_c = 28.5..36.0mm cable exit ramp!
         //    45-deg upper corner bevels narrow the flat bridge span from 5.6mm down to 3.6mm -> prints razor-clean support-free!
         hull() {
-            translate([8.0, (-ext_l/2 + 34.0)/2, 1.9])
+            translate([-7.8, (-ext_l/2 + 34.0)/2, 1.9])
                 cube([5.6, 34.0 + ext_l/2 + 2.0, 4.0], center = true);
-            translate([8.0, (-ext_l/2 + 34.0)/2, 4.8])
+            translate([-7.8, (-ext_l/2 + 34.0)/2, 4.8])
                 cube([3.6, 34.0 + ext_l/2 + 2.0, 0.2], center = true);
         }
 
@@ -917,22 +918,23 @@ module sensor_arm() {
             translate([0.0, 74.0, 7.5])
                 cube([13.0, 8.0, 9.0], center = true);
             // Mid cradle clearing 14.5mm black rubber boot cleanly (Y = +58mm)
-            translate([1.5, 58.0, 6.5])
+            translate([-1.5, 58.0, 6.5])
                 cube([14.0, 10.0, 11.0], center = true);
         }
         // Smooth through-ramp down to Z = 0 cable channel (Y = +32..+56mm, widens downward -> zero overhang!)
         hull() {
-            translate([1.5, 56.0, 6.0])
+            translate([-1.5, 56.0, 6.0])
                 cube([13.0, 4.0, 13.0], center = true);
-            translate([8.0, 34.0, 2.4])
+            translate([-7.8, 34.0, 2.4])
                 cube([5.6, 4.0, 5.2], center = true);
         }
 
-        // D. Continuous 87mm Telescoping M5 Adjustment Slot at X = -7.0mm (Y = -107..-20mm -> 319..386mm lid center reach!)
+        // D. Continuous 87mm Telescoping M5 Adjustment Slot at X = +7.0mm (rigid rotation Z_c = 23.0 - 7.0 = 16.0mm exact!)
+        //    Gives 319..386mm lid center reach (exact 375.0mm center of 75cm lid!).
         hull() {
-            translate([-7.0, -107.0, -1.0])
+            translate([7.0, -107.0, -1.0])
                 cylinder(d = 5.4, h = rail_t + 2.0);
-            translate([-7.0, -20.0, -1.0])
+            translate([7.0, -20.0, -1.0])
                 cylinder(d = 5.4, h = rail_t + 2.0);
         }
 
@@ -952,11 +954,11 @@ module sensor_arm() {
         for (y_pinch = [-60.0, -10.0, 22.0])
             for (sx = [-1, 1])
                 hull() {
-                    translate([8.0 + sx * 2.9, y_pinch, 0.4])
+                    translate([-7.8 + sx * 2.9, y_pinch, 0.4])
                         cube([0.4, 6.0, 0.8], center = true);
-                    translate([8.0 + sx * 1.9, y_pinch, 0.8])
+                    translate([-7.8 + sx * 1.9, y_pinch, 0.8])
                         cube([0.4, 6.0, 1.0], center = true);
-                    translate([8.0 + sx * 2.9, y_pinch, 2.2])
+                    translate([-7.8 + sx * 2.9, y_pinch, 2.2])
                         cube([0.4, 6.0, 0.2], center = true);
                 }
     }

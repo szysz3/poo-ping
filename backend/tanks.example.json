@@ -1,0 +1,27 @@
+{
+  "default_tank": "septic",
+  "tanks": {
+    "septic": {
+      "name": "PooPing Septic",
+      "dist_empty_mm": 2590,
+      "dist_full_mm": 1090,
+      "capacity_liters": 10000,
+      "rapid_fill_alert_mm": 120,
+      "max_jump_up_mm": 550,
+      "riser_bypass_margin_mm": 150,
+      "fouling_alert_cycles": 3,
+      "stale_after_seconds": 25200
+    },
+    "rainwater": {
+      "name": "Rainwater Tank",
+      "dist_empty_mm": 1800,
+      "dist_full_mm": 300,
+      "capacity_liters": 5000,
+      "rapid_fill_alert_mm": null,
+      "max_jump_up_mm": null,
+      "riser_bypass_margin_mm": 0,
+      "fouling_alert_cycles": 3,
+      "stale_after_seconds": 25200
+    }
+  }
+}

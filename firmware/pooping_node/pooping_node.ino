@@ -10,6 +10,9 @@
 #define SENSOR_PWR 5
 #define STATUS_LED 13
 
+// Unique tank identifier matching a key in backend/tanks.json (e.g. "septic", "rainwater")
+#define NODE_ID "septic"
+
 // Set DEV_MODE to 1 for bench/tripod development (115200 USB Serial monitor + LoRa TX every 5s, USB stays active).
 // Set DEV_MODE to 0 for final septic tank battery deployment (3-hour deep sleep, USB detached, ~150-300uA sleep).
 // IMPORTANT: Always attach an 868 MHz antenna (82mm wire in ANT hole or U.FL + ANT0004) before powering up!
@@ -256,7 +259,9 @@ void loop() {
 
   LoRa.idle();
   LoRa.beginPacket();
-  LoRa.print("{\"d\":");
+  LoRa.print("{\"id\":\"");
+  LoRa.print(NODE_ID);
+  LoRa.print("\",\"d\":");
   LoRa.print(distMM);
   LoRa.print(",\"v\":");
   LoRa.print(vbat, 2);
@@ -273,7 +278,9 @@ void loop() {
   LoRa.sleep();
   digitalWrite(STATUS_LED, LOW);
 
-  Serial.print(F("TX -> {\"d\":"));
+  Serial.print(F("TX -> {\"id\":\""));
+  Serial.print(F(NODE_ID));
+  Serial.print(F("\",\"d\":"));
   Serial.print(distMM);
   Serial.print(F(",\"v\":"));
   Serial.print(vbat, 2);

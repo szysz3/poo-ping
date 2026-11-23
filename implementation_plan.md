@@ -13,10 +13,10 @@
 - [x] **Step 1 — Breadboard Sensor Node Bring-Up:** Feather 32u4 RFM95 + $82\text{ mm}$ internal wire antenna + Pololu 2810 MOSFET + SEN0311 + Akyga Li-Po (corrected JST polarity) verified (`406–410 mm`, `0–4 mm` spread, `4.13 V`, `-22 dBm` peak RF burst on `868.125 MHz`).
 - [x] **Step 2 — Production CAD Redesign (`case_v2.scad`):** Simplified to 3 Bambu Lab A1 plates (`plate1_box`, `plate2_canopy_skids`, `plate3_arms`), monolithic concrete-isolated C-clamp (`2.5 mm` rounded PETG corner barriers), bolt-free leveling skids, tool-less snap-on solar canopy, and built-in $4.0^\circ$ tilt backplate.
 - [x] **Step 3 — Flash Heltec V3 Gateway (`pooping_gateway.ino`) & Verify End-to-End Link:** Live packets arriving on OLED & Mac Mini `/dev/ttyUSB0`.
-- [x] **Step 4 — Start `pooping_backend.py` on Mac Mini & Outdoor Septic-Lid Range Test:** **`-67.0 dBm` RSSI / `+10.5 dB` SNR** from outside on the concrete lid (`>60 dB` link margin!) — simple internal `82 mm` wire antenna is 100% cleared (no U.FL soldering needed!).
-- [ ] **Step 5 — Print `case_v2.scad` (3 Plates in Light/White PETG)** + optional `gateway_case.scad` dust cover for the Heltec V3. *(CURRENT STEP!)*
+- [x] **Step 4 — Outdoor Septic-Lid Range Test, Multi-Tank `tanks.json` & 1-Click Installer:** **`-67.0 dBm` RSSI / `+10.5 dB` SNR** from outside on the concrete lid (`>60 dB` margin — simple internal `82 mm` wire antenna cleared!), calibrated `tanks.json` (`2590 / 1090 mm`, `10,000 L`, realistic 1S Li-Po curve), `backend/install_backend.sh` 1-click installer, and auto-generated Home Assistant package + dashboard/alerts.
+- [ ] **Step 5 — Print `case_v2.scad` (3 Plates in Light/White PETG) + `gateway_case.scad`** *(CURRENT STEP!)*
 - [ ] **Step 6 — Final `DFR-15088` ProtoBoard Soldering & Deep-Sleep Current Check** ($150\text{–}300\ \mu\text{A}$).
-- [ ] **Step 7 — Switch `pooping_node.ino` to `#define DEV_MODE 0`**, calibrate `TEMP_OFFSET_C`, `DIST_EMPTY_MM`, `DIST_FULL_MM`, install on the septic tank lid, enable `pooping.service`, and add Home Assistant entities.
+- [ ] **Step 7 — Switch `pooping_node.ino` to `#define DEV_MODE 0`** (+ `TEMP_OFFSET_C`), run `docker compose up -d --build` on Mac Mini, mount on septic lid, verify real chimney reading, and copy `http://<MAC_MINI_IP>:8000/api/homeassistant/package` into Home Assistant.
 
 ---
 
@@ -91,10 +91,10 @@
 
 ## 5. Firmware, Backend & Home Assistant Files
 
-* **Node Firmware:** [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) — currently `DEV_MODE 1` (5 s interval); flip to **`#define DEV_MODE 0`** before final septic tank deployment (3-hour deep sleep + `USBDevice.detach()`, press `RESET` for 5 s upload window).
-* **Gateway Firmware (Heltec V3):** [`firmware/pooping_gateway/pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) — receives $868.125\text{ MHz}$ packets via `RadioLib`, displays live metrics on the $0.96"$ OLED, and emits `9600 8N1` JSON with `"rssi"` and `"snr"` over USB-C.
-* **Ubuntu Server Backend:** [`backend/pooping_backend.py`](backend/pooping_backend.py) + [`backend/pooping.service`](backend/pooping.service) — runs directly on the Mac Mini (Ubuntu Server) at port `8000` (`/api/pooping`), persisting state to `/opt/pooping/last_state.json`.
-* **Home Assistant:** [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) — replace `YOUR_UBUNTU_SERVER_IP` and reload REST entities to expose **9 sensors** (`Fill Level`, `Distance`, `Battery Voltage`, `Battery Level`, `Enclosure Temperature`, `Sensor Status`, `Sensor Health`, `Level Change`, `LoRa Signal` [RSSI + SNR]) and **2 binary sensors** (`Rapid Fill Alert`, `Sensor Cleaning Needed`).
+* **Node Firmware:** [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) — transmits `NODE_ID` (`"septic"` by default; set `"rainwater"` for a 2nd tank); currently `DEV_MODE 1` (5 s interval); flip to **`#define DEV_MODE 0`** before final deployment (3-hour deep sleep + `USBDevice.detach()`).
+* **Gateway Firmware (Heltec V3):** [`firmware/pooping_gateway/pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) — receives $868.125\text{ MHz}$ packets via `RadioLib` v8, displays live metrics on the $0.96"$ OLED, and emits `9600 8N1` JSON with `"rssi"` and `"snr"` over USB-C.
+* **Ubuntu Server Backend (Docker Compose or `systemd`):** [`docker-compose.yml`](docker-compose.yml) + [`backend/Dockerfile`](backend/Dockerfile) + [`backend/pooping_backend.py`](backend/pooping_backend.py) + [`backend/tanks.json`](backend/tanks.json) (`2590 / 1090 mm`, `10,000 L`, hot-reloads on edit) — run `docker compose up -d --build` on the Mac Mini (auto-seeds `./data/tanks.json`, supports USB hot-plug via USB-serial cgroup rules without `privileged: true`; or use `bash backend/install_backend.sh` for native `systemd`).
+* **Home Assistant:** Auto-generated at `http://<SERVER_IP>:8000/api/homeassistant/package` (static reference in [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml), plus Lovelace card & mobile alerts in [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml)) — exposes **11 sensors** (`Fill Level`, `Volume`, `Remaining Space`, `Distance`, `Battery Voltage`, `Battery Level` [1S Li-Po OCV curve], `Enclosure Temperature`, `LoRa Signal` [RSSI + SNR], `Status`, `Sensor Health`, `Level Change`) and **3 binary sensors** (`Rapid Fill Alert`, `Sensor Cleaning Needed`, `Battery Low`).
 
 ---
 

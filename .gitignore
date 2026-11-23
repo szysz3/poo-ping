@@ -1,0 +1,6 @@
+data/
+__pycache__/
+*.pyc
+dev_state.json
+last_state.json
+.env

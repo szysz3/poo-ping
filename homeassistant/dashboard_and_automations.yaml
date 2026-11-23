@@ -1,0 +1,100 @@
+# =============================================================================
+# 1. READY-TO-PASTE LOVELACE DASHBOARD CARD
+#    In Home Assistant: Dashboard -> Edit -> + Add Card -> Manual -> paste below
+# =============================================================================
+# type: vertical-stack
+# cards:
+#   - type: gauge
+#     entity: sensor.pooping_septic_fill_level
+#     name: Septic Tank Level
+#     min: 0
+#     max: 100
+#     needle: true
+#     segments:
+#       - from: 0
+#         color: "#43a047"
+#       - from: 70
+#         color: "#fb8c00"
+#       - from: 85
+#         color: "#e53935"
+#   - type: entities
+#     title: PooPing Septic Telemetry
+#     show_header_toggle: false
+#     entities:
+#       - entity: sensor.pooping_septic_volume
+#         name: Current Volume
+#       - entity: sensor.pooping_septic_remaining_space
+#         name: Remaining Space
+#       - entity: sensor.pooping_septic_battery_level
+#         name: Battery
+#       - entity: sensor.pooping_septic_lora_signal
+#         name: LoRa Signal
+#       - entity: sensor.pooping_septic_enclosure_temperature
+#         name: Box Temperature
+#       - entity: sensor.pooping_septic_status
+#         name: Status
+#       - entity: binary_sensor.pooping_septic_rapid_fill_alert
+#         name: Rapid Fill / Leak Alert
+#       - entity: binary_sensor.pooping_septic_sensor_cleaning_needed
+#         name: Cleaning Needed
+#       - entity: binary_sensor.pooping_septic_battery_low
+#         name: Battery Low
+
+# =============================================================================
+# 2. OPTIONAL MOBILE PUSH ALERTS (Drop into /config/packages/pooping_alerts.yaml)
+#    Replace `notify.notify` with your phone service (e.g. notify.mobile_app_iphone)
+# =============================================================================
+automation:
+  - id: pooping_septic_high_level_alert
+    alias: "PooPing: Septic Tank Almost Full (>= 85%)"
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.pooping_septic_fill_level
+        above: 85
+    action:
+      - service: notify.notify
+        data:
+          title: "Septic Tank Almost Full"
+          message: >
+            Septic tank reached {{ states('sensor.pooping_septic_fill_level') }}%
+            ({{ states('sensor.pooping_septic_remaining_space') }} L remaining). Time to schedule pumping.
+
+  - id: pooping_septic_rapid_fill_alert
+    alias: "PooPing: Rapid Fill / Possible Leak Alert"
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.pooping_septic_rapid_fill_alert
+        to: "on"
+    action:
+      - service: notify.notify
+        data:
+          title: "Septic Tank Rapid Fill!"
+          message: >
+            Level jumped by +{{ states('sensor.pooping_septic_level_change') }} mm in one cycle.
+            Check for a running toilet or open tap!
+
+  - id: pooping_septic_battery_low_alert
+    alias: "PooPing: Battery Low (<= 15%)"
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.pooping_septic_battery_low
+        to: "on"
+    action:
+      - service: notify.notify
+        data:
+          title: "PooPing Battery Low"
+          message: >
+            Battery is at {{ states('sensor.pooping_septic_battery_level') }}%
+            ({{ states('sensor.pooping_septic_battery_voltage') }} V). Pop the box off the lid to recharge.
+
+  - id: pooping_septic_cleaning_alert
+    alias: "PooPing: Sensor Cleaning Needed"
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.pooping_septic_sensor_cleaning_needed
+        to: "on"
+    action:
+      - service: notify.notify
+        data:
+          title: "PooPing Sensor Needs Wiping"
+          message: "3 consecutive fouled or error readings detected. Wipe condensation/spiderwebs off the ultrasonic eyes."
