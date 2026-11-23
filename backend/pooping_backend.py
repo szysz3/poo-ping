@@ -38,6 +38,8 @@ PERSISTED_KEYS = (
     "enclosure_temp_c",
     "sample_spread_mm",
     "signal_quality",
+    "rssi_dbm",
+    "snr_db",
     "level_change_mm",
     "rapid_fill_alert",
     "consecutive_errors",
@@ -58,6 +60,8 @@ state = {
     "enclosure_temp_c": None,
     "sample_spread_mm": None,
     "signal_quality": None,
+    "rssi_dbm": None,
+    "snr_db": None,
     "level_change_mm": None,
     "rapid_fill_alert": False,
     "consecutive_errors": 0,
@@ -118,6 +122,8 @@ def process_packet(payload: dict) -> None:
     temp = payload.get("t")
     spread = payload.get("s")
     raw_q = payload.get("q")
+    rssi = payload.get("rssi")
+    snr = payload.get("snr")
 
     if isinstance(raw_q, (int, float)) and int(raw_q) in QUALITY_LABELS:
         q_code = int(raw_q)
@@ -195,6 +201,12 @@ def process_packet(payload: dict) -> None:
 
         if isinstance(temp, (int, float)):
             state["enclosure_temp_c"] = round(float(temp), 1)
+
+        if isinstance(rssi, (int, float)):
+            state["rssi_dbm"] = round(float(rssi), 1)
+
+        if isinstance(snr, (int, float)):
+            state["snr_db"] = round(float(snr), 1)
 
         state["last_update"] = datetime.now(timezone.utc).isoformat()
 

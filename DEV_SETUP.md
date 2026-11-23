@@ -79,43 +79,45 @@ Before wiring:
 
 ---
 
-## Step 4: Connect & Configure the `E22-900T22S` USB Dongle on Ubuntu Server
+## Step 4: Flash & Connect the `Heltec WiFi LoRa 32 V3` Gateway on Ubuntu Server
 
-On your **Mac running Ubuntu Server** (ensure the black 868 MHz antenna is screwed onto the blue dongle before plugging it in!):
+> **Important:** Make sure your `868 MHz` antenna (e.g. `ANT0004` U.FL-to-SMA pigtail + whip) is snapped onto the Heltec V3's **`IPEX 1.0` (`U.FL`)** socket before powering it on!
 
-1. **Grant serial permissions (one-time):**
+### 4.1 Flash `pooping_gateway.ino` Once (from Your Laptop via Arduino IDE)
+1. In **Arduino IDE → Settings/Preferences**, add this Additional Boards Manager URL (separated by a comma from the Adafruit URL):
+   ```text
+   https://espressif.github.io/arduino-esp32/package_esp32_index.json
+   ```
+2. Install via **Boards Manager**: **`esp32`** by *Espressif Systems*.
+3. Install via **Library Manager**:
+   * **`RadioLib`** by *Jan Gromes*
+   * **`U8g2`** by *oliver* *(powers the built-in `0.96"` OLED status screen)*
+4. Open [`firmware/pooping_gateway/pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino).
+5. Plug the Heltec V3 into your laptop via **USB-C**, select **Tools → Board → esp32 → Heltec WiFi LoRa 32(V3)**, pick its USB serial port, and click **Upload**.
+6. Open **Tools → Serial Monitor** at **`9600` baud** (with your Feather node running nearby). Within 5 seconds you should see:
+   * On the Heltec **OLED**: `PooPing GW #1`, live `Dist: 410 mm`, `Bat: 4.13V`, `RSSI`, `SNR`, and `Last RX: Xs ago`.
+   * In **Serial Monitor**:
+     ```text
+     # [OK] Listening: 868.125 MHz, SF9, BW 125 kHz, CR 4/5, SyncWord 0x12, CRC ON
+     {"d":410,"v":4.13,"t":17,"s":0,"q":0,"rssi":-38.0,"snr":9.5}
+     ```
+
+### 4.2 Plug into Your Mac Mini (Ubuntu Server) & Verify `/dev/ttyUSB0`
+1. **Grant serial permissions (one-time, already done if `groups` shows `dialout`):**
    ```bash
    sudo usermod -aG dialout $USER
-   # Log out and back in (or run `newgrp dialout`)
+   newgrp dialout
    ```
-2. **Verify jumpers on the blue `E22-900T22S` dongle:**
-   * **2× Yellow jumpers (right side):** keep in `USRX ↔ LOTX` and `USTX ↔ LORX` (already correct).
-   * **Enter Config Mode (Mode 2):** pull the **`M1` black jumper OFF** (leave `M0` jumper **ON**).
-3. **Plug dongle into Ubuntu Server USB & find its port:**
+2. **Plug the Heltec V3 into your Mac Mini via USB-C** and find its persistent serial symlink:
    ```bash
    ls -l /dev/serial/by-id/
-   # Usually points to /dev/ttyUSB0
+   # Usually points to /dev/ttyUSB0 (CP2102 USB-to-UART Bridge)
    ```
-4. **Install `pyserial` and configure `CH 18 = 868.125 MHz`:**
+3. **Quick 10-second live serial check on Ubuntu Server:**
    ```bash
-   python3 -m venv /tmp/pooping-dev
-   /tmp/pooping-dev/bin/pip install fastapi uvicorn pyserial
-
-   # Read current registers:
-   /tmp/pooping-dev/bin/python backend/configure_e22_dongle.py /dev/ttyUSB0 --read
-
-   # Program CH 18 (868.125 MHz), 9600 8N1, 2.4 kbps, Transparent Mode:
-   /tmp/pooping-dev/bin/python backend/configure_e22_dongle.py /dev/ttyUSB0 --configure
+   /tmp/pooping-dev/bin/python -c "import serial; s=serial.Serial('/dev/ttyUSB0',9600,timeout=10); [print(s.readline().decode(errors='ignore').strip()) for _ in range(5)]"
    ```
-5. **Switch back to Normal Mode (Mode 0) & test live RF reception:**
-   * Unplug the dongle, **reinstall the `M1` black jumper** (so **both `M0` & `M1` are ON**), plug it back in, and run:
-   ```bash
-   /tmp/pooping-dev/bin/python backend/configure_e22_dongle.py /dev/ttyUSB0 --monitor
-   ```
-   * With the Feather transmitting every 5 s nearby, watch whether JSON lines appear in `--monitor`.
-
-> **Important RF Compatibility Note (`RFM95 [SX1276]` ↔ `E22-900T22S [SX1262 UART]`):**
-> The blue dongle uses EBYTE's `E22-900T22S` UART firmware, which wraps packets in Ebyte's internal framing designed for E22-to-E22 links. If `--configure` succeeds cleanly and the Feather blinks on every 5 s TX, **yet `--monitor` stays completely blank** across different air rates (`--air-rate 2.4k`, `4.8k`, `9.6k`), that confirms Ebyte's closed-source firmware rejects raw SX1276 frames. In that case, stop debugging code — the clean hardware fix is plugging a cheap **SX1276/RFM95 USB receiver** (e.g., a second Feather 32u4 RFM95 or ESP32-SX1276 running a 20-line LoRa-to-USB serial bridge) into your Ubuntu Server, which works out of the box with `pooping_backend.py`.
+   You should see the JSON lines arriving every ~7 seconds straight from your Feather node!
 
 ---
 
@@ -123,6 +125,10 @@ On your **Mac running Ubuntu Server** (ensure the black 868 MHz antenna is screw
 
 ### Interactive Development Run
 ```bash
+# Create venv once if not already present:
+python3 -m venv /tmp/pooping-dev
+/tmp/pooping-dev/bin/pip install fastapi uvicorn pyserial
+
 SERIAL_PORT=/dev/ttyUSB0 \
 STATE_FILE=./dev_state.json \
 DIST_EMPTY_MM=2500 \
@@ -134,6 +140,13 @@ In a second terminal on Ubuntu Server:
 ```bash
 curl -s http://localhost:8000/api/pooping | python3 -m json.tool
 ```
+Confirm `distance_mm`, `fill_percent`, `battery_v`, `enclosure_temp_c`, `rssi_dbm`, `snr_db`, and `status: "ok"` all populate live!
+
+### Quick Outdoor Range Test (Before Final Soldering & Printing!)
+* Leave the Heltec V3 running on your Mac Mini (`DEV_MODE = 1` on Feather, battery powered) and carry the breadboard Feather outside onto your **concrete septic lid**!
+* Check **`rssi_dbm`** and **`snr_db`** on `/api/pooping` (or the Heltec OLED):
+  * **`RSSI > -110 dBm` and `SNR > -5 dB`:** Your simple internal `82 mm` wire antenna has plenty of link margin — **no U.FL soldering needed!**
+  * **`RSSI < -115 dBm` or dropped packets:** Upgrade to U.FL (`UCC-03865`) + external `ANT0004` antenna (or move Heltec closer to a window via Wi-Fi).
 
 ### Permanent 24/7 Service on Ubuntu Server (When Ready)
 ```bash

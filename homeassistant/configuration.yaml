@@ -1,5 +1,5 @@
 rest:
-  - resource: "http://YOUR_RPI_IP:8000/api/pooping"
+  - resource: "http://YOUR_UBUNTU_SERVER_IP:8000/api/pooping"
     scan_interval: 300
     sensor:
       - name: "PooPing Fill Level"
@@ -68,6 +68,16 @@ rest:
         availability_template: "{{ value_json.level_change_mm is not none }}"
         json_attributes:
           - rapid_fill_alert
+
+      - name: "PooPing LoRa Signal"
+        unique_id: pooping_rssi_dbm
+        value_template: "{{ value_json.rssi_dbm }}"
+        unit_of_measurement: "dBm"
+        device_class: signal_strength
+        state_class: measurement
+        availability_template: "{{ value_json.rssi_dbm is not none }}"
+        json_attributes:
+          - snr_db
 
     binary_sensor:
       - name: "PooPing Rapid Fill Alert"
