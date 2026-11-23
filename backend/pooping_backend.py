@@ -106,14 +106,38 @@ def calc_fill_percent(dist_mm: Optional[int]) -> Optional[float]:
     return round(fill, 1)
 
 
+# Realistic low-load 1S Li-Po resting OCV curve (Akyga AKY0156 @ <0.05C)
+# Stops at 3.35V (just above Feather 32u4 AP2112K-3.3 LDO brownout under 130mA winter LoRa TX)
+LIPO_OCV_CURVE = (
+    (4.18, 100),
+    (4.10, 90),
+    (4.00, 80),
+    (3.92, 70),
+    (3.85, 58),
+    (3.80, 45),
+    (3.75, 30),
+    (3.70, 18),
+    (3.65, 10),
+    (3.55, 4),
+    (3.45, 2),
+    (3.35, 0),
+)
+
+
 def calc_battery_percent(v: Optional[float]) -> Optional[int]:
     if v is None:
         return None
-    if v >= 4.15:
+    if v >= LIPO_OCV_CURVE[0][0]:
         return 100
-    if v <= 3.30:
+    if v <= LIPO_OCV_CURVE[-1][0]:
         return 0
-    return int(round(((v - 3.30) / (4.15 - 3.30)) * 100))
+    for i in range(len(LIPO_OCV_CURVE) - 1):
+        v_hi, p_hi = LIPO_OCV_CURVE[i]
+        v_lo, p_lo = LIPO_OCV_CURVE[i + 1]
+        if v >= v_lo:
+            frac = (v - v_lo) / (v_hi - v_lo)
+            return int(round(p_lo + frac * (p_hi - p_lo)))
+    return 0
 
 
 def process_packet(payload: dict) -> None:

@@ -12,9 +12,9 @@
 
 - [x] **Step 1 — Breadboard Sensor Node Bring-Up:** Feather 32u4 RFM95 + $82\text{ mm}$ internal wire antenna + Pololu 2810 MOSFET + SEN0311 + Akyga Li-Po (corrected JST polarity) verified (`406–410 mm`, `0–4 mm` spread, `4.13 V`, `-22 dBm` peak RF burst on `868.125 MHz`).
 - [x] **Step 2 — Production CAD Redesign (`case_v2.scad`):** Simplified to 3 Bambu Lab A1 plates (`plate1_box`, `plate2_canopy_skids`, `plate3_arms`), monolithic concrete-isolated C-clamp (`2.5 mm` rounded PETG corner barriers), bolt-free leveling skids, tool-less snap-on solar canopy, and built-in $4.0^\circ$ tilt backplate.
-- [ ] **Step 3 — Flash Heltec V3 Gateway (`pooping_gateway.ino`) & Verify End-to-End Link** *(CURRENT STEP!)*
-- [ ] **Step 4 — Start `pooping_backend.py` on Mac Mini & Run Outdoor Septic-Lid Range Test** (confirm internal $82\text{ mm}$ wire antenna RSSI/SNR before final soldering).
-- [ ] **Step 5 — Print `case_v2.scad` (3 Plates in Light/White PETG)** + optional `gateway_case.scad` dust cover for the Heltec V3.
+- [x] **Step 3 — Flash Heltec V3 Gateway (`pooping_gateway.ino`) & Verify End-to-End Link:** Live packets arriving on OLED & Mac Mini `/dev/ttyUSB0`.
+- [x] **Step 4 — Start `pooping_backend.py` on Mac Mini & Outdoor Septic-Lid Range Test:** **`-67.0 dBm` RSSI / `+10.5 dB` SNR** from outside on the concrete lid (`>60 dB` link margin!) — simple internal `82 mm` wire antenna is 100% cleared (no U.FL soldering needed!).
+- [ ] **Step 5 — Print `case_v2.scad` (3 Plates in Light/White PETG)** + optional `gateway_case.scad` dust cover for the Heltec V3. *(CURRENT STEP!)*
 - [ ] **Step 6 — Final `DFR-15088` ProtoBoard Soldering & Deep-Sleep Current Check** ($150\text{–}300\ \mu\text{A}$).
 - [ ] **Step 7 — Switch `pooping_node.ino` to `#define DEV_MODE 0`**, calibrate `TEMP_OFFSET_C`, `DIST_EMPTY_MM`, `DIST_FULL_MM`, install on the septic tank lid, enable `pooping.service`, and add Home Assistant entities.
 
@@ -106,4 +106,4 @@ Open [`case_v2.scad`](case_v2.scad) in OpenSCAD or MakerWorld Parametric Model M
 2. **`plate2_canopy_skids` (`181 × 206 mm`):** tool-less snap-on `solar_shield` + `2×` bolt-free spring-clip `lid_leveling_skid`
 3. **`plate3_arms` (`228 × 236 mm`):** monolithic `c_clamp_arm` + telescoping `sensor_arm` (`319–386 mm` center reach, calibrated for your $75\text{ cm}$ lid = $375\text{ mm}$ radius)
 4. *(Optional)* **`gasket`:** printable TPU 95A lid gasket if not using $\varnothing 2.4\text{ mm}$ O-ring cord.
-5. *(Upcoming)* **`gateway_case.scad`:** compact snap-fit dust enclosure for the Heltec V3 sitting beside the Mac Mini (with OLED window, USB-C cutout, and SMA antenna mount).
+5. **`gateway_case.scad` (`78.6 × 80.8 mm` plate, ~25 g, 0 screws):** compact 2-part snap-fit desktop dust enclosure for the Heltec WiFi LoRa 32 V3 (internal coax bay + `+X` SMA bulkhead mount, `-X` USB-C relief slot for your 1 m USB-C cable, beveled OLED window, LED & RST/PRG pinholes, dust-resistant side cooling louvers).

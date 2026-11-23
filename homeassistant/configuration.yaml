@@ -91,3 +91,9 @@ rest:
         value_template: "{{ value_json.sensor_health == 'needs_cleaning' }}"
         device_class: problem
         icon: mdi:spray-bottle
+
+      - name: "PooPing Battery Low"
+        unique_id: pooping_battery_low
+        value_template: "{{ value_json.battery_percent is not none and value_json.battery_percent <= 15 }}"
+        device_class: battery
+        availability_template: "{{ value_json.battery_percent is not none }}"
