@@ -117,9 +117,9 @@ To add a second node on a rainwater tank:
 ## 3D Printing & Hardware BOM (Bambu Lab A1, 0 Supports)
 
 Print in **white or light-grey PETG** (`0.20 mm` layers, `6` walls, `6` top/bottom, `25%` Gyroid, flow `0.98`, fan `30–40%`, `5 mm` outer brim):
-* **[`case_v2.scad`](case_v2.scad)** — 3 plates (`plate1_box`, `plate2_canopy_skids`, `plate3_arms`), calibrated for a **`75 cm × 54.1 mm`** concrete lid (`319–386 mm` telescoping reach, `2.5 mm` rounded concrete-isolated cable conduit, tool-less snap-on solar canopy, bolt-free leveling skids).
+* **[`case_v2.scad`](case_v2.scad)** — 3 plates (`plate1_box`, `plate2_canopy_skids`, `plate3_arms`), calibrated for a **`75 cm × 54.1 mm`** concrete lid (`319–386 mm` telescoping reach, `2.5 mm` rounded concrete-isolated cable conduit with single-sided `4.0 mm`-throat snap clips, tool-less snap-on solar canopy, bolt-free leveling skids).
 * **[`gateway_case.scad`](gateway_case.scad)** — 1 mini plate (`both`, ~25 g, 0 screws) for the Heltec V3 beside your Mac Mini.
-* **Total metal fasteners (22 pieces):** `4×` M3 brass inserts (`JUS-22039`, lid corners only), `4× M3×10` screws (lid), `7×` M5 hex nuts (`DIN 934`), `2× M5×16` pan-head screws (box keyhole), `3× M5×20` bolts + washers (`1` lid pinch + `2` arm splice), `2× M5×25` bolts + washers (clamps sensor cup onto `4.0°` backplate).
+* **Total metal fasteners (20 pieces):** `4×` M3 brass inserts (`JUS-22039`, lid corners only), `4× M3×10` screws (lid), `6×` M5 hex nuts (`DIN 934`), `2× M5×16` pan-head screws (box keyhole), `2× M5×20` bolts + washers (under-lid arm splice), `2× M5×25` bolts + washers (clamps sensor cup onto `4.0°` backplate).
 
 ---
 
@@ -145,6 +145,6 @@ Print in **white or light-grey PETG** (`0.20 mm` layers, `6` walls, `6` top/bott
 | [`backend/install_backend.sh`](backend/install_backend.sh) | Alternative 1-click native Ubuntu `systemd` installer |
 | [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) | Static REST sensor reference (11 sensors + 3 binary sensors) |
 | [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) | Ready-to-paste Lovelace Dashboard card & mobile notification automations |
-| [`case_v2.scad`](case_v2.scad) | **Production v2** 3-plate, 8-part, support-free PETG enclosure & concrete-isolated C-clamp (`75 cm × 54.1 mm` lid, 22 metal pieces) |
+| [`case_v2.scad`](case_v2.scad) | **Production v2** 3-plate, 8-part, support-free PETG enclosure & concrete-isolated C-clamp (`75 cm × 54.1 mm` lid, 20 metal pieces) |
 | [`gateway_case.scad`](gateway_case.scad) | Zero-screw snap-fit desktop dust enclosure for Heltec V3 (internal coax bay + SMA bulkhead + OLED window) |
 | [`implementation_plan.md`](implementation_plan.md) & [`DEV_SETUP.md`](DEV_SETUP.md) | Complete engineering spec, wiring tables, and step-by-step bench bring-up guide |

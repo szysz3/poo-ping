@@ -6,7 +6,7 @@
 
 * **Outdoor Sensor Node:** `Adafruit Feather 32u4 RFM95` ($868.125\text{ MHz}$, $\text{SF9}$, $\text{BW }125\text{ kHz}$, $\text{CR }4/5$, $\text{SyncWord }0\text{x}12$, $14\text{ dBm}$) + `Pololu 2810` high-side MOSFET switch + `DFRobot SEN0311 / A02YYUW` ultrasonic sensor + `Akyga AKY0156` $2500\text{ mAh}$ Li-Po battery ($15\text{–}21\text{ months}$ autonomy at 3-hour deep sleep, $\sim 115\text{–}155\ \mu\text{A}$ average).
 * **Indoor Gateway & Backend (No Raspberry Pi):** `Heltec WiFi LoRa 32 V3` (`ESP32-S3` + raw SPI `SX1262` + `0.96"` OLED + `ANT0004` $868\text{ MHz}$ antenna) connected directly via **USB-C** to a **Mac Mini running Ubuntu Server**, feeding [`backend/pooping_backend.py`](backend/pooping_backend.py) (`FastAPI` REST API) and **Home Assistant**.
-* **Production 3D Enclosure (`case_v2.scad`):** Simplified **8-part, 3-plate, 100% support-free PETG** design calibrated for the $75\text{ cm} \times 54.1\text{ mm}$ concrete lid with just **22 metal hardware pieces** (down from 13 parts / 6 plates / 51 pieces in v1).
+* **Production 3D Enclosure (`case_v2.scad`):** Simplified **8-part, 3-plate, 100% support-free PETG** design calibrated for the $75\text{ cm} \times 54.1\text{ mm}$ concrete lid with just **20 metal hardware pieces** (down from 13 parts / 6 plates / 51 pieces in v1).
 
 ### Live Project Checklist
 
@@ -37,15 +37,15 @@
 | **Heltec WiFi LoRa 32 V3 (`868 MHz`)** | ESP32-S3 + SX1262 + OLED | **USB-C LoRa Gateway on Mac Mini** | Replaces incompatible Ebyte E22-900T22S dongle; uses `RadioLib` + `U8g2` |
 | U.FL / IPEX 1.0 → SMA Pigtail + Whip | ANT0004 | Gateway $868\text{ MHz}$ antenna | Snaps onto Heltec V3's `IPEX 1.0` jack |
 
-### Mechanical Fasteners & Sealing (`case_v2.scad` — Only 22 Metal Pieces!)
+### Mechanical Fasteners & Sealing (`case_v2.scad` — Only 20 Metal Pieces!)
 
 * **M3 (Enclosure Lid ONLY — 1 single screw length!):**
   * **$4\times$ M3 brass heat-set inserts** (`JUS-22039`) → 4 top corners of `main_enclosure`
   * **$4\times \text{M3} \times 10\text{ mm}$ A2/A4 stainless screws** → waterproof lid
 * **M5 (All structural joints — A4 / 316 marine stainless recommended under lid):**
-  * **$7\times$ M5 stainless hex nuts** (`DIN 934`)
+  * **$6\times$ M5 stainless hex nuts** (`DIN 934`)
   * **$2\times \text{M5} \times 16\text{ mm}$ pan-head screws** ($\le \varnothing 10\text{ mm}$ head) → inline keyhole box mount on `c_clamp_arm`
-  * **$3\times \text{M5} \times 20\text{ mm}$ bolts + M5 washers** → $1\times$ concrete lid pinch bolt + $2\times$ under-lid telescoping arm splice
+  * **$2\times \text{M5} \times 20\text{ mm}$ bolts + M5 washers** → $2\times$ under-lid telescoping arm splice
   * **$2\times \text{M5} \times 25\text{ mm}$ bolts + M5 washers** → clamps `sen0311_front_cup` directly onto `sensor_arm`'s $4.0^\circ$ tilted sealed backplate
 * **Zero-Screw Assemblies:** `2×` spring-clip leveling C-skids, snap-on `solar_shield`, screwless `DFR-15088` ProtoBoard cradle, internal $82\text{ mm}$ wire antenna clips, and all concrete-isolated cable channels require **zero fasteners**.
 * **Sealing & Thermal Supplies:**
@@ -69,7 +69,7 @@
    * Firmware (`pooping_node.ino`): 5-sample median + spread (`s`) burst with 1× `400 ms` retry; echoes `< 300 mm` report `d = -2, q = 2` (`close_fouling`) instead of fake `100% FULL`.
    * Backend (`pooping_backend.py`): accepts clean rises up to `MAX_JUMP_UP_MM = 550 mm` (auto-bypassed near the narrow riser neck), fires `binary_sensor.pooping_septic_rapid_fill_alert` immediately on any clean rise $\ge 120\text{ mm}$ in 3 hours (running toilet / open tap), and flags `binary_sensor.pooping_septic_sensor_cleaning_needed` after `3` consecutive fouled/error cycles (`9 h`).
 5. **100% Concrete-Isolated Cable Routing (`case_v2.scad`):**
-   * `c_clamp_arm` uses a recessed side snap-in conduit with **`2.5 mm` of unbroken solid PETG** separating the cable from the concrete lid everywhere — including concentric circular quarter-arc corners (`R_in = 2.5 mm`, `R_mid = 5.2 mm`, `R_out = 7.9 mm`) around both sharp $90^\circ$ concrete edges, plus **`3.1 mm` outer PETG armor** and `8` discrete `3.6 mm` snap-retention pinch pairs.
+   * `c_clamp_arm` uses a recessed side snap-in conduit with **`2.5 mm` of unbroken solid PETG** separating the cable from the concrete lid everywhere — including concentric circular quarter-arc corners (`R_in = 2.5 mm`, `R_mid = 5.25 mm`, `R_out = 8.0 mm`) around both sharp $90^\circ$ concrete edges, plus **`3.0 mm` outer PETG armor** and `8` single-sided outer-wall snap clips (`4.00 mm` CAD clear throat for `4.0–4.5 mm` cable).
 
 ---
 

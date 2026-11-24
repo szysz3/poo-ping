@@ -10,12 +10,12 @@
  * Calibrated for a 75 cm (750 mm) diameter x 54.1 mm thick concrete septic lid (center radius 375 mm,
  * adjustable 319..386 mm via the telescoping under-lid splice).
  *
- * Hardware required (22 pieces total — down from 51 in v1):
+ * Hardware required (20 pieces total — down from 51 in v1):
  *   - 4x M3 brass heat-set inserts (JUS-22039) -> enclosure lid corners ONLY
  *   - 4x M3 x 10 mm stainless screws           -> waterproof lid (1 single M3 length!)
- *   - 7x M5 stainless hex nuts (DIN 934)       -> 1 lid pinch + 2 box keyhole + 2 splice + 2 sensor head
+ *   - 6x M5 stainless hex nuts (DIN 934)       -> 2 box keyhole + 2 arm splice + 2 sensor head
  *   - 2x M5 x 16 mm pan-head screws (<=10mm)   -> inline keyhole box mount
- *   - 3x M5 x 20 mm bolts                      -> 1 lid pinch + 2 arm splice (with M5 washers)
+ *   - 2x M5 x 20 mm bolts                      -> 2 under-lid arm splice (with M5 washers)
  *   - 2x M5 x 25 mm bolts                      -> clamps sen0311_front_cup onto sensor_arm at 4.0 deg
  */
 
@@ -650,53 +650,55 @@ module sen0311_front_cup() {
 //    Prints flat on its side (Z = 0..36mm) so PETG perimeters wrap unbroken around both C-bends.
 //    100% CONCRETE-ISOLATED SIDE SNAP-IN CONDUIT:
 //      - 2.5mm of solid unbroken PETG separates the cable from the concrete lid EVERYWHERE,
-//        including concentric rounded R=2.5..7.9mm arcs wrapping both sharp 90-deg concrete corners!
-//      - 3.1mm of solid outer PETG armor shields the cable from sun, trimmers & impacts.
-//      - Cable presses sideways by thumb past discrete 3.6mm snap-retention pinch tabs (0 blind
-//        threading, 0 side cap, 0 M3 screws, 100% support-free!).
+//        including concentric rounded R=2.5..8.0mm arcs wrapping both sharp 90-deg concrete corners!
+//      - 3.0mm of solid outer PETG armor shields the cable from sun, trimmers & impacts.
+//      - Cable (4.0-4.5mm OD) presses sideways by thumb past single-sided outer-wall retention clips
+//        (exact 4.00mm CAD clear throat -> effortless thumb snap-in, 0 blind threading, 0 supports!).
 // =============================================================================
 module c_clamp_arm() {
     arm_w = 36.0;                                // Printed Z height (36mm wide structural spine)
     jaw_gap = lid_thickness + lid_jaw_clearance; // 55.2mm snug opening for 54.1mm concrete lid
-    wall_t = 11.0;                               // 11.0mm structural wall (2.5mm concrete barrier + 5.4mm conduit + 3.1mm outer armor!)
+    wall_t = 11.0;                               // 11.0mm structural wall (2.5mm concrete barrier + 5.5mm conduit + 3.0mm outer armor!)
     spine_t = 11.0;                              // Matches wall_t for true concentric circular corners around both concrete edges
     top_leg_l = 226.0;                           // Top reach onto lid (Y = -11..+226 -> 237mm fits 256mm bed!)
     bot_leg_l = 220.0;                           // Bottom reach under lid (crosses brick rim + splice ledge at Y = 172..220)
-    ledge_h = 10.0;                              // Build-plate-anchored lower support ledge for 26mm-wide sensor_arm (Z = 0..10)
+    ledge_h = 10.0;                              // Build-plate-anchored lower support ledge for 25.4mm-wide sensor_arm (Z = 0..10)
 
-    // Concrete-isolated cable conduit parameters (carved cleanly from Z = arm_w down to Z = 28.5mm)
+    // Concrete-isolated cable conduit parameters (carved cleanly from Z = arm_w down to Z = 28.0mm)
     iso_wall = 2.5;                              // Solid PETG wall keeping cable 100% separated from sharp concrete lid edges!
-    chan_w = 5.4;                                // Spacious 5.4mm pocket width for 4.0mm SEN0311 cable
+    chan_w = 5.5;                                // Spacious 5.5mm pocket width for 4.0-4.5mm SEN0311 cable
     chan_r_in = iso_wall;                        // 2.5mm inner arc radius centered directly on concrete corner (+-27.6, 0)
-    chan_r_out = iso_wall + chan_w;              // 7.9mm outer arc radius (leaves 11.0 - 7.9 = 3.1mm solid outer armor!)
-    chan_mid = iso_wall + chan_w / 2;            // 5.2mm centerline offset from concrete faces (X = +-32.8, Y = -5.2)
-    chan_z_bot = 28.5;                           // Bottom of 7.5mm-deep cable trench (leaves 28.5mm full-width solid arm below!)
-    // Discrete snap-in pinch tabs narrow throat locally from 5.4mm to 3.6mm at Z = 34.5..35.5mm (45-deg self-supporting ramps!)
+    chan_r_out = iso_wall + chan_w;              // 8.0mm outer arc radius (leaves 11.0 - 8.0 = 3.0mm solid outer armor!)
+    chan_mid = iso_wall + chan_w / 2;            // 5.25mm centerline offset from concrete faces (X = +-32.85, Y = -5.25)
+    chan_z_bot = 28.0;                           // Bottom of 8.0mm-deep cable trench (flush with sensor_arm Z_c=28.0mm; 28.0mm solid below!)
+    tab_protrude = 1.50;                         // Single-sided outer-wall tab -> exact 5.50 - 1.50 = 4.00mm CAD clear throat!
 
-    module snap_pinch_pair_y(x_center, y_pos) {
-        // Pair of opposing 0.9mm inward pinch nubs along a Y-running channel (5.4 - 1.8 = 3.6mm snap-in throat for 4.0mm cable)
-        for (sx = [-1, 1])
-            hull() {
-                translate([x_center + sx * (chan_w/2 + 0.1), y_pos, arm_w - 2.6])
-                    cube([0.4, 6.0, 0.2], center = true);
-                translate([x_center + sx * (chan_w/2 - 0.9), y_pos, arm_w - 1.3])
-                    cube([0.4, 6.0, 0.8], center = true);
-                translate([x_center + sx * (chan_w/2 + 0.1), y_pos, arm_w - 0.1])
-                    cube([0.4, 6.0, 0.2], center = true);
-            }
+    module snap_clip_y(x_center, y_pos, outer_sign) {
+        // Single-sided retention clip on the OUTER armor wall only (43.2-deg support-free underside + smooth top entry chamfer)
+        x_wall = x_center + outer_sign * (chan_w / 2);
+        x_tip  = x_center + outer_sign * (chan_w / 2 - tab_protrude);
+        hull() {
+            translate([x_wall + outer_sign * 0.2, y_pos, arm_w - 3.1])
+                cube([0.4, 5.0, 0.2], center = true);
+            translate([x_tip + outer_sign * 0.2, y_pos, arm_w - 1.3])
+                cube([0.4, 5.0, 0.4], center = true);
+            translate([x_wall + outer_sign * 0.2, y_pos, arm_w - 0.1])
+                cube([0.4, 5.0, 0.2], center = true);
+        }
     }
 
-    module snap_pinch_pair_x(x_pos, y_center) {
-        // Pair of opposing 0.9mm inward pinch nubs along an X-running channel (outer spine)
-        for (sy = [-1, 1])
-            hull() {
-                translate([x_pos, y_center + sy * (chan_w/2 + 0.1), arm_w - 2.6])
-                    cube([6.0, 0.4, 0.2], center = true);
-                translate([x_pos, y_center + sy * (chan_w/2 - 0.9), arm_w - 1.3])
-                    cube([6.0, 0.4, 0.8], center = true);
-                translate([x_pos, y_center + sy * (chan_w/2 + 0.1), arm_w - 0.1])
-                    cube([6.0, 0.4, 0.2], center = true);
-            }
+    module snap_clip_x(x_pos, y_center, outer_sign) {
+        // Single-sided retention clip on the OUTER spine wall only (outer_sign = -1 for -Y outer spine)
+        y_wall = y_center + outer_sign * (chan_w / 2);
+        y_tip  = y_center + outer_sign * (chan_w / 2 - tab_protrude);
+        hull() {
+            translate([x_pos, y_wall + outer_sign * 0.2, arm_w - 3.1])
+                cube([5.0, 0.4, 0.2], center = true);
+            translate([x_pos, y_tip + outer_sign * 0.2, arm_w - 1.3])
+                cube([5.0, 0.4, 0.4], center = true);
+            translate([x_pos, y_wall + outer_sign * 0.2, arm_w - 0.1])
+                cube([5.0, 0.4, 0.2], center = true);
+        }
     }
 
     union() {
@@ -777,17 +779,8 @@ module c_clamp_arm() {
                     cube([4.0, 14.0, arm_w - chan_z_bot + 2.0], center = true);
             }
 
-            // B. Single M5 Concrete Lid Pinch Bolt at Y = 18.0mm, Z = 14.5mm (centered in 28.5mm solid lower arm -> 9.3mm clear of conduit!)
-            translate([-(jaw_gap/2 + wall_t/2), 18.0, 14.5])
-                rotate([0, 90, 0]) {
-                    cylinder(d = 5.4, h = wall_t + 4.0, center = true);
-                    translate([0, 0, wall_t/2 - 4.2])
-                        cylinder(d = m5_nut_d, h = 4.6, $fn = 6);
-                    translate([0, 0, wall_t/2 - 6.0])
-                        cylinder(d1 = 5.4, d2 = m5_nut_d, h = 1.9, $fn = 6);
-                }
-
-            // C. Two Inline M5 Keyhole Mount Screws for main_enclosure (Y = 71.0 & 217.0 mm, Z = arm_w/2 = 18.0 mm — 100% solid zone!)
+            // B. Two Inline M5 Keyhole Mount Screws for main_enclosure (Y = 71.0 & 217.0 mm, Z = arm_w/2 = 18.0 mm — 100% solid zone!)
+            //    (Redundant corner lid-pinch bolt removed: the ~35kg concrete lid resting on the 11mm bottom leg locks the C-arm solidly!)
             for (y_box = [box_center_y_lid - keyhole_x_gland, box_center_y_lid - keyhole_x_far])
                 translate([-(jaw_gap/2 + wall_t/2), y_box, arm_w / 2])
                     rotate([0, 90, 0]) {
@@ -798,7 +791,7 @@ module c_clamp_arm() {
                             cylinder(d1 = 5.4, d2 = m5_nut_d, h = 1.9, $fn = 6);
                     }
 
-            // D. Two M5 Under-Lid Splice Bolts for sensor_arm (Y = 187.0 & 207.0 mm, Z = 16.0 mm -> rigid rotation X_sarm = +7.0 mm!)
+            // C. Two M5 Under-Lid Splice Bolts for sensor_arm (Y = 187.0 & 207.0 mm, Z = 16.0 mm -> rigid rotation X_sarm = +7.0 mm!)
             for (y_splice = [187.0, 207.0])
                 translate([jaw_gap/2 + wall_t/2, y_splice, ledge_h + 6.0])
                     rotate([0, 90, 0]) {
@@ -810,16 +803,16 @@ module c_clamp_arm() {
                     }
         }
 
-        // E. Discrete Print-in-Place Snap-In Cable Retention Pinch Tabs (flanking both corners + along straights)
-        //    Press 4.0mm cable in by thumb -> clicks past 3.6mm throat and stays 100% locked inside the concrete-isolated channel!
-        snap_pinch_pair_y(-(jaw_gap/2 + chan_mid), 10.0);
-        snap_pinch_pair_y(-(jaw_gap/2 + chan_mid), 34.0);
-        snap_pinch_pair_x(-14.0, -chan_mid);
-        snap_pinch_pair_x( 14.0, -chan_mid);
-        snap_pinch_pair_y(jaw_gap/2 + chan_mid, 10.0);
-        snap_pinch_pair_y(jaw_gap/2 + chan_mid, 65.0);
-        snap_pinch_pair_y(jaw_gap/2 + chan_mid, 120.0);
-        snap_pinch_pair_y(jaw_gap/2 + chan_mid, 158.0);
+        // D. Discrete Single-Sided Outer-Wall Snap-In Cable Retention Clips (exact 4.00mm CAD clear throat for 4.0-4.5mm cable!)
+        //    Placed on the outer armor wall only -> effortless thumb press-in, never pinches against concrete-side barrier!
+        snap_clip_y(-(jaw_gap/2 + chan_mid), 10.0, -1);
+        snap_clip_y(-(jaw_gap/2 + chan_mid), 34.0, -1);
+        snap_clip_x(-14.0, -chan_mid, -1);
+        snap_clip_x( 14.0, -chan_mid, -1);
+        snap_clip_y(jaw_gap/2 + chan_mid, 10.0, 1);
+        snap_clip_y(jaw_gap/2 + chan_mid, 65.0, 1);
+        snap_clip_y(jaw_gap/2 + chan_mid, 120.0, 1);
+        snap_clip_y(jaw_gap/2 + chan_mid, 158.0, 1);
     }
 }
 
@@ -894,13 +887,13 @@ module sensor_arm() {
             translate([0, 0, -0.4])
                 rbox(sensor_body_l - 1.5, sensor_body_w - 1.5, 2.0, 1.5);
 
-        // B. Concrete-Side Bottom Cable Channel (Z = 0..4.8mm, X = -7.8mm -> rigid rotation Z_c = 23.0 - (-7.8) = 30.8mm!)
-        //    Aligns dead-center with c_clamp_arm's Z_c = 28.5..36.0mm cable exit ramp!
+        // B. Concrete-Side Bottom Cable Channel (Z = 0..5.5mm, X = -7.8mm -> rigid rotation Z_c = 23.0 - (-7.8) = 30.8mm!)
+        //    Aligns flush with c_clamp_arm's Z_c = 28.0..36.0mm cable exit ramp and gives generous depth for 4.0-4.5mm cable!
         //    45-deg upper corner bevels narrow the flat bridge span from 5.6mm down to 3.6mm -> prints razor-clean support-free!
         hull() {
-            translate([-7.8, (-ext_l/2 + 34.0)/2, 1.9])
-                cube([5.6, 34.0 + ext_l/2 + 2.0, 4.0], center = true);
-            translate([-7.8, (-ext_l/2 + 34.0)/2, 4.8])
+            translate([-7.8, (-ext_l/2 + 34.0)/2, 2.2])
+                cube([5.6, 34.0 + ext_l/2 + 2.0, 4.6], center = true);
+            translate([-7.8, (-ext_l/2 + 34.0)/2, 5.5])
                 cube([3.6, 34.0 + ext_l/2 + 2.0, 0.2], center = true);
         }
 
@@ -918,8 +911,8 @@ module sensor_arm() {
         hull() {
             translate([-1.5, 56.0, 6.0])
                 cube([13.0, 4.0, 13.0], center = true);
-            translate([-7.8, 34.0, 2.4])
-                cube([5.6, 4.0, 5.2], center = true);
+            translate([-7.8, 34.0, 2.7])
+                cube([5.6, 4.0, 5.6], center = true);
         }
 
         // D. Continuous 87mm Telescoping M5 Adjustment Slot at X = +7.0mm (rigid rotation Z_c = 23.0 - 7.0 = 16.0mm exact!)
@@ -946,18 +939,17 @@ module sensor_arm() {
                 }
         }
 
-        // F. Three build-plate-anchored snap-in cable retention pinch pairs along sensor_arm's Z=0 channel (3.6mm throat -> 0 supports!)
-        //    Keeps the 4.0mm cable locked cleanly inside sensor_arm past the end of c_clamp_arm so it never dangles loose.
+        // F. Three build-plate-anchored SINGLE-SIDED cable retention clips on the outer -X wall (exact 4.00mm CAD clear throat -> 0 supports!)
+        //    Outer -X wall is at X = -10.6mm; clip tip stops at X = -9.0mm (opposite wall X = -5.0mm -> 4.00mm throat for 4.0-4.5mm cable).
         for (y_pinch = [-60.0, -10.0, 22.0])
-            for (sx = [-1, 1])
-                hull() {
-                    translate([-7.8 + sx * 2.9, y_pinch, 0.4])
-                        cube([0.4, 6.0, 0.8], center = true);
-                    translate([-7.8 + sx * 1.9, y_pinch, 0.8])
-                        cube([0.4, 6.0, 1.0], center = true);
-                    translate([-7.8 + sx * 2.9, y_pinch, 2.2])
-                        cube([0.4, 6.0, 0.2], center = true);
-                }
+            hull() {
+                translate([-10.8, y_pinch, 0.4])
+                    cube([0.4, 5.0, 0.8], center = true);
+                translate([-9.2, y_pinch, 0.4])
+                    cube([0.4, 5.0, 0.8], center = true);
+                translate([-10.8, y_pinch, 2.4])
+                    cube([0.4, 5.0, 0.2], center = true);
+            }
     }
 }
 
