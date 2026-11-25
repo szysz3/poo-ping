@@ -3,12 +3,12 @@
   "tanks": {
     "septic": {
       "name": "PooPing Septic",
-      "dist_empty_mm": 2590,
-      "dist_full_mm": 1090,
+      "dist_empty_mm": 1720,
+      "dist_full_mm": 220,
       "capacity_liters": 10000,
       "rapid_fill_alert_mm": 120,
       "max_jump_up_mm": 550,
-      "riser_bypass_margin_mm": 150,
+      "riser_bypass_margin_mm": 0,
       "fouling_alert_cycles": 3,
       "stale_after_seconds": 25200
     }

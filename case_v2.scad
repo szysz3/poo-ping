@@ -1,34 +1,40 @@
 /*
- * PooPing v2 — Production-Simplified Septic Tank Sensor Enclosure & Monolithic C-Clamp
+ * PooPing v2 — Production-Simplified Septic Tank Sensor Enclosure, Monolithic C-Clamp & 120-Deg PVC Tripod
  *
- * Designed for 100% support-free PETG printing on Bambu Lab A1 (256 x 256 mm) in 3 plates:
+ * Designed for 100% support-free PETG printing on Bambu Lab A1 (256 x 256 mm):
  *   - plate1_box          : main_enclosure + enclosure_lid + sen0311_front_cup
- *   - plate2_canopy_skids : tool-less snap-on solar_shield + 2x bolt-free lid_leveling_skid
- *   - plate3_arms         : monolithic c_clamp_arm + telescoping sensor_arm (with built-in 4-deg tilt,
- *                           sealed backplate & curved cable boot cradle)
+ *   - plate2_canopy_skids : tool-less snap-on solar_shield + 2x bolt-free lid_leveling_skid (skids not needed with plate4!)
+ *   - plate3_arms         : monolithic c_clamp_arm + telescoping sensor_arm (short-chimney / rainwater mount)
+ *   - plate4_pvc_tripod   : 3-spoke 120-deg standalone chimney-rim PVC tripod for deep 90cm concrete chimneys:
+ *                           3x chimney_rim_saddle (60x34x11mm) + 1x pvc_tripod_hub + 1x pvc_bottom_sensor_head (4-deg tilt)
+ *                           Uses ONE 2m Castorama AKS Zielonka RLM 20 (Ø20mm) PVC-U pipe (3x 27cm spokes + 1x 84cm drop).
  *
- * Calibrated for a 75 cm (750 mm) diameter x 54.1 mm thick concrete septic lid (center radius 375 mm,
- * adjustable 319..386 mm via the telescoping under-lid splice).
+ * Calibrated for a 75 cm (750 mm) diameter x 54.1 mm concrete lid over a 61 cm (610 mm) chimney (70 mm brick rim shelf).
  *
- * Hardware required (20 pieces total — down from 51 in v1):
- *   - 4x M3 brass heat-set inserts (JUS-22039) -> enclosure lid corners ONLY
- *   - 4x M3 x 10 mm stainless screws           -> waterproof lid (1 single M3 length!)
- *   - 6x M5 stainless hex nuts (DIN 934)       -> 2 box keyhole + 2 arm splice + 2 sensor head
- *   - 2x M5 x 16 mm pan-head screws (<=10mm)   -> inline keyhole box mount
- *   - 2x M5 x 20 mm bolts                      -> 2 under-lid arm splice (with M5 washers)
- *   - 2x M5 x 25 mm bolts                      -> clamps sen0311_front_cup onto sensor_arm at 4.0 deg
+ * Hardware required:
+ *   - Box + Lid + C-Clamp + Sensor Cup (16 pieces):
+ *     4x M3 inserts (JUS-22039), 4x M3x10 screws, 2x M5x16 pan-head + 2x M5 nuts (keyhole), 2x M5x25 + 2x M5 nuts (sensor cup)
+ *   - Deep-Chimney 120-deg PVC Tripod (plate4_pvc_tripod, 16 pieces):
+ *     6x M5x25 bolts + 6x M5 nuts (split pinch clamps on 3 saddles + 3 hub spokes)
+ *     2x M5x35 bolts + 2x M5 nuts (anti-drop vertical through-pins at top & bottom of 84cm PVC pipe)
  */
 
 /* [Render Selection] */
-part_to_render = "plate1_box"; // [plate1_box:Plate 1 - Box + Lid + Sensor Cup, plate2_canopy_skids:Plate 2 - Solar Canopy + 2x Skids, plate3_arms:Plate 3 - Monolithic C-Arm + Sensor Arm, enclosure:Main Enclosure, lid:Waterproof Lid, shield:Snap-On Solar Canopy, sensor_cup:SEN0311 Front Cup, c_arm:Monolithic C-Clamp Arm, sensor_arm:Telescoping Sensor Arm, skids:Bolt-Free Leveling Skids (2x), gasket:Optional Printable TPU Gasket]
+part_to_render = "plate4_pvc_tripod"; // [plate4_pvc_tripod:Plate 4 - 120-Deg PVC Tripod (3x Saddles + Hub + Bottom Head), plate1_box:Plate 1 - Box + Lid + Sensor Cup, plate2_canopy_skids:Plate 2 - Solar Canopy + 2x Skids, plate3_arms:Plate 3 - Monolithic C-Arm + Sensor Arm, enclosure:Main Enclosure, lid:Waterproof Lid, shield:Snap-On Solar Canopy, sensor_cup:SEN0311 Front Cup, c_arm:Monolithic C-Clamp Arm, sensor_arm:Telescoping Sensor Arm, skids:Bolt-Free Leveling Skids (2x), rim_saddles:Chimney Rim Saddles (3x), pvc_hub:120-Deg PVC Tripod Hub, pvc_head:PVC Bottom 4-Deg Sensor Head, gasket:Optional Printable TPU Gasket]
 
-/* [Concrete Septic Lid Calibration] */
+/* [Concrete Septic Lid & Deep-Chimney PVC Tripod Calibration] */
 // Concrete septic lid outer diameter (75 cm = 750 mm -> 375 mm center reach)
 lid_diameter = 750.0; // [550:10:800]
 // Caliper-measured concrete septic lid thickness (54.1 mm)
 lid_thickness = 54.1; // [35:0.1:80]
-// Snug slip-on clearance added to lid_thickness for C-clamp jaw (54.1 + 1.1 = 55.2 mm)
-lid_jaw_clearance = 1.1;
+// Root jaw clearance for C-clamp arm at concrete rim (0.0 = exact 54.1mm match; inner top taper adds active spring friction grip!)
+lid_jaw_clearance = 0.0;
+// Measured chimney inner diameter (61 cm = 610 mm -> 70 mm masonry rim shelf under 75 cm lid)
+chimney_inner_d = 610.0; // [450:5:680]
+// Rigid PVC-U electrical conduit outer diameter (AKS Zielonka RLM 20 = 20.0 mm OD / 17.6 mm ID)
+pvc_pipe_od = 20.0; // [16.0:0.1:26.0]
+// Snug slip-fit socket bore before M5 split pinch clamp tightens (20.0 + 0.4 = 20.4 mm)
+pvc_socket_clearance = 0.4;
 
 /* [Enclosure Dimensions] */
 inner_l = 112.0; // [60:1:200]
@@ -657,7 +663,7 @@ module sen0311_front_cup() {
 // =============================================================================
 module c_clamp_arm() {
     arm_w = 36.0;                                // Printed Z height (36mm wide structural spine)
-    jaw_gap = lid_thickness + lid_jaw_clearance; // 55.2mm snug opening for 54.1mm concrete lid
+    jaw_gap = lid_thickness + lid_jaw_clearance; // 54.1mm exact root opening for 54.1mm concrete lid (zero rattle!)
     wall_t = 11.0;                               // 11.0mm structural wall (2.5mm concrete barrier + 5.5mm conduit + 3.0mm outer armor!)
     spine_t = 11.0;                              // Matches wall_t for true concentric circular corners around both concrete edges
     top_leg_l = 226.0;                           // Top reach onto lid (Y = -11..+226 -> 237mm fits 256mm bed!)
@@ -716,16 +722,52 @@ module c_clamp_arm() {
                             rbox(jaw_gap + 2 * wall_t, 6.0, arm_w, 3.0);
                     }
 
-                    // Cut out the 55.2mm concrete lid jaw interior (X = -27.6..+27.6, Y = 0..228)
+                    // Cut out the 54.1mm concrete lid jaw interior (X = -27.05..+27.05, Y = 0..228)
                     translate([0, (top_leg_l + 4.0)/2, -1.0])
                         rbox(jaw_gap, top_leg_l + 4.0, arm_w + 2.0, 1.5);
 
-                    // Trim Bottom Arm tip cleanly at Y = bot_leg_l (220mm)
+                    // Smooth entry lead-in bevel at Top Leg far tip (Y = 214..226mm -> opens to 55.8mm for easy push-on)
+                    hull() {
+                        translate([-jaw_gap/2, top_leg_l - 12.0, arm_w/2])
+                            cube([0.2, 0.2, arm_w + 2.0], center = true);
+                        translate([-(jaw_gap/2 + 1.8), top_leg_l + 1.0, arm_w/2])
+                            cube([3.6, 2.0, arm_w + 2.0], center = true);
+                    }
+
+                    // Trim Bottom Arm tip cleanly at Y = bot_leg_l (220mm) with 45-deg entry lead-in on inner edge
                     translate([jaw_gap/2 + wall_t/2, bot_leg_l + 10.0, arm_w/2])
                         cube([wall_t + 4.0, 20.0, arm_w + 2.0], center = true);
+                    translate([jaw_gap/2, bot_leg_l, arm_w/2])
+                        rotate([0, 0, 45])
+                            cube([4.0, 4.0, arm_w + 2.0], center = true);
                 }
 
-                // 2. Build-plate-anchored lower splice support ledge on Bottom Arm (Z = 0..10mm, Y = 172..220mm)
+                // 2. Active Friction-Grip Inner Taper along Top Leg underside (keeps outer box face & bottom arm 100% flat!)
+                //    Each slice anchors 1.0mm into Top Leg wall (X = -(jaw_gap/2 + 1.0), 1.5mm clear of cable conduit!)
+                //    and projects EXACTLY taper_mm inward from -jaw_gap/2:
+                //    - Y = 0..38mm   : taper = 0.0mm -> 54.1mm exact root opening (zero corner binding on rough concrete edge)
+                //    - Y = 85mm      : taper = 1.0mm -> 53.1mm gap (~2.2 kgf friction clamp at only 0.12% PETG strain!)
+                //    - Y = 212mm     : taper = 2.5mm -> 51.6mm gap (prevents far-end rattle/lift; clears at Y = 214..226 lead-in)
+                hull() {
+                    translate([-(jaw_gap/2 + 0.5), 38.0, arm_w/2])
+                        cube([1.0, 2.0, arm_w], center = true);
+                    translate([-jaw_gap/2 + (1.0 - 1.0)/2, 85.0, arm_w/2])
+                        cube([1.0 + 1.0, 2.0, arm_w], center = true);
+                }
+                hull() {
+                    translate([-jaw_gap/2 + (1.0 - 1.0)/2, 85.0, arm_w/2])
+                        cube([1.0 + 1.0, 2.0, arm_w], center = true);
+                    translate([-jaw_gap/2 + (2.5 - 1.0)/2, 212.0, arm_w/2])
+                        cube([1.0 + 2.5, 2.0, arm_w], center = true);
+                }
+                hull() {
+                    translate([-jaw_gap/2 + (2.5 - 1.0)/2, 212.0, arm_w/2])
+                        cube([1.0 + 2.5, 2.0, arm_w], center = true);
+                    translate([-(jaw_gap/2 + 0.5), 218.0, arm_w/2])
+                        cube([1.0, 2.0, arm_w], center = true);
+                }
+
+                // 3. Build-plate-anchored lower splice support ledge on Bottom Arm (Z = 0..10mm, Y = 172..220mm)
                 hull() {
                     translate([jaw_gap/2 + wall_t + 4.0, 196.0, ledge_h/2])
                         cube([8.0, 48.0, ledge_h], center = true);
@@ -780,13 +822,13 @@ module c_clamp_arm() {
             }
 
             // B. Two Inline M5 Keyhole Mount Screws for main_enclosure (Y = 71.0 & 217.0 mm, Z = arm_w/2 = 18.0 mm — 100% solid zone!)
-            //    (Redundant corner lid-pinch bolt removed: the ~35kg concrete lid resting on the 11mm bottom leg locks the C-arm solidly!)
+            //    Hex nut pockets extend +3.0mm inward so they open cleanly through the inner friction-grip taper (M5x16mm still exact!)
             for (y_box = [box_center_y_lid - keyhole_x_gland, box_center_y_lid - keyhole_x_far])
                 translate([-(jaw_gap/2 + wall_t/2), y_box, arm_w / 2])
                     rotate([0, 90, 0]) {
-                        cylinder(d = 5.4, h = wall_t + 4.0, center = true);
+                        cylinder(d = 5.4, h = wall_t + 8.0, center = true);
                         translate([0, 0, wall_t/2 - 4.2])
-                            cylinder(d = m5_nut_d, h = 4.6, $fn = 6);
+                            cylinder(d = m5_nut_d, h = 7.6, $fn = 6);
                         translate([0, 0, wall_t/2 - 6.0])
                             cylinder(d1 = 5.4, d2 = m5_nut_d, h = 1.9, $fn = 6);
                     }
@@ -954,42 +996,43 @@ module sensor_arm() {
 }
 
 // =============================================================================
-// 7. BOLT-FREE SPRING-CLIP LEVELING C-SKID (2x at +-120 deg; 0 bolts, 0 nuts!)
+// 7. HIGH-GRIP BOLT-FREE SPRING-CLIP LEVELING C-SKID (2x at +-120 deg; 0 bolts, 0 nuts!)
 //    Exact same 11.0mm bottom runner height as c_clamp_arm so the 75cm concrete lid rests 100% level.
-//    Compliant 5.2mm top flex beam with gentle 1.1mm grip tip clips snugly onto 54.1mm lid by hand.
+//    Extended 64mm x 5.8mm compliant spring beam with 51.0mm pinch crest (~4.4 kgf clamp on 54.1mm lid,
+//    still ~2.1 kgf even on 52.5mm thin rim spots, only 0.86% PETG strain -> cannot slip off into tank!).
 // =============================================================================
 module lid_leveling_skid() {
     skid_w = 24.0;          // Printed Z height (continuous PETG perimeters around C-bend)
     bot_t = 11.0;           // Exact same 11.0mm bottom skid height as c_clamp_arm!
-    top_t = 5.2;            // Compliant spring-flex top jaw beam
+    top_t = 5.8;            // Stiff-yet-elastic spring-clip top jaw beam
     spine_t = 8.0;
-    jaw_root = lid_thickness + 0.7; // 54.8mm inside jaw (easy slip over rough concrete)
-    grip_pinch = 1.1;       // Gentle inward camber at tip (53.7mm -> 0.4mm elastic flex = ~1% PETG strain!)
-    top_l = 44.0;
+    jaw_root = lid_thickness - 0.2; // 53.9mm snug root jaw (zero rattle on 54.1mm lid!)
+    grip_pinch = 2.9;       // 53.9 - 2.9 = 51.0mm active pinch crest (3.1mm elastic preload = ~4.4 kgf clamp, 0.86% strain!)
+    top_l = 64.0;           // Extended 64mm top arm (stays safely below 75mm bot_l; 55% deeper lid engagement!)
     bot_l = 75.0;
 
     difference() {
         union() {
-            // Outer spine aligned flush with both top_t (5.2mm) and bot_t (9.0mm): X ∈ [-32.6, +36.4]
+            // Outer spine aligned flush with both top_t (5.8mm) and bot_t (11.0mm)
             translate([(bot_t - top_t)/2, -spine_t/2, 0])
                 rbox(jaw_root + bot_t + top_t, spine_t + 2.0, skid_w, 3.5);
 
-            // Bottom 9.0mm load-bearing sled runner (X = +jaw_root/2 .. +jaw_root/2 + bot_t)
+            // Bottom 11.0mm load-bearing sled runner (X = +jaw_root/2 .. +jaw_root/2 + bot_t)
             translate([jaw_root/2 + bot_t/2, (bot_l - spine_t)/2, 0])
                 rbox(bot_t, bot_l + spine_t, skid_w, 3.0);
 
-            // Compliant top spring-clip leg with gentle inward grip tip + lead-in flare for effortless push-on
+            // Compliant top spring-clip leg converging smoothly from 53.9mm root to 51.0mm pinch crest at Y = 56mm
             hull() {
                 translate([-(jaw_root/2 + top_t/2), -spine_t/2, 0])
                     rbox(top_t, spine_t, skid_w, 2.5);
                 translate([-(jaw_root/2 - grip_pinch + top_t/2), top_l - 8.0, 0])
                     rbox(top_t, 8.0, skid_w, 2.5);
             }
-            // Outward 30-deg entry flare at tip (Y = top_l-8 .. top_l) so skid glides straight onto the 54.1mm concrete edge
+            // Outward 35-deg entry funnel (Y = 56..64mm -> opens to 56.5mm so skid starts smoothly onto concrete edge!)
             hull() {
                 translate([-(jaw_root/2 - grip_pinch + top_t/2), top_l - 8.0, 0])
                     rbox(top_t, 4.0, skid_w, 2.0);
-                translate([-(jaw_root/2 + 2.2 + top_t/2), top_l, 0])
+                translate([-(jaw_root/2 + 2.6 + top_t/2), top_l, 0])
                     rbox(top_t, 4.0, skid_w, 2.0);
             }
         }
@@ -1022,7 +1065,340 @@ module printable_tpu_gasket() {
 }
 
 // =============================================================================
-// 3-PLATE PRODUCTION PRINT LAYOUTS (Bambu Lab A1 — 256 x 256 mm, >= 19mm gaps)
+// 9. DEEP-CHIMNEY 3-SPOKE 120-DEG PVC TRIPOD (AKS Zielonka RLM 20, Ø20mm PVC-U)
+//    - Calibrated for Ø61 cm chimney (70 mm brick rim shelf under Ø75 cm lid).
+//    - 3x 11.0 mm Rim Saddles (30°, 150°, 270°) support the 57 kg lid directly (retires both old C-skids!).
+//    - 3x 28.0 cm horizontal spokes + 1x 84.0 cm vertical drop = 168 cm (fits ONE 2 m RLM 20 pipe!).
+//    - 100% support-free PETG prints (45-deg teardrop bores + upward-opening split slots, <=45 deg everywhere).
+// =============================================================================
+
+// Support-free horizontal cylindrical bore along +Y with exact 45-deg tangent teardrop crown toward +Z
+module pvc_teardrop_bore_y(bore_d, length) {
+    r = bore_d / 2;
+    hull() {
+        rotate([-90, 0, 0])
+            cylinder(r = r, h = length);
+        translate([0, length / 2, r * 1.414])
+            cube([0.6, length, 0.2], center = true);
+    }
+}
+
+// 9A. CHIMNEY RIM SADDLE (3x: Saddle A with_cable_exit=true at 30°, Saddles B & C plain at 150° & 270°)
+//     Prints flat on its side (Z = 0..34.0 mm) so PETG perimeters wrap unbroken around the 90-deg L-bend!
+//     Installed coordinates: X = vertical (-11..0 lid seat, 0..+36 inner chimney wall), Y = radial (-60..0 brick shelf, 0..+36 inward).
+module chimney_rim_saddle(with_cable_exit = false) {
+    saddle_w = 34.0;                              // Tangential width (printed Z = 0..34.0 mm; sagitta on R=305mm = 0.47mm!)
+    rim_pad_t = 11.0;                             // Exact 11.0 mm height match with c_clamp_arm bottom leg!
+    shelf_avail = (lid_diameter - chimney_inner_d) / 2; // 70.0 mm shelf
+    rim_pad_l = min(60.0, max(44.0, shelf_avail - 10.0)); // 60.0 mm foot (10 mm inside 75 cm lid rim!)
+    cheek_drop = 36.0;                            // Drops 36 mm down inside Ø61 cm concrete chimney wall
+    cheek_t = 8.0;                                // Solid vertical wall thickness against masonry
+    socket_stop_y = 17.0;                         // Internal spoke stop shoulder (9.0 mm open cable turn chamber behind it!)
+    socket_depth = 32.0;                          // Overall barrel Y = +8..+40 (23 mm clamped PVC engagement -> 3x 27.0 cm spokes!)
+    bore_d = pvc_pipe_od + pvc_socket_clearance;  // 20.4 mm snug bore
+    pipe_x = 21.0;                                // Pipe center 21 mm below rim = 32 mm below lid (11 mm clear below c_clamp_arm!)
+    pipe_z = 16.0;                                // Bore center in printed Z (5.8 mm solid floor below, 18 mm pinch ears above)
+    slot_w = 2.6;                                 // Split pinch clamp gap
+    ear_span_x = 18.0;                            // 7.7 mm ear + 2.6 mm gap + 7.7 mm ear -> M5x25 bolt + captive M5 nut!
+
+    difference() {
+        union() {
+            // 1. Flat 11.0 mm Masonry Rim Rest Pad (X = -11..0, Y = -60..+8) + 36 mm Vertical Inner Cheek (X = 0..36, Y = 0..8)
+            hull() {
+                // Main pad body (X = -11..0, Y = -rim_pad_l..+8)
+                translate([-rim_pad_t / 2, (-rim_pad_l + cheek_t) / 2, saddle_w / 2])
+                    cube([rim_pad_t, rim_pad_l + cheek_t, saddle_w], center = true);
+            }
+            // Vertical drop cheek hugging inner chimney wall (X = 0..cheek_drop, Y = 0..cheek_t)
+            translate([cheek_drop / 2, cheek_t / 2, saddle_w / 2])
+                cube([cheek_drop, cheek_t, saddle_w], center = true);
+
+            // 2. Lower Solid PVC Socket Block (X = 6..36 -> 30 mm wide, Y = 6..36, Z = 0..23 -> sits 100% flat on Z=0 bed!)
+            translate([pipe_x, cheek_t + socket_depth / 2 - 1.0, 11.5])
+                cube([30.0, socket_depth + 2.0, 23.0], center = true);
+
+            // 3. Smooth Upward-Narrowing Transition + 18.0 mm Split Pinch-Clamp Ears (Z = 22..34 -> 0 deg overhang!)
+            hull() {
+                translate([pipe_x, cheek_t + socket_depth / 2 - 1.0, 22.0])
+                    cube([30.0, socket_depth + 2.0, 2.0], center = true);
+                translate([pipe_x, cheek_t + socket_depth / 2 - 1.0, 26.0])
+                    cube([ear_span_x, socket_depth + 2.0, 2.0], center = true);
+            }
+            translate([pipe_x, cheek_t + socket_depth / 2 - 1.0, 30.0])
+                cube([ear_span_x, socket_depth + 2.0, 8.0], center = true);
+        }
+
+        // A. Smooth 30-deg Beveled Top Slide Ramps on Lid-Facing Surface (X = -11.0 mm) so 57 kg lid glides cleanly!
+        //    Outer radial ramp at Y = -rim_pad_l (vertical face -> 0 overhang!)
+        translate([-rim_pad_t, -rim_pad_l, saddle_w / 2])
+            rotate([0, 0, -30])
+                cube([7.0, 12.0, saddle_w + 2.0], center = true);
+        //    Inner radial edge bevel at Y = +cheek_t
+        translate([-rim_pad_t, cheek_t, saddle_w / 2])
+            rotate([0, 0, 30])
+                cube([5.0, 8.0, saddle_w + 2.0], center = true);
+        //    Upper tangential bevel along Z = saddle_w (45-deg upward -> 0 overhang!)
+        translate([-rim_pad_t, (-rim_pad_l + cheek_t) / 2, saddle_w])
+            rotate([0, 45, 0])
+                cube([5.0, rim_pad_l + cheek_t + 4.0, 5.0], center = true);
+
+        // B. 6.0 mm Chipped-Brick Inner Corner Relief Chamfer at (X = 0, Y = 0)
+        translate([0, 0, saddle_w / 2])
+            rotate([0, 0, 45])
+                cube([8.5, 8.5, saddle_w + 2.0], center = true);
+
+        // C. Horizontal Ø20.4 mm Teardrop PVC Spoke Bore (Y = socket_stop_y..40 -> 23 mm engagement; stops cleanly at Y = 17.0!)
+        //    Built-in stop shoulder prevents Spoke A from ever sliding past and pinching/blocking the Saddle A cable exit!
+        translate([pipe_x, socket_stop_y, pipe_z])
+            pvc_teardrop_bore_y(bore_d, cheek_t + socket_depth - socket_stop_y + 4.0);
+        //    Open Ø16.0 mm teardrop inner cable turn chamber behind the stop shoulder on Saddle A (Y = 8..18 mm)
+        if (with_cable_exit) {
+            translate([pipe_x, cheek_t, pipe_z])
+                pvc_teardrop_bore_y(16.0, socket_stop_y - cheek_t + 1.0);
+        }
+
+        // D. Upward-Opening 2.6 mm Split Pinch Slot (Y = 19.5..42 -> leaves solid closed back ring Y = 8..19.5 around cable chamber!)
+        translate([pipe_x, 31.0, pipe_z + 11.0])
+            cube([slot_w, 23.0, 22.0], center = true);
+
+        // E. M5x25 Split Pinch Bolt + Anti-Spin Captive M5 Hex Nut along X at (Y = 29.0, Z = 29.8)
+        translate([pipe_x, 29.0, 29.8])
+            rotate([0, 90, 0]) {
+                cylinder(d = 5.4, h = ear_span_x + 4.0, center = true);
+                // 2.5 mm recessed captive M5 hex nut (0-deg orientation -> 60-deg pointed roof at +Z, 0 overhang!)
+                translate([0, 0, ear_span_x / 2 - 2.4])
+                    cylinder(d = m5_nut_d, h = 4.0, $fn = 6);
+            }
+
+        // F. Optional Tangential Ø9.0 mm Cable Exit Port on Saddle A (prints vertically straight up out Z = 34.0 -> 0 supports!)
+        //    Fits flush inside the unobstructed Y = 8.0..17.0 mm cable chamber behind the spoke stop (12.5 mm clear of concrete wall!)
+        if (with_cable_exit) {
+            translate([pipe_x, 12.5, pipe_z])
+                cylinder(d = 9.0, h = saddle_w - pipe_z + 2.0);
+        }
+    }
+}
+
+// 9B. 120-DEG 3-WAY HORIZONTAL + VERTICAL PVC TRIPOD HUB (1x — prints UPSIDE-DOWN flat on Z = 0, 0 supports!)
+//     Z = 0 = flat top roof closest to lid (installed -16 mm below lid -> 5 mm clear below c_clamp_arm!).
+//     3x horizontal Ø20.4 mm spoke sockets at Z = 16 mm (installed -32 mm -> exact 0.00 mm level with all 3 saddles!).
+//     Vertical Ø20.4 mm drop barrel rises straight UP (+Z = 30..76 mm) with 3x 45-deg gussets + offset M5x35 anti-drop pin!
+module pvc_tripod_hub() {
+    bore_d = pvc_pipe_od + pvc_socket_clearance; // 20.4 mm
+    arm_len = 52.0;                              // r = 16..52 -> 36 mm deep spoke sockets
+    pipe_z = 16.0;                               // Horizontal spoke centerline (installed -32 mm below lid)
+    hub_h = 35.0;                                // Flush with full-length spoke crown (Z = 0..35 mm -> 0 cantilevers!)
+    vert_top_z = 76.0;                           // 47 mm deep vertical drop-pipe socket (Z = 29..76 mm)
+    barrel_od = 29.6;                            // 4.6 mm solid PETG wall around Ø20.4 mm vertical pipe
+    slot_w = 2.6;
+    ear_span = 18.0;                             // 18 mm split pinch ear width -> M5x25 bolts exact!
+    pin_z = 62.0;                                // Offset M5x35 anti-drop vertical through-pin height
+    pin_offset = 3.5;                            // 3.5 mm chord offset -> leaves 9.8 mm clear corridor for 4.2 mm cable!
+
+    difference() {
+        union() {
+            // 1. Solid Central Core Cylinder (Ø40 mm, Z = 0..hub_h, prints dead-flat on Z = 0 bed!)
+            cylinder(d = 40.0, h = hub_h);
+
+            // 2. Three 120-Deg Radial Spoke Socket Arms + Full-Length Closed Crown + 45-Deg Vertical Gussets
+            for (ang = [0, 120, 240])
+                rotate([0, 0, ang]) {
+                    // Lower flat-bottomed arm housing (Z = 0..23, 30 mm wide -> 0 bottom overhang!)
+                    translate([0, arm_len / 2, 11.5])
+                        cube([30.0, arm_len, 23.0], center = true);
+                    // Full-length upward-narrowing transition to 18.0 mm crown (Y = 0..52, Z = 22..26 -> 0 overhang!)
+                    hull() {
+                        translate([0, arm_len / 2, 22.0])
+                            cube([30.0, arm_len, 2.0], center = true);
+                        translate([0, arm_len / 2, 26.0])
+                            cube([ear_span, arm_len, 2.0], center = true);
+                    }
+                    // Full-length 18.0 mm upper crown / pinch ears (Y = 0..52, Z = 26..35 -> solid closed arch over teardrop bore!)
+                    translate([0, arm_len / 2, 30.5])
+                        cube([ear_span, arm_len, 9.0], center = true);
+
+                    // 45-deg reinforcing vertical gusset web seated 100% ON solid closed crown (Y = 12..26, Z = 34..52 -> 0 cantilever!)
+                    hull() {
+                        translate([0, 19.0, hub_h - 1.0])
+                            cube([6.4, 14.0, 2.0], center = true);
+                        translate([0, 14.5, hub_h + 17.0])
+                            cube([6.4, 2.0, 2.0], center = true);
+                    }
+                }
+
+            // 3. Vertical Drop-Pipe Socket Barrel (Z = 0..76 mm, Ø29.6 mm -> prints straight vertically, 0 supports!)
+            cylinder(d = barrel_od, h = vert_top_z);
+
+            // 4. Flat Wrench & Captive Hex Nut Bosses for Offset M5x35 Anti-Drop Through-Pin at Z = 62.0 (runs along X!)
+            //    Offset -3.5 mm in Y (away from Spoke 0 at +Y -> 9.8 mm clear cable corridor facing Spoke 0!)
+            hull() {
+                translate([0, -pin_offset, pin_z - 12.0])
+                    cube([barrel_od - 10.0, 13.0, 2.0], center = true);
+                translate([0, -pin_offset, pin_z])
+                    cube([barrel_od, 13.0, 14.0], center = true);
+            }
+        }
+
+        // A. Central Hollow Cable Sweep Chamber (Ø16.5 mm, Z = 5.0..27.0 -> 5.0 mm solid flat roof on bed = ZERO bridging!)
+        translate([0, 0, 5.0])
+            cylinder(d = 16.5, h = 23.0);
+        //    45-deg self-supporting widening step from Ø16.5 mm cable chamber up to Ø20.4 mm vertical pipe stop shoulder (Z = 27..29 mm!)
+        translate([0, 0, 27.0])
+            cylinder(d1 = 16.5, d2 = bore_d, h = 2.1);
+
+        // B. Vertical Ø20.4 mm Drop-Pipe Socket (Z = 29.0..78.0 -> 47 mm engagement; stops cleanly at Z = 29.0 above horizontal spokes!)
+        translate([0, 0, 29.0])
+            cylinder(d = bore_d, h = vert_top_z - 27.0);
+        //    1.0 mm top lead-in chamfer on vertical bore for effortless pipe insertion
+        translate([0, 0, vert_top_z - 1.0])
+            cylinder(d1 = bore_d, d2 = bore_d + 2.0, h = 1.2);
+
+        // C. Three 120-Deg Horizontal Teardrop PVC Spoke Bores + Internal Stop Shoulders + Split Pinch Clamps + M5x25 Bolts
+        for (ang = [0, 120, 240])
+            rotate([0, 0, ang]) {
+                // Ø14.0 mm teardrop inner cable passage connecting spoke cleanly into central Ø16.5 mm cable chamber (r = 0..17 mm)
+                translate([0, 0.0, pipe_z])
+                    pvc_teardrop_bore_y(14.0, 17.5);
+                // Ø20.4 mm teardrop PVC spoke socket from r = 16.0..56.0 (36 mm deep; spoke bottoms out cleanly at r = 16.0!)
+                translate([0, 16.0, pipe_z])
+                    pvc_teardrop_bore_y(bore_d, arm_len - 12.0);
+                // Upward-opening 2.6 mm split pinch slot (Y = 28..56, Z = 16..38 -> 0 supports!)
+                translate([0, 42.0, pipe_z + 11.5])
+                    cube([slot_w, 28.0, 23.0], center = true);
+                // M5x25 tangential pinch bolt + anti-spin captive M5 hex nut (60-deg pointed roof at +Z -> 0 overhang!)
+                translate([0, 41.0, 30.5])
+                    rotate([0, 90, 0]) {
+                        cylinder(d = 5.4, h = ear_span + 4.0, center = true);
+                        translate([0, 0, ear_span / 2 - 2.4])
+                            cylinder(d = m5_nut_d, h = 4.0, $fn = 6);
+                    }
+            }
+
+        // D. Offset M5x35 Anti-Drop Vertical Through-Pin Hole + Captive M5 Hex Nut at Z = 62.0, Y = -3.5 mm
+        //    Drill one 5.5 mm hole through the inserted RLM 20 pipe using this barrel as a drill jig -> drop-proof!
+        translate([0, -pin_offset, pin_z])
+            rotate([0, 90, 0]) {
+                cylinder(d = 5.4, h = barrel_od + 4.0, center = true);
+                translate([0, 0, barrel_od / 2 - 2.4])
+                    cylinder(d = m5_nut_d, h = 4.0, $fn = 6);
+            }
+    }
+}
+
+// 9C. PVC BOTTOM 4.0-DEG TILTED SENSOR HEAD (1x — prints FLAT on Z = 0 mating face, 0 supports!)
+//     100% drop-in compatible with your ALREADY-PRINTED sen0311_front_cup (110.0 mm M5 pitch, M5x25 bolts!).
+//     ZERO-KINK CABLE ROUTING: The vertical Ø20.4 mm PVC barrel is cantilevered behind the SEN0311 rubber boot
+//     at socket_y = -50.0 mm. The stiff 14.5 mm black rubber boot exits 100% straight (0 deg bend, Y = -18.3..-32.8),
+//     then the flexible cable sweeps ONE gentle 90-deg quarter-circle (R = 20 mm) straight UP into the flared bottom
+//     bellmouth of the PVC barrel! The 126 x 42 mm backplate behind SEN0311 stays 100% solid and sealed.
+module pvc_bottom_sensor_head() {
+    bore_d = pvc_pipe_od + pvc_socket_clearance; // 20.4 mm
+    base_h = 11.5;                               // Matches sen0311_front_cup 13.0mm grip + 7.0mm base + 4.0mm nut = 24.0mm (M5x25 exact!)
+    barrel_od = 29.6;
+    barrel_h = 46.0;                             // 38 mm deep PVC socket (local Z = 8..46 mm -> world Z = 10..48 mm!)
+    socket_y = -50.0;                            // Offset behind 14.5 mm stiff rubber boot (Y = -32.8) -> single R=20mm 90-deg cable curve!
+    pin_z = 29.0;                                // Center of 38 mm PVC engagement (local Z = 8..46 mm)
+    pin_offset = 3.5;                            // Offset +3.5 mm toward +Y -> leaves 9.8 mm clear corridor on -Y where R=20mm curve arrives!
+
+    module on_pipe_axis() {
+        translate([0, socket_y, 2.0])
+            rotate([sensor_tilt_deg, 0, 0])
+                children();
+    }
+
+    difference() {
+        union() {
+            // 1. Flat 126 x 42 mm Unbroken Sealed Sensor Backplate (Z = 0 = flat mating face against sen0311_front_cup silicone groove!)
+            rbox_chamfer_bottom(plate_l, plate_w, base_h, 5.0, 0.8);
+
+            // 2. Full-Height Flared Cantilevered Bridge Neck (sits 100% flat on Z = 0 -> ZERO overhang, rock-solid!)
+            hull() {
+                translate([0, -14.0, 0])
+                    rbox(56.0, 14.0, base_h, 4.0);
+                translate([0, socket_y, 0])
+                    cylinder(d = 32.0, h = base_h);
+            }
+
+            // 3. Smooth 45-Deg Structural Gusset Web Tying Flared Bridge Cleanly Into the Tilted Barrel (100% inside Z=0 footprint!)
+            hull() {
+                translate([0, -14.0, base_h - 1.0])
+                    rbox(54.0, 14.0, 2.0, 4.0);
+                translate([0, socket_y, base_h - 1.0])
+                    cylinder(d = 31.0, h = 2.0);
+                on_pipe_axis()
+                    translate([0, 0, 20.0])
+                        cylinder(d = barrel_od, h = 2.0);
+            }
+
+            // 4. 4.0-Deg Tilted Vertical PVC Socket Barrel (lowest rim Z = 2.0 - 14.8*sin(4°) = +0.97 mm > 0 -> zero Z<0 protrusion!)
+            on_pipe_axis() {
+                cylinder(d = barrel_od, h = barrel_h);
+                // Flat wrench & captive M5 hex nut bosses for offset M5x35 anti-drop through-pin (40-deg lower taper -> 0 supports!)
+                hull() {
+                    translate([0, pin_offset, pin_z - 12.0])
+                        cube([barrel_od - 10.0, 13.0, 2.0], center = true);
+                    translate([0, pin_offset, pin_z])
+                        cube([barrel_od, 13.0, 14.0], center = true);
+                }
+            }
+        }
+
+        // A. Two M5 Sensor-Clamping Holes + Upward-Opening Captive M5 Hex Nut Pockets at 110.0 mm Pitch (0 supports!)
+        for (x_sen = [-standoff_pitch / 2, standoff_pitch / 2])
+            translate([x_sen, 0, 0]) {
+                translate([0, 0, -1.0])
+                    cylinder(d = 5.4, h = base_h + 4.0);
+                // Captive M5 hex nut opens straight UP (+Z = 7.0..12.5) -> zero overhang!
+                translate([0, 0, 7.0])
+                    cylinder(d = m5_nut_d, h = base_h, $fn = 6);
+            }
+
+        // B. Vertical Ø20.4 mm PVC Drop-Pipe Socket + 45-Deg Self-Supporting Internal Stop Cone + Open Bottom Cable Throat
+        on_pipe_axis() {
+            // PVC socket bore: local Z = 8.0..46.0 (world Z ~ 10.0..48.0 -> 38.0 mm pipe engagement, same drop height!)
+            translate([0, 0, 8.0])
+                cylinder(d = bore_d, h = barrel_h - 6.0);
+            translate([0, 0, barrel_h - 1.0])
+                cylinder(d1 = bore_d, d2 = bore_d + 2.0, h = 1.4);
+            // 45-deg self-supporting conical pipe stop (Ø15.6 -> Ø20.4 over 2.4 mm rise -> ZERO overhang!)
+            translate([0, 0, 5.6])
+                cylinder(d1 = 15.6, d2 = bore_d, h = 2.45);
+            // Open Ø15.6 mm lower cable entry bore punching cleanly out the bottom at Z = 0
+            translate([0, 0, -5.0])
+                cylinder(d = 15.6, h = 10.8);
+        }
+
+        // C. Flared +Y Bottom Bellmouth Lead-In Scoop + Crisp 45-Deg Pointed Under-Bridge Boot Relief Arch (100% support-free!)
+        //    - Leaves the entire 126 x 42 mm sensor backplate (Y ∈ [-21, +21]) 100% solid & unbroken!
+        //    - Gently guides the cable from the straight rubber boot (Y = -32.8, Z = -7) in a single R=20mm 90-deg curve up into the pipe!
+        hull() {
+            translate([0, -45.5, -0.5])
+                rbox(14.5, 15.0, 1.0, 5.0);
+            on_pipe_axis()
+                translate([0, 0, 5.4])
+                    cylinder(d = 15.6, h = 0.6);
+        }
+        // True 45-deg A-frame peaked relief arch under bridge (Y = -44..-21, 12mm base -> 0.6mm apex at Z=5.7 -> ZERO flat bridge!)
+        hull() {
+            translate([0, -32.5, -0.1])
+                cube([12.0, 23.0, 0.4], center = true);
+            translate([0, -32.5, 5.7])
+                cube([0.6, 23.0, 0.2], center = true);
+        }
+
+        // D. Offset M5x35 Anti-Drop Through-Pin Hole + Captive M5 Hex Nut (60-deg pointed roof at +Z -> 0 overhang!)
+        on_pipe_axis()
+            translate([0, pin_offset, pin_z])
+                rotate([0, 90, 0]) {
+                    cylinder(d = 5.4, h = barrel_od + 4.0, center = true);
+                    translate([0, 0, barrel_od / 2 - 2.4])
+                        cylinder(d = m5_nut_d, h = 4.0, $fn = 6);
+                }
+    }
+}
+
+// =============================================================================
+// PRODUCTION PRINT PLATE LAYOUTS (Bambu Lab A1 — 256 x 256 mm, >= 15mm gaps)
 // =============================================================================
 module plate1_box() {
     translate([-32.0, -64.0, 0]) main_enclosure();
@@ -1041,6 +1417,17 @@ module plate3_arms() {
     translate([54.0, 0.0, 0])     sensor_arm();
 }
 
+module plate4_pvc_tripod() {
+    // 3x Rim Saddles (Saddle A on left with tangential cable exit; Saddles B & C plain) — Y ∈ [-120, -20]
+    translate([-72.0, -60.0, 0]) chimney_rim_saddle(with_cable_exit = true);
+    translate([  0.0, -60.0, 0]) chimney_rim_saddle(with_cable_exit = false);
+    translate([ 72.0, -60.0, 0]) chimney_rim_saddle(with_cable_exit = false);
+    // 1x 120-Deg PVC Tripod Hub (upside-down flat on Z=0) — X ∈ [-111, -5], Y ∈ [+19, +110]
+    translate([-58.0,  58.0, 0]) pvc_tripod_hub();
+    // 1x Bottom 4.0-Deg Sensor Head (flat mating face on Z=0, rotated 90 deg) — X ∈ [+25, +112], Y ∈ [-5, +121]
+    translate([ 46.0,  58.0, 0]) rotate([0, 0, 90]) pvc_bottom_sensor_head();
+}
+
 // Render controller
 if (part_to_render == "plate1_box") {
     plate1_box();
@@ -1048,6 +1435,8 @@ if (part_to_render == "plate1_box") {
     plate2_canopy_skids();
 } else if (part_to_render == "plate3_arms") {
     plate3_arms();
+} else if (part_to_render == "plate4_pvc_tripod") {
+    plate4_pvc_tripod();
 } else if (part_to_render == "enclosure") {
     main_enclosure();
 } else if (part_to_render == "lid") {
@@ -1063,6 +1452,14 @@ if (part_to_render == "plate1_box") {
 } else if (part_to_render == "skids") {
     translate([-55.0, -33.0, 0]) lid_leveling_skid();
     translate([55.0, -33.0, 0])  lid_leveling_skid();
+} else if (part_to_render == "rim_saddles") {
+    translate([-64.0, 12.0, 0]) chimney_rim_saddle(with_cable_exit = true);
+    translate([  0.0, 12.0, 0]) chimney_rim_saddle(with_cable_exit = false);
+    translate([ 64.0, 12.0, 0]) chimney_rim_saddle(with_cable_exit = false);
+} else if (part_to_render == "pvc_hub") {
+    pvc_tripod_hub();
+} else if (part_to_render == "pvc_head") {
+    pvc_bottom_sensor_head();
 } else if (part_to_render == "gasket") {
     printable_tpu_gasket();
 }

@@ -64,12 +64,12 @@ Edit **`./data/tanks.json`** (Docker Compose) or **`/opt/pooping/tanks.json`** (
   "tanks": {
     "septic": {
       "name": "PooPing Septic",
-      "dist_empty_mm": 2590,
-      "dist_full_mm": 1090,
+      "dist_empty_mm": 1720,
+      "dist_full_mm": 220,
       "capacity_liters": 10000,
       "rapid_fill_alert_mm": 120,
       "max_jump_up_mm": 550,
-      "riser_bypass_margin_mm": 150,
+      "riser_bypass_margin_mm": 0,
       "fouling_alert_cycles": 3,
       "stale_after_seconds": 25200
     },
@@ -117,9 +117,13 @@ To add a second node on a rainwater tank:
 ## 3D Printing & Hardware BOM (Bambu Lab A1, 0 Supports)
 
 Print in **white or light-grey PETG** (`0.20 mm` layers, `6` walls, `6` top/bottom, `25%` Gyroid, flow `0.98`, fan `30–40%`, `5 mm` outer brim):
-* **[`case_v2.scad`](case_v2.scad)** — 3 plates (`plate1_box`, `plate2_canopy_skids`, `plate3_arms`), calibrated for a **`75 cm × 54.1 mm`** concrete lid (`319–386 mm` telescoping reach, `2.5 mm` rounded concrete-isolated cable conduit with single-sided `4.0 mm`-throat snap clips, tool-less snap-on solar canopy, bolt-free leveling skids).
+* **[`case_v2.scad`](case_v2.scad)** — calibrated for a **`75 cm × 54.1 mm`** concrete lid over a **`61 cm`** concrete chimney (`70 mm` brick rim shelf):
+  * **`plate1_box`**, **`plate2_canopy_skids`** (`solar_shield`), **`plate3_arms`** (`c_clamp_arm` for box + cable routing over rim; `sensor_arm` for shallow-chimney / rainwater tanks).
+  * **`plate4_pvc_tripod` (Deep 90 cm Chimney Solution — Retires Both C-Skids!):** `3× chimney_rim_saddle` (`60×34×11 mm`, `30°` beveled tops, built-in `Y = 17 mm` spoke stop) + `1× pvc_tripod_hub` (`120°` 3-way hub) + `1× pvc_bottom_sensor_head` (`4.0°` tilt, pipe offset `-50 mm` behind rubber boot for zero-kink `R = 20 mm` cable curve, mates with existing `sen0311_front_cup`). Uses **one `2 m` Castorama `AKS Zielonka RLM 20` (`Ø20 mm`) PVC-U pipe** cut to **`3× 27.0 cm` spokes + `1× 84.0 cm` vertical drop** (drops `SEN0311` `~90 cm` past the protruding concrete ledge, zero lever on `c_clamp_arm`, `57 kg` lid sits directly on the `3×` `11 mm` saddles and slides off freely!).
 * **[`gateway_case.scad`](gateway_case.scad)** — 1 mini plate (`both`, ~25 g, 0 screws) for the Heltec V3 beside your Mac Mini.
-* **Total metal fasteners (20 pieces):** `4×` M3 brass inserts (`JUS-22039`, lid corners only), `4× M3×10` screws (lid), `6×` M5 hex nuts (`DIN 934`), `2× M5×16` pan-head screws (box keyhole), `2× M5×20` bolts + washers (under-lid arm splice), `2× M5×25` bolts + washers (clamps sensor cup onto `4.0°` backplate).
+* **Fasteners:**
+  * Box, Lid, C-Clamp & Sensor Cup (`16` pcs): `4×` M3 inserts (`JUS-22039`), `4× M3×10`, `2× M5×16` pan-head + `2× M5` nuts (keyhole), `2× M5×25` + `2× M5` nuts (sensor cup).
+  * `120°` PVC Tripod (`plate4_pvc_tripod`, `16` pcs): `6× M5×25` + `6× M5` nuts (split pinch clamps on 3 saddles + 3 hub spokes), `2× M5×35` + `2× M5` nuts (anti-drop through-pins at top & bottom of `84 cm` vertical pipe) + `~1.5 m` 4-core sensor extension cable.
 
 ---
 
@@ -140,7 +144,7 @@ Print in **white or light-grey PETG** (`0.20 mm` layers, `6` walls, `6` top/bott
 | [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) | Feather 32u4 RFM95 node firmware (5-sample median, `NODE_ID`, `DEV_MODE 1/0`, 3h deep sleep) |
 | [`firmware/pooping_gateway/pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) | Heltec WiFi LoRa 32 V3 USB-C gateway firmware (RadioLib v8 + live 0.96" OLED + RSSI/SNR) |
 | [`backend/pooping_backend.py`](backend/pooping_backend.py) | FastAPI multi-tank REST API (hot-reloading `tanks.json`, liters, 1S Li-Po OCV curve, HA YAML generator) |
-| [`backend/tanks.json`](backend/tanks.json) / [`tanks.example.json`](backend/tanks.example.json) | Production tank calibration (`2590 / 1090 mm`, `10,000 L`) & 2-tank rainwater example |
+| [`backend/tanks.json`](backend/tanks.json) / [`tanks.example.json`](backend/tanks.example.json) | Production tank calibration (`1720 / 220 mm` on 84 cm PVC tripod, `10,000 L`) & 2-tank rainwater example |
 | [`docker-compose.yml`](docker-compose.yml) / [`backend/Dockerfile`](backend/Dockerfile) | 1-command Docker Compose deployment (USB hot-plug safe, persistent `./data/` volume) |
 | [`backend/install_backend.sh`](backend/install_backend.sh) | Alternative 1-click native Ubuntu `systemd` installer |
 | [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) | Static REST sensor reference (11 sensors + 3 binary sensors) |

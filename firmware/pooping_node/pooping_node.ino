@@ -17,7 +17,7 @@
 // Set DEV_MODE to 1 for bench/tripod development (115200 USB Serial monitor + LoRa TX every 5s, USB stays active).
 // Set DEV_MODE to 0 for final battery deployment (3-hour deep sleep, full USB/PLL/bandgap shutdown, ~105-155uA sleep).
 // IMPORTANT: Always attach an 868 MHz antenna (82mm wire in ANT hole or U.FL + ANT0004) before powering up!
-#define DEV_MODE 1
+#define DEV_MODE 0
 
 // 1350 * 8s = 10800s (3 hours) when DEV_MODE == 0.
 const int SLEEP_CYCLES = 1350;
@@ -25,11 +25,12 @@ const int SLEEP_CYCLES = 1350;
 const unsigned long DEV_INTERVAL_MS = 5000;
 
 // Optional calibration offset (in deg C) for the ATmega32u4 built-in silicon temperature sensor
-const int TEMP_OFFSET_C = 0;
+const int TEMP_OFFSET_C = 7;
 
 // Minimum physically plausible distance from sensor eyes to liquid surface (mm).
-// With >100cm riser clearance above full level, echoes < 300mm indicate condensation droplets or spiderwebs on the eyes.
-const int MIN_VALID_DIST_MM = 300;
+// With sensor lowered ~90 cm on the PVC drop tripod (100% full = ~220 mm below eyes), echoes < 120 mm indicate
+// condensation droplets or spiderwebs directly on the ultrasonic eyes (rejected as close_fouling instead of 100% FULL).
+const int MIN_VALID_DIST_MM = 120;
 // Maximum acceptable spread (max - min, mm) across a 5-sample burst before flagging noisy acoustics
 const int MAX_SPREAD_MM = 80;
 
