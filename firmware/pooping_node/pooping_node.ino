@@ -2,6 +2,7 @@
 #include <LoRa.h>
 #include <LowPower.h>
 #include <avr/power.h>
+#include <avr/sleep.h>
 #include <avr/wdt.h>
 
 #define RFM95_CS   8
@@ -14,36 +15,73 @@
 // Unique tank identifier matching a key in backend/tanks.json (e.g. "septic", "rainwater")
 #define NODE_ID "septic"
 
-// Set DEV_MODE to 1 for bench/tripod development (115200 USB Serial monitor + LoRa TX every 5s, USB stays active).
-// Set DEV_MODE to 0 for final battery deployment (3-hour deep sleep, full USB/PLL/bandgap shutdown, ~105-155uA sleep).
+// Set DEV_MODE to 1 for bench/tripod development (115200 USB Serial monitor + LoRa TX every ~7s, USB stays active).
+// Set DEV_MODE to 0 for final battery deployment (adaptive 8h/4h/2h deep sleep, full USB/PLL/bandgap/ADC shutdown).
 // IMPORTANT: Always attach an 868 MHz antenna (82mm wire in ANT hole or U.FL + ANT0004) before powering up!
 #define DEV_MODE 0
 
-// 1350 * 8s = 10800s (3 hours) when DEV_MODE == 0.
-const int SLEEP_CYCLES = 1350;
+// Adaptive WDT deep-sleep schedule (each SLEEP_8S tick is ~8s nominal; ~8.5-9.0s in cold weather due to RC drift):
+//   - 8 hours (3600 * 8s) when tank is < 70% full (distMM > DIST_MOD_FILL_MM) and stable
+//   - 4 hours (1800 * 8s) when tank is 70-83% full (DIST_HIGH_ALERT_MM < distMM <= DIST_MOD_FILL_MM)
+//   - 2 hours ( 900 * 8s) when tank is >= 83% full (distMM <= DIST_HIGH_ALERT_MM), rising fast, or sensor anomaly
+//   - 24 hours (10800 * 8s) deep-discharge hibernate when battery drops below LOW_BAT_HIBERNATE_V
+const uint16_t SLEEP_CYCLES_LOW       = 3600;  // 8 hours
+const uint16_t SLEEP_CYCLES_MID       = 1800;  // 4 hours
+const uint16_t SLEEP_CYCLES_HIGH      = 900;   // 2 hours
+const uint16_t SLEEP_CYCLES_HIBERNATE = 10800; // 24 hours
+
+// Distance thresholds (mm below ultrasonic eyes) for adaptive sleep escalation
+// Calibrated for 1720mm empty / 220mm full (70% = 670mm, 83% = 475mm, 85% alert = 445mm)
+const int DIST_MOD_FILL_MM    = 670;
+const int DIST_HIGH_ALERT_MM  = 475;
+const int RAPID_RISE_WAKE_MM  = 80;
+
+// Deep-discharge Li-Po cutoff: well below the <=15% (~3.68V) HA alert, safely above 2.6V BOD & 2.4V PCM cutoff
+const float LOW_BAT_HIBERNATE_V = 3.42f;
+
 // Loop delay (ms) between measurements when DEV_MODE == 1.
 const unsigned long DEV_INTERVAL_MS = 5000;
 
-// Optional calibration offset (in deg C) for the ATmega32u4 built-in silicon temperature sensor
+// Calibration offset (in deg C) for the ATmega32u4 built-in silicon temperature sensor
 const int TEMP_OFFSET_C = 7;
 
 // Minimum physically plausible distance from sensor eyes to liquid surface (mm).
-// With sensor lowered ~90 cm on the PVC drop tripod (100% full = ~220 mm below eyes), echoes < 120 mm indicate
+// With sensor lowered ~84 cm on the PVC drop tripod (100% full = 220 mm below eyes), echoes < 120 mm indicate
 // condensation droplets or spiderwebs directly on the ultrasonic eyes (rejected as close_fouling instead of 100% FULL).
 const int MIN_VALID_DIST_MM = 120;
-// Maximum acceptable spread (max - min, mm) across a 5-sample burst before flagging noisy acoustics
+// Maximum acceptable spread (max - min, mm) across a burst before flagging noisy acoustics
 const int MAX_SPREAD_MM = 80;
 
-// 868.125 MHz LoRa frequency (matches firmware/pooping_gateway/pooping_gateway.ino)
+// SEN0311 with floating RX already averages multiple pings internally every ~300ms;
+// 3 processed frames (~0.9s) provide full median + spread filtering while cutting sensor & Pololu LED on-time by ~40%.
+const int BURST_SAMPLES = 3;
+const unsigned long BURST_TIMEOUT_MS = 1800;
+
+// RF parameters — MUST match firmware/pooping_gateway/pooping_gateway.ino!
 const long LORA_FREQ_HZ = 868125E3;
-// 14 dBm (~65-85 mA peak total on PA_BOOST) reduces winter Li-Po voltage sag vs 17-20 dBm (~100-130 mA)
-// while keeping >55 dB link margin (verified -71 dBm RSSI on PVC tripod).
-// Raise back to 17 only if in-situ RSSI drops below -105 dBm.
+// SF7 (~110 ms air-time vs 329 ms at SF9) slashes winter Li-Po TX voltage sag 3x while retaining >50 dB link margin
+// at verified -71 dBm outdoor RSSI (SX1262 sensitivity at SF7/BW125 is -123 dBm).
+const int LORA_SF = 7;
+// 14 dBm (~65-85 mA peak total on PA_BOOST) minimizes cold-weather Li-Po voltage sag vs 17-20 dBm (~100-130 mA).
 const int LORA_TX_POWER_DBM = 14;
 
+static int prevCleanDistMM = -1;
+static uint8_t lowBatCount = 0;
+
 #if !DEV_MODE
+bool isUsbVbusPresent() {
+#if defined(USBCON) && defined(USBSTA) && defined(VBUS)
+  USBCON |= (1 << OTGPADE);
+  delayMicroseconds(50);
+  return (USBSTA & (1 << VBUS)) != 0;
+#else
+  return false;
+#endif
+}
+
 void shutdownUsbHardware() {
 #if defined(USBCON)
+  power_usb_enable();                                       // Ensure PRUSB=0 before writing USB registers
   USBDevice.detach();
   UDCON |= (1 << DETACH);                                   // Disconnect USB D+/D- pull-up cleanly
   UDIEN = 0;                                                // Clear USB device interrupt enables
@@ -62,19 +100,28 @@ void configureLowPowerSilicon() {
   // 1. Permanently disable on-chip Analog Comparator and its bandgap select (~70 uA saving in sleep)
   ACSR = (1 << ACD);
 
-  // 2. Disable digital input Schmitt triggers on analog pins — critically ADC12 (A9 / VBAT),
-  //    which sits permanently at mid-rail (~1.9V) and would otherwise leak CMOS shoot-through current!
+  // 2. Disable digital input Schmitt triggers on analog & AIN0 pins — critically ADC12 (A9 / VBAT),
+  //    which sits permanently at mid-rail (~1.9-2.1V) and would otherwise leak CMOS shoot-through current!
   DIDR0 = 0xFF; // A0..A5
-  DIDR2 |= (1 << ADC12D) | (1 << ADC13D) | (1 << ADC10D) | (1 << ADC9D);
+  DIDR1 |= (1 << AIN0D); // Pin 7 (PE6 / RFM95_INT / AIN0)
+  DIDR2 |= (1 << ADC8D) | (1 << ADC9D) | (1 << ADC10D) | (1 << ADC11D) | (1 << ADC12D) | (1 << ADC13D);
 
-  // 3. Pull up truly unused digital GPIOs so floating pins never oscillate in humid air
-  //    (Never pull up D0/D1 UART, D9/A9 VBAT divider, D5 SENSOR_PWR, or RFM95 SPI/CS/RST/INT pins!)
+  // 3. Configure RFM95 DIO0 input & drive unconnected PB0 (SS / Pin 17) LOW so SPI Master can never slip to Slave
+  pinMode(RFM95_INT, INPUT);
+  pinMode(SS, OUTPUT);
+  digitalWrite(SS, LOW);
+
+  // 4. Pull up truly unused digital GPIOs so floating pins never oscillate in humid air
   const uint8_t unusedPins[] = {2, 3, 6, 10, 11, 12, 30};
   for (uint8_t i = 0; i < sizeof(unusedPins); i++) {
     pinMode(unusedPins[i], INPUT_PULLUP);
   }
 
-  // 4. Gate permanently unused AVR peripheral clocks (Timer0 stays ON for millis()/delay() while awake)
+  // 5. Keep ADC disabled & gated outside the <12ms telemetry read window (~250 uA saving while awake)
+  ADCSRA &= ~(1 << ADEN);
+  power_adc_disable();
+
+  // 6. Gate permanently unused AVR peripheral clocks (Timer0 stays ON for millis()/delay() while awake)
   power_twi_disable();
   power_timer1_disable();
   power_timer3_disable();
@@ -82,10 +129,11 @@ void configureLowPowerSilicon() {
   power_usart1_disable();
 }
 
-void enterDeepSleep(int cycles, bool sleepRadio = true) {
-  if (sleepRadio) {
-    LoRa.sleep();
-  }
+void enterDeepSleep(uint16_t cycles) {
+  // Always command SX1276 into 0.2 uA sleep (even after a failed LoRa.begin(), which leaves SX1276 in 1.6 mA STDBY!)
+  // and release NRESET to high-Z so SX1276's internal pull-up holds it natively with zero cross-rail current.
+  LoRa.sleep();
+  pinMode(RFM95_RST, INPUT);
 
   // Clamp RX1 (D0) to LOW only after SEN0311 is unpowered so the 1.5 m UTP lead cannot float in sleep
   // while guaranteeing zero phantom-powering (D0 = 0V = GND).
@@ -104,15 +152,28 @@ void enterDeepSleep(int cycles, bool sleepRadio = true) {
 
   // Pass ADC_ON because we already disabled ADEN & PRADC above: prevents LowPower from writing
   // ADCSRA |= (1 << ADEN) while PRADC=1 on every 8-second wakeup tick!
-  for (int i = 0; i < cycles; i++) {
+  for (uint16_t i = 0; i < cycles; i++) {
     LowPower.powerDown(SLEEP_8S, ADC_ON, BOD_OFF);
   }
 
-  power_adc_enable();
-  ADCSRA |= (1 << ADEN);
   pinMode(MISO, INPUT);
   power_spi_enable();
   SPCR = savedSpcr;
+}
+
+void sleepSensorDelayMs(unsigned long ms) {
+#if DEV_MODE
+  delay(ms);
+#else
+  if (ms >= 500) {
+    LowPower.powerDown(SLEEP_500MS, ADC_ON, BOD_OFF);
+  } else if (ms >= 350) {
+    LowPower.powerDown(SLEEP_250MS, ADC_ON, BOD_OFF);
+    LowPower.powerDown(SLEEP_120MS, ADC_ON, BOD_OFF);
+  } else {
+    delay(ms);
+  }
+#endif
 }
 
 void setup() {
@@ -124,7 +185,7 @@ void setup() {
   digitalWrite(SENSOR_PWR, LOW);
 
   pinMode(STATUS_LED, OUTPUT);
-  digitalWrite(STATUS_LED, HIGH);
+  digitalWrite(STATUS_LED, LOW);
 
   pinMode(0, INPUT);
   pinMode(1, OUTPUT);
@@ -134,17 +195,23 @@ void setup() {
   configureLowPowerSilicon();
 
 #if DEV_MODE
+  digitalWrite(STATUS_LED, HIGH);
   Serial.begin(115200);
   unsigned long serialWait = millis();
   while (!Serial && millis() - serialWait < 3000) {
     delay(10);
   }
-  Serial.println(F("\n=== PooPing Node (DEV_MODE=1, 5s interval) ==="));
+  Serial.println(F("\n=== PooPing Node (DEV_MODE=1, ~7s interval) ==="));
   digitalWrite(STATUS_LED, LOW);
 #else
-  // 5-second startup window (LED solid ON) before USB shutdown so new firmware can be uploaded easily after reset
-  delay(5000);
-  digitalWrite(STATUS_LED, LOW);
+  // Only keep USB & LED active for 5s when 5V Micro-USB is physically plugged in (easy IDE upload).
+  // On battery-only cold boots / WDT resets in the field, shut down USB immediately (0 ms waste, no brownout loop!).
+  if (isUsbVbusPresent()) {
+    digitalWrite(STATUS_LED, HIGH);
+    delay(5000);
+    digitalWrite(STATUS_LED, LOW);
+  }
+  shutdownUsbHardware();
 #endif
 
   LoRa.setPins(RFM95_CS, RFM95_RST, RFM95_INT);
@@ -159,41 +226,36 @@ void setup() {
     }
     delay(3000);
 #else
-    // Avoid draining the battery in an 8s LED-blink loop and recover automatically if cold weather caused a transient glitch:
-    // blink once on failure, shut down USB, sleep ~15 minutes (112 * 8s) in full deep sleep, then retry LoRa.begin().
     shutdownUsbHardware();
-    for (int i = 0; i < 3; i++) {
-      digitalWrite(STATUS_LED, HIGH);
-      delay(80);
-      digitalWrite(STATUS_LED, LOW);
-      delay(80);
-    }
-    enterDeepSleep(112, false);
+    digitalWrite(STATUS_LED, HIGH);
+    delay(60);
+    digitalWrite(STATUS_LED, LOW);
+    // Sleep ~15 minutes (112 * 8s) with SX1276 commanded to sleep so it never burns 1.6 mA in STDBY
+    enterDeepSleep(112);
 #endif
   }
 
-  LoRa.setSpreadingFactor(9);
+  LoRa.setSpreadingFactor(LORA_SF);
   LoRa.setSignalBandwidth(125E3);
   LoRa.setCodingRate4(5);
   LoRa.setSyncWord(0x12);
   LoRa.setTxPower(LORA_TX_POWER_DBM);
   LoRa.enableCrc();
   LoRa.sleep();
+  pinMode(RFM95_RST, INPUT);
 
-  // Two short blinks confirm LoRa radio initialized OK
+#if DEV_MODE
   for (int i = 0; i < 2; i++) {
     digitalWrite(STATUS_LED, HIGH);
     delay(80);
     digitalWrite(STATUS_LED, LOW);
     delay(80);
   }
-
-#if DEV_MODE
-  Serial.print(F("[OK] RFM95 initialized: 868.125 MHz, SF9, BW 125 kHz, CR 4/5, SyncWord 0x12, "));
+  Serial.print(F("[OK] RFM95 initialized: 868.125 MHz, SF"));
+  Serial.print(LORA_SF);
+  Serial.print(F(", BW 125 kHz, CR 4/5, SyncWord 0x12, "));
   Serial.print(LORA_TX_POWER_DBM);
   Serial.println(F(" dBm"));
-#else
-  shutdownUsbHardware();
 #endif
 }
 
@@ -203,14 +265,14 @@ int sampleBurst(int &distOut, int &spreadOut, uint8_t &qualityOut) {
   }
 
   unsigned long start = millis();
-  int validReadings[5];
+  int validReadings[BURST_SAMPLES];
   int count = 0;
   uint8_t frame[4] = {0, 0, 0, 0};
   uint8_t filled = 0;
 
-  // 3000ms timeout collects up to 5 SEN0311 processed frames (~300ms/frame) for median + spread validation.
+  // Collect up to BURST_SAMPLES (3) SEN0311 processed frames (~300ms/frame) for median + spread validation.
   // Sliding 4-byte window prevents losing a frame when a payload byte happens to equal 0xFF (e.g. 511/767/1023/1279/1535mm).
-  while (millis() - start < 3000 && count < 5) {
+  while (millis() - start < BURST_TIMEOUT_MS && count < BURST_SAMPLES) {
     if (Serial1.available() > 0) {
       uint8_t b = (uint8_t)Serial1.read();
       if (filled < 4) {
@@ -228,6 +290,12 @@ int sampleBurst(int &distOut, int &spreadOut, uint8_t &qualityOut) {
         }
         filled = 0;
       }
+    } else {
+#if !DEV_MODE
+      // Halt CPU clock in IDLE mode until next UART RX byte or 1ms Timer0 tick (~65% MCU current reduction)
+      set_sleep_mode(SLEEP_MODE_IDLE);
+      sleep_mode();
+#endif
     }
   }
 
@@ -272,16 +340,16 @@ void readDistance(int &distMM, int &spreadMM, uint8_t &quality) {
   // Release D0 to high-Z INPUT before powering SEN0311 so there is never bus contention on SEN0311 TX
   pinMode(0, INPUT);
   digitalWrite(SENSOR_PWR, HIGH);
-  delay(500);
+  sleepSensorDelayMs(500);
 
   power_usart1_enable();
   Serial1.begin(9600);
 
   int count = sampleBurst(distMM, spreadMM, quality);
 
-  // On any anomaly or sparse burst, wait 400ms (continuous 40kHz pulse warm-up) and retry once
-  if (quality != 0 || count < 3) {
-    delay(400);
+  // On any anomaly or sparse burst, wait ~370ms (continuous 40kHz pulse warm-up) and retry once
+  if (quality != 0 || count < BURST_SAMPLES) {
+    sleepSensorDelayMs(370);
     int retryDist, retrySpread;
     uint8_t retryQuality;
     int retryCount = sampleBurst(retryDist, retrySpread, retryQuality);
@@ -306,56 +374,93 @@ void readDistance(int &distMM, int &spreadMM, uint8_t &quality) {
   digitalWrite(SENSOR_PWR, LOW);
 }
 
-float readBatteryVoltage() {
-  // Ensure default 3.3V AVCC reference and MUX5 cleared before reading A9.
-  // Note: measured BEFORE readDistance() for true resting OCV. Below ~3.50V in cold weather,
-  // AP2112K-3.3 approaches dropout so readings plateau near ~3.45V; the <=15% (~3.68V) alert fires well above this.
+void readTelemetryAdc(float &vbatOut, int &tempCOut) {
+  // Enable ADC solely for this <12ms resting OCV + ambient temperature measurement
+  power_adc_enable();
+  ADCSRA |= (1 << ADEN);
+
+  // 1. Resting battery OCV on A9 against precision 3.30V AP2112K AVCC (only ~4.5 mA load -> <2 mV LDO dropout down to 3.32V)
   ADCSRB &= ~(1 << MUX5);
   ADMUX = (1 << REFS0);
   analogReference(DEFAULT);
-  // Dummy read + delay charges the ADC sample-and-hold capacitor across the 100k/100k divider after sleep
   analogRead(VBAT_PIN);
   delay(5);
   float measuredvbat = analogRead(VBAT_PIN);
-  measuredvbat *= 2.0;
-  measuredvbat *= 3.3;
-  measuredvbat /= 1024.0;
-  return measuredvbat;
-}
+  vbatOut = (measuredvbat * 6.6f) / 1024.0f;
 
-int readInternalTempC() {
-  // ATmega32u4 on-chip temperature sensor: 2.56V internal reference + MUX5..0 = 100111
+  // 2. ATmega32u4 on-chip temperature sensor: 2.56V internal reference + MUX5..0 = 100111
   ADMUX = (1 << REFS1) | (1 << REFS0) | 0x07;
   ADCSRB |= (1 << MUX5);
   delay(5); // Allow 2.56V bandgap reference to settle
 
-  // Dummy conversion to settle ADC after reference switch
   ADCSRA |= (1 << ADSC);
   while (ADCSRA & (1 << ADSC));
 
-  // Actual temperature conversion (~1 LSB/deg K, 273 LSB at 0 deg C)
   ADCSRA |= (1 << ADSC);
   while (ADCSRA & (1 << ADSC));
-  int raw = ADCW;
+  int rawTemp = ADCW;
+  tempCOut = (rawTemp - 273) + TEMP_OFFSET_C;
 
-  // CRITICAL: Immediately write ADMUX directly (analogReference() alone doesn't update ADMUX until next analogRead!)
-  // so the 2.56V internal bandgap reference shuts off completely before 3-hour deep sleep (~80 uA saving!)
+  // CRITICAL: Immediately clear REFS1 in ADMUX so the 2.56V internal bandgap shuts off (~80 uA saving),
+  // then disable & clock-gate the ADC (~250 uA saving) before starting the multi-second ultrasonic read!
   ADCSRB &= ~(1 << MUX5);
   ADMUX = (1 << REFS0);
   analogReference(DEFAULT);
+  ADCSRA &= ~(1 << ADEN);
+  power_adc_disable();
+}
 
-  return (raw - 273) + TEMP_OFFSET_C;
+uint16_t selectSleepCycles(int distMM, uint8_t quality, int deltaUpMM, uint8_t &sleepHoursOut) {
+  if (quality == 4) {
+    sleepHoursOut = 24;
+    return SLEEP_CYCLES_HIBERNATE;
+  }
+  if (quality != 0 || distMM <= 0 || distMM <= DIST_HIGH_ALERT_MM || deltaUpMM >= RAPID_RISE_WAKE_MM) {
+    sleepHoursOut = 2;
+    return SLEEP_CYCLES_HIGH;
+  }
+  if (distMM <= DIST_MOD_FILL_MM) {
+    sleepHoursOut = 4;
+    return SLEEP_CYCLES_MID;
+  }
+  sleepHoursOut = 8;
+  return SLEEP_CYCLES_LOW;
 }
 
 void loop() {
-  // Measure resting battery OCV and ambient die temperature FIRST (before 2-7s ultrasonic load & MCU self-heating)
-  float vbat = readBatteryVoltage();
-  int tempC = readInternalTempC();
+  // Measure resting battery OCV and ambient die temperature FIRST (before ultrasonic load & MCU self-heating)
+  float vbat = 0.0f;
+  int tempC = 0;
+  readTelemetryAdc(vbat, tempC);
+
+  if (vbat > 2.50f && vbat < LOW_BAT_HIBERNATE_V) {
+    if (lowBatCount < 10) lowBatCount++;
+  } else {
+    lowBatCount = 0;
+  }
 
   int distMM = -1;
   int spreadMM = -1;
   uint8_t quality = 3;
+
+#if !DEV_MODE
+  if (lowBatCount >= 2) {
+    // Deep-discharge Li-Po protection: skip ultrasonic load and hibernate 24h until recharged
+    quality = 4;
+  } else {
+    readDistance(distMM, spreadMM, quality);
+  }
+#else
   readDistance(distMM, spreadMM, quality);
+#endif
+
+  int deltaUpMM = (prevCleanDistMM > 0 && distMM > 0) ? (prevCleanDistMM - distMM) : 0;
+  if (distMM > 0 && quality <= 1) {
+    prevCleanDistMM = distMM;
+  }
+
+  uint8_t nextSleepHours = 0;
+  uint16_t sleepCycles = selectSleepCycles(distMM, quality, deltaUpMM, nextSleepHours);
 
 #if DEV_MODE
   digitalWrite(STATUS_LED, HIGH);
@@ -378,12 +483,15 @@ void loop() {
   LoRa.print(spreadMM);
   LoRa.print(",\"q\":");
   LoRa.print(quality);
+  LoRa.print(",\"n\":");
+  LoRa.print(nextSleepHours);
   LoRa.print("}");
   LoRa.endPacket();
   wdt_disable();
 
 #if DEV_MODE
   LoRa.sleep();
+  pinMode(RFM95_RST, INPUT);
   digitalWrite(STATUS_LED, LOW);
 
   Serial.print(F("TX -> {\"id\":\""));
@@ -398,6 +506,8 @@ void loop() {
   Serial.print(spreadMM);
   Serial.print(F(",\"q\":"));
   Serial.print(quality);
+  Serial.print(F(",\"n\":"));
+  Serial.print(nextSleepHours);
   Serial.print(F("}  ("));
   if (quality == 0) Serial.print(F("OK"));
   else if (quality == 1) Serial.print(F("NOISY_SPREAD"));
@@ -405,11 +515,12 @@ void loop() {
     Serial.print(F("CLOSE_FOULING_<"));
     Serial.print(MIN_VALID_DIST_MM);
     Serial.print(F("mm"));
-  } else Serial.print(F("SENSOR_TIMEOUT"));
+  } else if (quality == 4) Serial.print(F("LOW_BAT_HIBERNATE"));
+  else Serial.print(F("SENSOR_TIMEOUT"));
   Serial.println(F(")"));
 
   delay(DEV_INTERVAL_MS);
 #else
-  enterDeepSleep(SLEEP_CYCLES);
+  enterDeepSleep(sleepCycles);
 #endif
 }

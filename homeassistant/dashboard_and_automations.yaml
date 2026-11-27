@@ -100,7 +100,7 @@ automation:
           message: "3 consecutive fouled or error readings detected. Wipe condensation/spiderwebs off the ultrasonic eyes."
 
   - id: pooping_septic_stale_alert
-    alias: "PooPing: Sensor Offline / Stale (> 9 h)"
+    alias: "PooPing: Sensor Offline / Stale"
     trigger:
       - platform: state
         entity_id: sensor.pooping_septic_status
@@ -110,5 +110,5 @@ automation:
         data:
           title: "PooPing Sensor Offline"
           message: >
-            No LoRa telemetry received for over 9 hours (last battery:
+            No LoRa telemetry received within expected adaptive sleep window (last battery:
             {{ states('sensor.pooping_septic_battery_voltage') }} V). Check node battery or Heltec USB gateway.

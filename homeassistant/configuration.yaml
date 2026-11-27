@@ -80,6 +80,8 @@ rest:
         json_attributes:
           - last_update
           - signal_quality
+          - next_wake_hours
+          - stale_after_seconds
           - gateway_ok
           - serial_error
 
@@ -123,3 +125,9 @@ rest:
         value_template: "{{ value_json.battery_percent is not none and value_json.battery_percent <= 15 }}"
         device_class: battery
         availability: "{{ value_json is mapping and value_json.battery_percent is not none }}"
+
+      - name: "PooPing Septic Gateway Connected"
+        unique_id: pooping_gateway_connected
+        value_template: "{{ value_json.gateway_ok | default(false) }}"
+        device_class: connectivity
+        availability: "{{ value_json is mapping }}"

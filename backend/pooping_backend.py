@@ -32,10 +32,11 @@ QUALITY_LABELS = {
     1: "noisy_spread",
     2: "close_fouling",
     3: "timeout",
+    4: "low_battery_hibernate",
 }
 
 # Realistic low-load 1S Li-Po resting OCV curve (Akyga AKY0156 @ <0.05C)
-# Stops at 3.35V (just above Feather 32u4 AP2112K-3.3 LDO brownout under ~65-85 mA 14 dBm winter LoRa TX)
+# Stops at 3.35V (node enters 24h deep-discharge hibernate below 3.42V)
 LIPO_OCV_CURVE = (
     (4.18, 100),
     (4.10, 90),
@@ -68,10 +69,13 @@ PERSISTED_KEYS = (
     "consecutive_errors",
     "sensor_health",
     "pending_spike_mm",
+    "next_wake_hours",
     "last_update",
     "status",
 )
 
+# 68400s (19h) fallback accommodates 8h max adaptive sleep + AVR WDT drift + 1 missed packet;
+# when firmware sends `"n"` (2/4/8/24h), build_tank_snapshot() scales staleness dynamically (2.4x wake interval).
 DEFAULT_TANK_SPEC = {
     "name": "PooPing Septic",
     "dist_empty_mm": 1720,
@@ -81,8 +85,12 @@ DEFAULT_TANK_SPEC = {
     "max_jump_up_mm": 550,
     "riser_bypass_margin_mm": 0,
     "fouling_alert_cycles": 3,
-    "stale_after_seconds": 32400,
+    "stale_after_seconds": 68400,
 }
+
+VALID_TANK_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+VALID_HOST_RE = re.compile(r"^[A-Za-z0-9._:\[\]-]{1,128}$")
+MAX_AUTO_TANKS = 16
 
 
 @asynccontextmanager
@@ -102,10 +110,12 @@ state_lock = threading.Lock()
 def _is_num(val: Any) -> bool:
     return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
 
+
 config_path: Optional[Path] = None
 config_mtime: float = -1.0
 default_tank_id: str = "septic"
 tank_configs: dict[str, dict[str, Any]] = {}
+auto_discovered_configs: dict[str, dict[str, Any]] = {}
 tank_states: dict[str, dict[str, Any]] = {}
 gateway_serial_error: Optional[str] = None
 
@@ -128,6 +138,7 @@ def _empty_tank_state() -> dict[str, Any]:
         "consecutive_errors": 0,
         "sensor_health": "unknown",
         "pending_spike_mm": None,
+        "next_wake_hours": None,
         "last_update": None,
         "status": "waiting_for_first_packet",
     }
@@ -152,7 +163,7 @@ def _discover_config_path() -> Optional[Path]:
 
 def _normalize_tank_cfg(tank_id: str, raw: dict[str, Any]) -> dict[str, Any]:
     cfg = dict(DEFAULT_TANK_SPEC)
-    cfg["name"] = raw.get("name") or tank_id.replace("_", " ").title()
+    cfg["name"] = str(raw.get("name") or tank_id.replace("_", " ").title())
     for key in ("dist_empty_mm", "dist_full_mm", "riser_bypass_margin_mm", "fouling_alert_cycles", "stale_after_seconds"):
         if key in raw and raw[key] is not None:
             cfg[key] = int(raw[key])
@@ -177,7 +188,7 @@ def load_tanks_config(force: bool = False) -> None:
             except Exception as exc:
                 logger.warning("Failed to seed %s from %s: %s", target_cfg, bundled_cfg, exc)
 
-    path = config_path if (config_path and config_path.exists()) else _discover_config_path()
+    path = _discover_config_path()
     if path and path.exists():
         mtime = path.stat().st_mtime
         if not force and path == config_path and mtime == config_mtime and tank_configs:
@@ -194,6 +205,9 @@ def load_tanks_config(force: bool = False) -> None:
                 new_configs[new_default] = _normalize_tank_cfg(new_default, {})
             if new_default not in new_configs:
                 new_default = next(iter(new_configs))
+            for tid in list(auto_discovered_configs.keys()):
+                if tid in new_configs:
+                    auto_discovered_configs.pop(tid, None)
             config_path = path
             config_mtime = mtime
             default_tank_id = new_default
@@ -268,8 +282,9 @@ def load_persisted_state() -> None:
         with state_lock:
             if "tanks" in saved and isinstance(saved["tanks"], dict):
                 for tid, tdata in saved["tanks"].items():
-                    if isinstance(tdata, dict):
-                        st = tank_states.setdefault(str(tid), _empty_tank_state())
+                    tid_str = str(tid)
+                    if isinstance(tdata, dict) and VALID_TANK_ID_RE.match(tid_str):
+                        st = tank_states.setdefault(tid_str, _empty_tank_state())
                         for key in PERSISTED_KEYS:
                             if key in tdata:
                                 st[key] = tdata[key]
@@ -288,23 +303,38 @@ def persist_state() -> None:
         STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
         tmp_path = STATE_FILE.with_suffix(".tmp")
         with state_lock:
-            payload = {"version": 2, "tanks": {tid: dict(st) for tid, st in tank_states.items()}}
+            active_ids = set(tank_configs.keys()) | set(auto_discovered_configs.keys())
+            payload = {
+                "version": 2,
+                "tanks": {tid: dict(st) for tid, st in tank_states.items() if tid in active_ids},
+            }
         tmp_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         tmp_path.replace(STATE_FILE)
     except Exception as exc:
         logger.warning("Failed to persist state to %s: %s", STATE_FILE, exc)
 
 
-def process_packet(payload: dict[str, Any]) -> str:
+def process_packet(payload: dict[str, Any]) -> Optional[str]:
     with state_lock:
         load_tanks_config()
         raw_id = payload.get("id")
         tank_id = str(raw_id).strip() if isinstance(raw_id, str) and raw_id.strip() else default_tank_id
-        cfg = tank_configs.get(tank_id)
+        if not VALID_TANK_ID_RE.match(tank_id):
+            logger.warning("Ignoring packet with invalid tank id: %r", raw_id)
+            return None
+
+        cfg = tank_configs.get(tank_id) or auto_discovered_configs.get(tank_id)
         if cfg is None:
-            # Unconfigured node ID arrived — track it cleanly with default geometry until added to tanks.json
-            cfg = _normalize_tank_cfg(tank_id, {"capacity_liters": None, "rapid_fill_alert_mm": None, "max_jump_up_mm": None})
-            tank_configs[tank_id] = cfg
+            if len(auto_discovered_configs) >= MAX_AUTO_TANKS:
+                logger.warning("Ignoring unconfigured tank '%s' (MAX_AUTO_TANKS=%d reached)", tank_id, MAX_AUTO_TANKS)
+                return None
+            # Unconfigured node ID arrived — track it cleanly until added to tanks.json
+            cfg = _normalize_tank_cfg(
+                tank_id,
+                {"capacity_liters": None, "rapid_fill_alert_mm": None, "max_jump_up_mm": None},
+            )
+            auto_discovered_configs[tank_id] = cfg
+
         st = tank_states.setdefault(tank_id, _empty_tank_state())
 
         dist = payload.get("d")
@@ -312,6 +342,7 @@ def process_packet(payload: dict[str, Any]) -> str:
         temp = payload.get("t")
         spread = payload.get("s")
         raw_q = payload.get("q")
+        raw_n = payload.get("n")
         rssi = payload.get("rssi")
         snr = payload.get("snr")
 
@@ -335,7 +366,18 @@ def process_packet(payload: dict[str, Any]) -> str:
             st["sample_spread_mm"] = None
         st["signal_quality"] = QUALITY_LABELS[q_code]
 
-        if not _is_num(dist) or dist <= 0 or q_code in (2, 3):
+        if _is_num(raw_n) and 0 < float(raw_n) <= 168:
+            st["next_wake_hours"] = int(round(float(raw_n)))
+
+        if q_code == 4:
+            # Node intentionally skipped ultrasonic measurement to protect Li-Po below 3.42V:
+            # preserve last known distance/fill and do not flag sensor_cleaning_needed!
+            st["pending_spike_mm"] = None
+            st["rapid_fill_alert"] = False
+            st["status"] = "low_battery_hibernate"
+            if st.get("sensor_health") in (None, "unknown"):
+                st["sensor_health"] = "healthy"
+        elif not _is_num(dist) or dist <= 0 or q_code in (2, 3):
             st["consecutive_errors"] = int(st.get("consecutive_errors") or 0) + 1
             st["pending_spike_mm"] = None
             st["rapid_fill_alert"] = False
@@ -348,7 +390,11 @@ def process_packet(payload: dict[str, Any]) -> str:
             prev_dist = st.get("distance_mm")
             delta_up = (prev_dist - dist_int) if isinstance(prev_dist, int) else 0
 
-            in_riser_neck_zone = isinstance(prev_dist, int) and riser_margin > 0 and prev_dist <= (cfg["dist_full_mm"] + riser_margin)
+            in_riser_neck_zone = (
+                isinstance(prev_dist, int)
+                and riser_margin > 0
+                and prev_dist <= (cfg["dist_full_mm"] + riser_margin)
+            )
             is_huge_jump = (
                 max_jump is not None
                 and isinstance(prev_dist, int)
@@ -363,7 +409,11 @@ def process_packet(payload: dict[str, Any]) -> str:
             )
 
             pending = st.get("pending_spike_mm")
-            confirms_pending = isinstance(pending, int) and abs(dist_int - pending) <= 120
+            # Confirm a large jump if the next reading settles near `pending` OR continues rising cleanly
+            confirms_pending = isinstance(pending, int) and (
+                abs(dist_int - pending) <= 120
+                or (q_code == 0 and max_jump is not None and 0 < (pending - dist_int) <= max_jump)
+            )
 
             if (is_huge_jump or is_noisy_jump) and not confirms_pending:
                 st["pending_spike_mm"] = dist_int
@@ -417,9 +467,9 @@ def process_packet(payload: dict[str, Any]) -> str:
 def build_tank_snapshot(tank_id: str) -> dict[str, Any]:
     with state_lock:
         load_tanks_config()
-        if tank_id not in tank_configs and tank_id not in tank_states:
+        cfg = tank_configs.get(tank_id) or auto_discovered_configs.get(tank_id)
+        if cfg is None:
             raise KeyError(tank_id)
-        cfg = tank_configs.get(tank_id, DEFAULT_TANK_SPEC)
         st = dict(tank_states.get(tank_id, _empty_tank_state()))
         serial_err = gateway_serial_error
 
@@ -431,21 +481,34 @@ def build_tank_snapshot(tank_id: str) -> dict[str, Any]:
         st["volume_liters"] = vol_l
         st["remaining_liters"] = rem_l
 
-    if serial_err and st.get("status") == "waiting_for_first_packet":
-        st["status"] = f"serial_error: {serial_err}"
+    next_wake_h = st.get("next_wake_hours")
+    if _is_num(next_wake_h) and float(next_wake_h) > 0:
+        # Dynamic staleness tracks adaptive 8h / 4h / 2h / 24h sleep automatically (~2.4x wake interval)
+        stale_after = max(int(round(float(next_wake_h) * 3600 * 2.4)), 7200)
+    else:
+        stale_after = int(cfg.get("stale_after_seconds") or 68400)
 
+    is_stale = False
     last_update = st.get("last_update")
     current_status = str(st.get("status") or "")
-    stale_after = int(cfg.get("stale_after_seconds") or 32400)
-    if last_update and not current_status.startswith("serial_error") and current_status != "waiting_for_first_packet":
+    if last_update and current_status != "waiting_for_first_packet":
         try:
             dt = datetime.fromisoformat(last_update)
             age_s = (datetime.now(timezone.utc) - dt).total_seconds()
             if age_s > stale_after:
-                st["status"] = "stale"
+                is_stale = True
         except Exception:
             pass
 
+    if is_stale:
+        st["status"] = "stale"
+    elif serial_err:
+        if current_status == "waiting_for_first_packet":
+            st["status"] = f"serial_error: {serial_err}"
+        else:
+            st["status"] = "gateway_disconnected"
+
+    st["stale_after_seconds"] = stale_after
     st["gateway_ok"] = serial_err is None
     st["serial_error"] = serial_err
     st["tank_id"] = tank_id
@@ -472,16 +535,20 @@ def render_homeassistant_yaml(base_url: str) -> str:
 
     for tid, cfg in cfgs.items():
         slug = re.sub(r"[^a-z0-9_]+", "_", tid.lower()).strip("_") or "tank"
-        prefix = "pooping" if tid == default_tank_id else f"pooping_{slug}"
-        label = cfg["name"]
-        endpoint = f"{base_url}/api/tanks/{tid}"
+        # Tie unique_id deterministically to tank slug ("septic" keeps legacy "pooping_*" IDs)
+        prefix = "pooping" if slug == "septic" else f"pooping_{slug}"
+        label = str(cfg["name"])
+        endpoint_q = json.dumps(f"{base_url}/api/tanks/{tid}")
+
+        def _qname(suffix: str) -> str:
+            return json.dumps(f"{label} {suffix}")
 
         lines.extend(
             [
-                f"  - resource: \"{endpoint}\"",
+                f"  - resource: {endpoint_q}",
                 "    scan_interval: 300",
                 "    sensor:",
-                f"      - name: \"{label} Fill Level\"",
+                f"      - name: {_qname('Fill Level')}",
                 f"        unique_id: {prefix}_fill_percent",
                 "        value_template: \"{{ value_json.fill_percent }}\"",
                 "        unit_of_measurement: \"%\"",
@@ -494,7 +561,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
         if cfg.get("capacity_liters"):
             lines.extend(
                 [
-                    f"      - name: \"{label} Volume\"",
+                    f"      - name: {_qname('Volume')}",
                     f"        unique_id: {prefix}_volume_liters",
                     "        value_template: \"{{ value_json.volume_liters }}\"",
                     "        unit_of_measurement: \"L\"",
@@ -502,7 +569,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
                     "        state_class: measurement",
                     "        availability: \"{{ value_json is mapping and value_json.volume_liters is not none }}\"",
                     "",
-                    f"      - name: \"{label} Remaining Space\"",
+                    f"      - name: {_qname('Remaining Space')}",
                     f"        unique_id: {prefix}_remaining_liters",
                     "        value_template: \"{{ value_json.remaining_liters }}\"",
                     "        unit_of_measurement: \"L\"",
@@ -514,7 +581,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
             )
         lines.extend(
             [
-                f"      - name: \"{label} Distance\"",
+                f"      - name: {_qname('Distance')}",
                 f"        unique_id: {prefix}_distance_mm",
                 "        value_template: \"{{ value_json.distance_mm }}\"",
                 "        unit_of_measurement: \"mm\"",
@@ -522,7 +589,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "        state_class: measurement",
                 "        availability: \"{{ value_json is mapping and value_json.distance_mm is not none }}\"",
                 "",
-                f"      - name: \"{label} Battery Voltage\"",
+                f"      - name: {_qname('Battery Voltage')}",
                 f"        unique_id: {prefix}_battery_v",
                 "        value_template: \"{{ value_json.battery_v }}\"",
                 "        unit_of_measurement: \"V\"",
@@ -530,7 +597,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "        state_class: measurement",
                 "        availability: \"{{ value_json is mapping and value_json.battery_v is not none }}\"",
                 "",
-                f"      - name: \"{label} Battery Level\"",
+                f"      - name: {_qname('Battery Level')}",
                 f"        unique_id: {prefix}_battery_percent",
                 "        value_template: \"{{ value_json.battery_percent }}\"",
                 "        unit_of_measurement: \"%\"",
@@ -538,7 +605,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "        state_class: measurement",
                 "        availability: \"{{ value_json is mapping and value_json.battery_percent is not none }}\"",
                 "",
-                f"      - name: \"{label} Enclosure Temperature\"",
+                f"      - name: {_qname('Enclosure Temperature')}",
                 f"        unique_id: {prefix}_enclosure_temp_c",
                 "        value_template: \"{{ value_json.enclosure_temp_c }}\"",
                 "        unit_of_measurement: \"°C\"",
@@ -546,7 +613,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "        state_class: measurement",
                 "        availability: \"{{ value_json is mapping and value_json.enclosure_temp_c is not none }}\"",
                 "",
-                f"      - name: \"{label} LoRa Signal\"",
+                f"      - name: {_qname('LoRa Signal')}",
                 f"        unique_id: {prefix}_rssi_dbm",
                 "        value_template: \"{{ value_json.rssi_dbm }}\"",
                 "        unit_of_measurement: \"dBm\"",
@@ -556,7 +623,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "        json_attributes:",
                 "          - snr_db",
                 "",
-                f"      - name: \"{label} Status\"",
+                f"      - name: {_qname('Status')}",
                 f"        unique_id: {prefix}_sensor_status",
                 "        value_template: \"{{ value_json.status }}\"",
                 "        icon: mdi:transmission-tower",
@@ -564,10 +631,12 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "        json_attributes:",
                 "          - last_update",
                 "          - signal_quality",
+                "          - next_wake_hours",
+                "          - stale_after_seconds",
                 "          - gateway_ok",
                 "          - serial_error",
                 "",
-                f"      - name: \"{label} Sensor Health\"",
+                f"      - name: {_qname('Sensor Health')}",
                 f"        unique_id: {prefix}_sensor_health",
                 "        value_template: \"{{ value_json.sensor_health }}\"",
                 "        icon: mdi:heart-pulse",
@@ -577,7 +646,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "          - consecutive_errors",
                 "          - signal_quality",
                 "",
-                f"      - name: \"{label} Level Change\"",
+                f"      - name: {_qname('Level Change')}",
                 f"        unique_id: {prefix}_level_change_mm",
                 "        value_template: \"{{ value_json.level_change_mm }}\"",
                 "        unit_of_measurement: \"mm\"",
@@ -593,7 +662,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
         if cfg.get("rapid_fill_alert_mm") is not None:
             lines.extend(
                 [
-                    f"      - name: \"{label} Rapid Fill Alert\"",
+                    f"      - name: {_qname('Rapid Fill Alert')}",
                     f"        unique_id: {prefix}_rapid_fill_alert",
                     "        value_template: \"{{ value_json.rapid_fill_alert | default(false) }}\"",
                     "        device_class: moisture",
@@ -604,18 +673,24 @@ def render_homeassistant_yaml(base_url: str) -> str:
             )
         lines.extend(
             [
-                f"      - name: \"{label} Sensor Cleaning Needed\"",
+                f"      - name: {_qname('Sensor Cleaning Needed')}",
                 f"        unique_id: {prefix}_sensor_cleaning_needed",
                 "        value_template: \"{{ value_json.sensor_health == 'needs_cleaning' }}\"",
                 "        device_class: problem",
                 "        icon: mdi:spray-bottle",
                 "        availability: \"{{ value_json is mapping }}\"",
                 "",
-                f"      - name: \"{label} Battery Low\"",
+                f"      - name: {_qname('Battery Low')}",
                 f"        unique_id: {prefix}_battery_low",
                 "        value_template: \"{{ value_json.battery_percent is not none and value_json.battery_percent <= 15 }}\"",
                 "        device_class: battery",
                 "        availability: \"{{ value_json is mapping and value_json.battery_percent is not none }}\"",
+                "",
+                f"      - name: {_qname('Gateway Connected')}",
+                f"        unique_id: {prefix}_gateway_connected",
+                "        value_template: \"{{ value_json.gateway_ok | default(false) }}\"",
+                "        device_class: connectivity",
+                "        availability: \"{{ value_json is mapping }}\"",
                 "",
             ]
         )
@@ -642,8 +717,8 @@ def lora_serial_worker() -> None:
                         except json.JSONDecodeError:
                             continue
                         if isinstance(payload, dict):
-                            process_packet(payload)
-                            persist_state()
+                            if process_packet(payload) is not None:
+                                persist_state()
         except Exception as e:
             with state_lock:
                 gateway_serial_error = str(e)
@@ -680,7 +755,7 @@ def get_default_tank_status() -> dict[str, Any]:
 def get_all_tanks() -> dict[str, Any]:
     with state_lock:
         load_tanks_config()
-        tids = sorted(set(tank_configs.keys()) | set(tank_states.keys()))
+        tids = sorted(set(tank_configs.keys()) | set(auto_discovered_configs.keys()))
         def_id = default_tank_id
         err = gateway_serial_error
     return {
@@ -701,7 +776,13 @@ def get_tank_status(tank_id: str) -> dict[str, Any]:
 
 @app.get("/api/homeassistant/package", response_class=PlainTextResponse)
 def get_homeassistant_package(request: Request, host: Optional[str] = None) -> str:
-    base_url = f"http://{host}" if host else str(request.base_url).rstrip("/")
+    if host is not None:
+        host = host.strip()
+        if not VALID_HOST_RE.match(host):
+            raise HTTPException(status_code=400, detail="Invalid host parameter")
+        base_url = f"http://{host}"
+    else:
+        base_url = str(request.base_url).rstrip("/")
     return render_homeassistant_yaml(base_url)
 
 

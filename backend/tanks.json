@@ -10,7 +10,7 @@
       "max_jump_up_mm": 550,
       "riser_bypass_margin_mm": 0,
       "fouling_alert_cycles": 3,
-      "stale_after_seconds": 32400
+      "stale_after_seconds": 68400
     }
   }
 }

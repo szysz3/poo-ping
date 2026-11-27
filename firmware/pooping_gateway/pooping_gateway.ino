@@ -12,7 +12,7 @@
  *   2. Boards Manager: install "esp32" by Espressif Systems
  *      Select Board: Tools -> Board -> esp32 -> Heltec WiFi LoRa 32(V3)
  *   3. Library Manager:
- *      - "RadioLib" by Jan Gromes
+ *      - "RadioLib" by Jan Gromes (v8+)
  *      - "U8g2" by oliver  (only needed when ENABLE_OLED == 1)
  *
  * IMPORTANT: Always connect an 868 MHz antenna to the IPEX 1.0 (U.FL) jack before powering on!
@@ -48,10 +48,13 @@
 // Wakes automatically on every incoming LoRa packet or PRG button press. Set to 0 to keep always on.
 const unsigned long OLED_SLEEP_MS = 300000UL;
 
+// Defensive continuous-RX watchdog interval (1 hour): re-arms SX1262 RX if no IRQ occurred
+const unsigned long RX_WATCHDOG_MS = 3600000UL;
+
 // RF parameters — MUST match firmware/pooping_node/pooping_node.ino exactly! (RadioLib v8 uses Hz)
 const uint32_t LORA_FREQ_HZ   = 868125000UL;                    // 868.125 MHz
 const uint32_t LORA_BW_HZ     = 125000UL;                       // 125.0 kHz
-const uint8_t  LORA_SF        = 9;
+const uint8_t  LORA_SF        = 7;                              // SF7 matches node (3x shorter winter TX pulse)
 const uint8_t  LORA_CR        = 5;                              // 4/5
 const uint8_t  LORA_SYNC_WORD = RADIOLIB_LORA_SYNC_WORD_PRIVATE;// 0x12 (maps to 0x1424 on SX1262 -> matches RFM95 0x12)
 const int8_t   LORA_TX_POWER  = 10;                             // RX-only gateway
@@ -70,6 +73,7 @@ volatile bool packetReceived = false;
 
 unsigned long rxCount = 0;
 unsigned long lastRxMs = 0;
+unsigned long lastRxArmMs = 0;
 unsigned long lastOledMs = 0;
 unsigned long oledActiveUntilMs = 0;
 bool oledSleeping = false;
@@ -131,11 +135,11 @@ void drawOledStatus(const char *statusLine = nullptr) {
 
   if (statusLine != nullptr) {
     u8g2.drawStr(0, 30, statusLine);
-    u8g2.drawStr(0, 44, "868.125MHz SF9 BW125");
+    u8g2.drawStr(0, 44, "868.125MHz SF7 BW125");
     u8g2.drawStr(0, 58, "Waiting for Feather..");
   } else if (rxCount == 0) {
     u8g2.drawStr(0, 28, "Listening 868.125MHz");
-    u8g2.drawStr(0, 41, "SF9 BW125 CR4/5 0x12");
+    u8g2.drawStr(0, 41, "SF7 BW125 CR4/5 0x12");
     u8g2.drawStr(0, 56, "Waiting for packet..");
   } else {
     snprintf(buf, sizeof(buf), "Dist: %s mm  Q:%s", lastDistStr.c_str(), lastQualStr.c_str());
@@ -183,7 +187,11 @@ int16_t initRadio() {
   radio.setCRC(2); // Standard 2-byte LoRa CRC (matches RFM95 LoRa.enableCrc())
   radio.setDio2AsRfSwitch(true);
   radio.setIrqAction(onPacketReceived);
-  return radio.startReceive();
+  int16_t rxState = radio.startReceive();
+  if (rxState == RADIOLIB_ERR_NONE) {
+    lastRxArmMs = millis();
+  }
+  return rxState;
 }
 
 void setup() {
@@ -211,23 +219,36 @@ void setup() {
 
   SPI.begin(LORA_SCK, LORA_MISO, LORA_MOSI, LORA_NSS);
 
-  int16_t state = initRadio();
-  if (state != RADIOLIB_ERR_NONE) {
-    Serial.print(F("# [ERROR] SX1262 init/startReceive failed, code: "));
+  int16_t state = RADIOLIB_ERR_UNKNOWN;
+  for (uint8_t attempt = 1; attempt <= 10; attempt++) {
+    state = initRadio();
+    if (state == RADIOLIB_ERR_NONE) {
+      break;
+    }
+    Serial.print(F("# [ERROR] SX1262 init attempt "));
+    Serial.print(attempt);
+    Serial.print(F("/10 failed, code: "));
     Serial.println(state);
 #if ENABLE_OLED
     char errBuf[28];
-    snprintf(errBuf, sizeof(errBuf), "SX1262 ERR: %d", state);
+    snprintf(errBuf, sizeof(errBuf), "SX1262 ERR: %d (%u)", state, attempt);
     drawOledStatus(errBuf);
 #endif
-    while (true) {
+    for (uint8_t b = 0; b < 6; b++) {
       digitalWrite(LED_PIN, !digitalRead(LED_PIN));
-      delay(200);
+      delay(250);
     }
+    delay(1500);
+  }
+
+  if (state != RADIOLIB_ERR_NONE) {
+    Serial.println(F("# [FATAL] SX1262 failed 10x, restarting ESP32..."));
+    delay(200);
+    ESP.restart();
   }
 
   digitalWrite(LED_PIN, LOW);
-  Serial.println(F("# [OK] Listening: 868.125 MHz, SF9, BW 125 kHz, CR 4/5, SyncWord 0x12, CRC ON"));
+  Serial.println(F("# [OK] Listening: 868.125 MHz, SF7, BW 125 kHz, CR 4/5, SyncWord 0x12, CRC ON"));
 #if ENABLE_OLED
   drawOledStatus();
 #endif
@@ -257,6 +278,7 @@ void loop() {
       }
     } else {
       consecutiveRxErrors = 0;
+      lastRxArmMs = millis();
     }
 
     if (state == RADIOLIB_ERR_NONE) {
@@ -317,15 +339,32 @@ void loop() {
     }
   }
 
+  unsigned long now = millis();
+
+  // Periodic defensive RX re-arm so an ESD glitch without a DIO1 edge can never leave SX1262 deaf
+  if (now - lastRxArmMs >= RX_WATCHDOG_MS) {
+    int16_t wdState = radio.startReceive();
+    if (wdState == RADIOLIB_ERR_NONE) {
+      lastRxArmMs = now;
+    } else {
+      Serial.print(F("# [WARN] Periodic RX watchdog failed, re-initializing SX1262: "));
+      Serial.println(wdState);
+      if (initRadio() == RADIOLIB_ERR_NONE) {
+        Serial.println(F("# [OK] SX1262 watchdog recovered"));
+      } else {
+        lastRxArmMs = now; // retry again next cycle without spamming serial
+      }
+    }
+  }
+
 #if ENABLE_OLED
   // PRG button wakes the OLED on demand
   if (digitalRead(PRG_BTN) == LOW) {
     wakeOled();
     drawOledStatus();
-    lastOledMs = millis();
+    lastOledMs = now;
   }
 
-  unsigned long now = millis();
   if (OLED_SLEEP_MS > 0 && !oledSleeping && (long)(now - oledActiveUntilMs) >= 0) {
     u8g2.setPowerSave(1);
     oledSleeping = true;
