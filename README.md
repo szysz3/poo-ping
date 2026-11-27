@@ -47,10 +47,23 @@ Auto-detects `/dev/serial/by-id/...`, installs `/opt/pooping` + `pooping.service
 
 ## 2-Minute Home Assistant Setup
 
-* **Option A (Fastest — auto-generated with your server's exact IP & tanks):**
-  Open `http://<YOUR_SERVER_IP>:8000/api/homeassistant/package` in a browser (or copy `/opt/pooping/homeassistant_pooping.yaml` into Home Assistant's `/config/packages/pooping.yaml`), then reload **RESTful Entities** in *Developer Tools → YAML*.
-* **Option B (Dashboard + Push Alerts):**
-  See [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) for a ready-to-paste Lovelace Gauge/Telemetry card and mobile push alerts (`≥ 85%` full, rapid fill / leak, `≤ 15%` low battery, sensor cleaning needed).
+1. **Add REST Sensors (zero copy/paste indentation issues):**
+   Run on Home Assistant's Terminal/SSH add-on (or paste `http://<YOUR_SERVER_IP>:8000/api/homeassistant/package` at the bottom of `/config/configuration.yaml` — if you already have a `rest:` block, omit the top `rest:` line):
+   ```bash
+   # Option A — separate package file (add `homeassistant: packages: !include_dir_named packages` to configuration.yaml):
+   mkdir -p /config/packages
+   curl -s http://<YOUR_SERVER_IP>:8000/api/homeassistant/package -o /config/packages/pooping.yaml
+
+   # Option B — direct append (if /config/configuration.yaml does not already have a `rest:` key):
+   printf "\n" >> /config/configuration.yaml
+   curl -s http://<YOUR_SERVER_IP>:8000/api/homeassistant/package >> /config/configuration.yaml
+   ```
+   Then run **Developer Tools → YAML → Check Configuration** and **Restart Home Assistant** *(first-time `rest:` setup needs a full restart; afterwards just reload RESTful Entities)*.
+2. **Add the Dashboard (Gauge + Telemetry + 7-Day Fill & Battery Graphs):**
+   * **Single tab inside an existing multi-tab dashboard (safe — never touches other tabs):** copy [`homeassistant/pooping_tab_card.yaml`](homeassistant/pooping_tab_card.yaml) (`pbcopy < homeassistant/pooping_tab_card.yaml`) → open your tab → **Edit → `+ Add Card` → `Manual`** → paste & **Save**.
+   * **Standalone sidebar dashboard:** create a blank `PooPing` dashboard under *Settings → Dashboards* → **Edit → `⋮` → Raw configuration editor** → paste [`homeassistant/pooping_dashboard.yaml`](homeassistant/pooping_dashboard.yaml) & **Save**.
+3. **2-Decimal Battery Voltage (`4.07 V`):** Home Assistant defaults `device_class: voltage` to whole numbers (`4 V`). Click **`Battery Voltage`** on your dashboard → **⚙️ (Gear)** → **Display precision → `4.07`** → **Update**.
+4. **Optional Push Alerts:** See [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) for mobile alerts (`≥ 85%` full, rapid fill / leak, `≤ 15%` low battery, sensor cleaning needed).
 
 ---
 
@@ -116,23 +129,24 @@ To add a second node on a rainwater tank:
 
 ## 3D Printing & Hardware BOM (Bambu Lab A1, 0 Supports)
 
-Print in **white or light-grey PETG** (`0.20 mm` layers, `6` walls, `6` top/bottom, `25%` Gyroid, flow `0.98`, fan `30–40%`, `5 mm` outer brim):
-* **[`case_v2.scad`](case_v2.scad)** — calibrated for a **`75 cm × 54.1 mm`** concrete lid over a **`61 cm`** concrete chimney (`70 mm` brick rim shelf):
-  * **`plate1_box`**, **`plate2_canopy_skids`** (`solar_shield`), **`plate3_arms`** (`c_clamp_arm` for box + cable routing over rim; `sensor_arm` for shallow-chimney / rainwater tanks).
-  * **`plate4_pvc_tripod` (Deep 90 cm Chimney Solution — Retires Both C-Skids!):** `3× chimney_rim_saddle` (`60×34×11 mm`, `30°` beveled tops, built-in `Y = 17 mm` spoke stop) + `1× pvc_tripod_hub` (`120°` 3-way hub) + `1× pvc_bottom_sensor_head` (`4.0°` tilt, pipe offset `-50 mm` behind rubber boot for zero-kink `R = 20 mm` cable curve, mates with existing `sen0311_front_cup`). Uses **one `2 m` Castorama `AKS Zielonka RLM 20` (`Ø20 mm`) PVC-U pipe** cut to **`3× 27.0 cm` spokes + `1× 84.0 cm` vertical drop** (drops `SEN0311` `~90 cm` past the protruding concrete ledge, zero lever on `c_clamp_arm`, `57 kg` lid sits directly on the `3×` `11 mm` saddles and slides off freely!).
+Print in **white or light-grey PETG** on Bambu Lab A1 (**Split to Objects**, **0 supports**, `0.20 mm` layers [`0.16 mm` on `plate3_pvc_tripod` / `pvc_head` for crisp `M12×1.5` threads], `Aligned` seam, `5–6` wall loops, `6` top/bottom, `25–30%` **Gyroid** [never Grid], `Arachne`, flow `0.96–0.98`, outer wall `60–80 mm/s`, fan `30–40%` [`60–70%` overhangs], `245–255 °C` nozzle, `75–80 °C` Textured PEI bed, **`5 mm` Outer brim only**):
+* **[`case_v2.scad`](case_v2.scad)** — 3 clean support-free plates calibrated for a **`75 cm × 54.1 mm`** concrete lid over a **`61 cm`** concrete chimney (`70 mm` brick rim shelf), resting uniformly on **4 identical `11.0 mm` PETG pads** (`lid_seat_height = 11.0` shared by `c_clamp_arm` + `3× chimney_rim_saddle` — no separate leveling C-skids!):
+  * **`plate1_box` (`208 × 196 mm`):** `main_enclosure` + `enclosure_lid` + `sen0311_front_cup`.
+  * **`plate2_canopy_c_arm` (`237 × 207 mm`):** snap-on `solar_shield` + streamlined **`5.0 mm` Cat5e UTP `c_clamp_arm`** (`6.2 × 9.0 mm` channel, `5.00 mm` snap clips, `115 mm` bottom leg exiting right beside Saddle A at `82–98 mm`, exact `11.0 mm` brick seat).
+  * **`plate3_pvc_tripod` (`224 × 241 mm`, default render):** `3× chimney_rim_saddle` (`60×34×11 mm`, `30°` beveled tops, built-in `Y = 17 mm` spoke stop) + `1× pvc_tripod_hub` (`120°` 3-way hub) + `1× pvc_bottom_sensor_head` (`4.0°` tilt, pipe offset `-52 mm` behind rubber boot with **direct printed `M12×1.5` female thread** for an IP68 `KAB-08513` bottom gland — seals the PVC pipe & internal UTP splice dry against `100% RH / H2S`, mates with existing `sen0311_front_cup`). Uses **one `2 m` Castorama `AKS Zielonka RLM 20` / `RL 20` (`Ø20 mm`) PVC-U pipe** cut to **`2× 27.0 cm` plain spokes + `1× 26.0 cm` cable spoke (Spoke A — `~1 cm` shorter for the UTP curve behind Saddle A's exit port) + `1× 84.0 cm` vertical drop** (`57 kg` lid sits directly on the `3×` `11 mm` saddles + `c_clamp_arm` and slides off freely!).
 * **[`gateway_case.scad`](gateway_case.scad)** — 1 mini plate (`both`, ~25 g, 0 screws) for the Heltec V3 beside your Mac Mini.
-* **Fasteners:**
-  * Box, Lid, C-Clamp & Sensor Cup (`16` pcs): `4×` M3 inserts (`JUS-22039`), `4× M3×10`, `2× M5×16` pan-head + `2× M5` nuts (keyhole), `2× M5×25` + `2× M5` nuts (sensor cup).
-  * `120°` PVC Tripod (`plate4_pvc_tripod`, `16` pcs): `6× M5×25` + `6× M5` nuts (split pinch clamps on 3 saddles + 3 hub spokes), `2× M5×35` + `2× M5` nuts (anti-drop through-pins at top & bottom of `84 cm` vertical pipe) + `~1.5 m` 4-core sensor extension cable.
+* **Fasteners & Sealing (`33` pieces total):**
+  * Box, Lid, C-Clamp & Sensor Cup (`16` pcs): `4×` M3 inserts (`JUS-22039`), `4× M3×10`, `2× M5×16` pan-head + `2× M5` nuts (keyhole), `2× M5×25` + `2× M5` nuts (sensor cup) + `1×` IP68 `M12×1.5` gland (`KAB-08513`).
+  * `120°` PVC Tripod (`plate3_pvc_tripod`, `17` pcs): `6× M5×25` + `6× M5` nuts (split pinch clamps on 3 saddles + 3 hub spokes), `2× M5×35` + `2× M5` nuts (anti-drop through-pins at top & bottom of `84 cm` vertical pipe), **`1×` IP68 `M12×1.5` gland (`KAB-08513`)** for bottom of `pvc_bottom_sensor_head` (no locknut needed), and **`~1.5 m` Cat5e UTP (`5.0 mm` OD)** extension (`SEN0311` Red→**Orange** `VOUT`, Black→**Brown** `GND`, White→**Green** `Feather RX`, Yellow→**Blue** unconnected; solder splice tucked dry inside vertical PVC pipe!).
 
 ---
 
 ## Final Pre-Deployment Checklist
 
 1. **Solder & coat `DFR-15088` ProtoBoard** per [`implementation_plan.md`](implementation_plan.md) (check `-` stripes on the two horizontal `100 µF` caps go to `GND`, Pololu slide switch permanently **`Off`**).
-2. **Flash production firmware:** In [`pooping_node.ino`](firmware/pooping_node/pooping_node.ino), set `TEMP_OFFSET_C`, flip **`#define DEV_MODE 0`**, and Upload. *(To re-flash later after USB shuts down, press the Feather's **RESET** button once for the 5-second solid-LED upload window.)*
-3. **Verify sleep current (30 s):** Measure battery `+` lead in `µA` mode 8 seconds after boot → confirm **`~105–160 µA`** (guarantees 12–21 months including winter).
-4. **Mount on septic lid & verify chimney reading:** Confirm `/api/pooping` reads true liquid depth (not a `~900–1000 mm` echo off the bottom chimney ledge) and adjust `dist_empty_mm` / `dist_full_mm` in `./data/tanks.json` if needed (hot-reloads automatically).
+2. **Flash production firmware:** In [`pooping_node.ino`](firmware/pooping_node/pooping_node.ino), set `TEMP_OFFSET_C`, keep **`#define DEV_MODE 0`**, click **Upload**, and **double-tap `RESET`** right as compiling switches to `Uploading...` (re-enters the 8 s Caterina bootloader after USB sleep shutdown).
+3. **Verify sleep current (30 s):** Measure battery `+` lead in **`mA` range** *(not `µA`, whose shunt resistance causes voltage drop during the `55 mA` TX pulse)* 8 seconds after boot → confirm **`~0.11–0.16 mA`** (guarantees 15–21 months including winter).
+4. **Mount PVC tripod & verify chimney reading:** Confirm `/api/pooping` reads true liquid depth with low `sample_spread_mm` (live-verified `1452 mm`, `0 mm` spread, `-71 dBm` RSSI) and update `./data/tanks.json` (`1720 / 220 mm`, hot-reloads automatically; remember Docker mounts `./data/tanks.json` in the repo root, not `backend/tanks.json`).
 5. **Recharging (once every 12–18 months):** When Home Assistant fires `binary_sensor.pooping_septic_battery_low` (`≤ 15%` / `~3.68 V`), pop off the snap-on `solar_shield`, slide `main_enclosure` `8 mm` off its inline keyholes, undo the `4× M3×10` lid screws, and recharge over Micro-USB.
 
 ---

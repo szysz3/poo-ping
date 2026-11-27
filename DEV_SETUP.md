@@ -23,14 +23,18 @@ Before wiring:
 * Confirm the green Pololu board straddles the breadboard's central ravine (`VIN`/`ON` on top half `f..j`, `VOUT` on bottom half `a..e`).
 * **Keep the Li-Po battery unplugged** until Step 3 passes over USB.
 
-### SEN0311 Ribbon Wire Map (Double-Checked)
+### SEN0311 Native & Cat5e UTP (`~5 mm` OD) Extension Wire Map (Verified Live)
 
-| SEN0311 Native Wire | Signal | Your DuPont Ribbon | Connect To |
-| :--- | :--- | :--- | :--- |
-| Red | `VCC` (+3.3 V) | **RED** | Pololu 2810 **`VOUT`** |
-| Black | `GND` | **BLACK** | Breadboard **`-` (`GND`)** rail |
-| Yellow | `RX` (Mode) | **BLUE** | **LEAVE UNCONNECTED** (floating = Averaging Mode) |
-| White | `TX` (Data) | **GREEN** | Feather **`RX`** (Pin `0`) |
+For the deep-chimney `84 cm` PVC tripod drop, extend the factory `SEN0311` lead with **`~1.5 m` of Cat5e UTP (`~5.0 mm` OD)** — tuck the heat-shrunk solder splice **dry inside the vertical PVC pipe** above the bottom `M12×1.5` cable gland (leaving the factory `4.2 mm` `SEN0311` jacket passing through the bottom gland):
+
+| SEN0311 Native Wire | Signal | Bench DuPont Ribbon | Cat5e UTP Extension Wire | Connect To (ProtoBoard / ARK) |
+| :--- | :--- | :--- | :--- | :--- |
+| Red | `VCC` (+3.3 V) | **RED** | **Orange** | Pololu 2810 **`VOUT`** *(never direct to `3V`!)* |
+| Black | `GND` | **BLACK** | **Brown** | Common **`GND` (`-`)** rail |
+| Yellow | `RX` (Mode) | **BLUE** | **Blue** | **LEAVE UNCONNECTED** (floating = Averaging Mode) |
+| White | `TX` (Data) | **GREEN** | **Green** | Feather **`RX`** (`Pin 0`) |
+
+> **UTP Tip:** Clip and insulate all **4 unused white-striped UTP wires** cleanly at both ends so none can short against any pin, and double-check you use the **solid** colors (not `White/Green`, `White/Orange`, `White/Brown`) at both ends!
 
 ### Jumper-by-Jumper Checklist (Exact Breadboard Columns in `IMG_0878`)
 

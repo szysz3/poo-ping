@@ -28,12 +28,13 @@
 | :--- | :--- | :--- | :--- |
 | Adafruit Feather 32u4 RFM95 | ADA-13280 | Node MCU & $868\text{ MHz}$ TX | Uses soldered $82\text{ mm}$ solid-core wire in `ANT` hole (upgradeable to U.FL `UCC-03865` + `ANT0004` only if outdoor RSSI requires it) |
 | Pololu 2810 MOSFET Switch | PLL-04852 (`psw04a`, LV) | High-side sensor power cutoff | Mechanical slide switch permanently `Off`; controlled via Feather `D5 → ON` |
-| DFRobot SEN0311 (`A02YYUW`) | SEN0311 | Ultrasonic level sensor | `Red→RED (VCC)`, `Black→BLACK (GND)`, `Yellow→BLUE (floating RX)`, `White→GREEN (TX → Feather RX)` |
+| DFRobot SEN0311 (`A02YYUW`) | SEN0311 | Ultrasonic level sensor | `Red→UTP Orange (VOUT)`, `Black→UTP Brown (GND)`, `Yellow→UTP Blue (floating RX)`, `White→UTP Green (TX → Feather RX)` |
 | Akyga Li-Po $2500\text{ mAh}$ | AKY0156 | Primary node battery | JST-PH polarity verified/corrected (`Right/+ = RED`, `Left/- = BLACK` on Feather) |
-| Capacitors ($100\ \mu\text{F}$ + $100\text{ nF}$) | PAS-00898 / 00210 | Cold-weather spike buffering | $2\times 100\ \mu\text{F}$ electrolytic (bent $90^\circ$ flat, `-` stripe to `GND`) + $2\times 100\text{ nF}$ ceramic |
+| Capacitors ($100\ \mu\text{F}$ + $100\text{ nF}$) | PAS-00898 / 00210 | Optional winter spike buffering | $2\times 100\ \mu\text{F}$ electrolytic (bent $90^\circ$ flat, `-` stripe to `GND`) + $2\times 100\text{ nF}$ ceramic |
 | ProtoBoard ($78 \times 58\text{ mm}$) | DFR-15088 | Node carrier PCB | Snaps screwlessly into `case_v2.scad`'s internal cradle |
-| Female Pin Header & 4-pin ARK | JUS-20029 / KAB-09443 | Modular sockets & sensor terminal | Slide SEN0311 metal crimp pins out of JST housing and clamp directly into ARK |
-| IP68 M12 Cable Gland | KAB-08513 | Single waterproof cable entry | Centered on $+X$ wall of `main_enclosure` |
+| Female Pin Header & 4-pin ARK | JUS-20029 / KAB-09443 | Modular sockets & sensor terminal | Clamps `24 AWG` Cat5e UTP wires cleanly into ARK |
+| Cat5e UTP Cable (`~1.5 m`, `5.0 mm` OD) | Standard Cat5e UTP | PVC tripod cable extension | Soldered + adhesive heat-shrink splice sits dry *inside* `84 cm` PVC pipe above bottom M12 gland |
+| IP68 M12×1.5 Cable Glands (**`2×`**) | KAB-08513 (`3.0–6.5 mm`) | Hermetic box + bottom PVC seal | `1×` on $+X$ wall of `main_enclosure` (`5 mm` UTP) + `1×` threaded directly into bottom of `pvc_bottom_sensor_head` (`4.2 mm` `SEN0311` lead, no locknut needed!) |
 | **Heltec WiFi LoRa 32 V3 (`868 MHz`)** | ESP32-S3 + SX1262 + OLED | **USB-C LoRa Gateway on Mac Mini** | Replaces incompatible Ebyte E22-900T22S dongle; uses `RadioLib` + `U8g2` |
 | U.FL / IPEX 1.0 → SMA Pigtail + Whip | ANT0004 | Gateway $868\text{ MHz}$ antenna | Snaps onto Heltec V3's `IPEX 1.0` jack |
 
@@ -68,24 +69,24 @@
    * Hardware: $4.0^\circ$ built-in tilt on `sensor_arm` sheds droplets away from the rubber boot; rubber transducer bezels compress $0.2\text{ mm}$ against front counterbores. *(Deploy uncoated first; if needed later, use plastic-safe Rain-X Plastic Water Repellent only — never glass Rain-X with acetone!)*
    * Firmware (`pooping_node.ino`): 5-sample median + spread (`s`) burst with 1× `400 ms` retry; echoes `< 300 mm` report `d = -2, q = 2` (`close_fouling`) instead of fake `100% FULL`.
    * Backend (`pooping_backend.py`): accepts clean rises up to `MAX_JUMP_UP_MM = 550 mm` (auto-bypassed near the narrow riser neck), fires `binary_sensor.pooping_septic_rapid_fill_alert` immediately on any clean rise $\ge 120\text{ mm}$ in 3 hours (running toilet / open tap), and flags `binary_sensor.pooping_septic_sensor_cleaning_needed` after `3` consecutive fouled/error cycles (`9 h`).
-5. **100% Concrete-Isolated Cable Routing (`case_v2.scad`):**
-   * `c_clamp_arm` uses a recessed side snap-in conduit with **`2.5 mm` of unbroken solid PETG** separating the cable from the concrete lid everywhere — including concentric circular quarter-arc corners (`R_in = 2.5 mm`, `R_mid = 5.25 mm`, `R_out = 8.0 mm`) around both sharp $90^\circ$ concrete edges, plus **`3.0 mm` outer PETG armor** and `8` single-sided outer-wall snap clips (`4.00 mm` CAD clear throat for `4.0–4.5 mm` cable).
+5. **100% Concrete-Isolated `5.0 mm` Cat5e UTP Cable Routing (`case_v2.scad`):**
+   * `c_clamp_arm` uses a recessed side snap-in conduit adapted for **`5.0 mm` Cat5e UTP** (`6.2 × 9.0 mm` channel, `2.2 mm` unbroken PETG barrier around both sharp $90^\circ$ concrete corners, `2.6 mm` outer PETG armor, `8` single-sided outer-wall snap clips with `5.00 mm` CAD clear throat — keeping exact `11.0 mm` wall height flush with all `3×` Rim Saddles!).
 
 ---
 
-## 4. ProtoBoard (`DFR-15088`) Final Point-to-Point Wiring
+## 4. ProtoBoard (`DFR-15088`) Final Point-to-Point Wiring (With Cat5e UTP Extension)
 
 | Source Point | Destination Point | Purpose |
 | :--- | :--- | :--- |
 | Li-Po Battery `+` (Red) / `-` (Black) | Feather `JST BAT` (`Right = +`, `Left = -`) | Primary power |
-| $100\ \mu\text{F}$ (`-` to `GND`) + $100\text{ nF}$ | Feather `BAT` and `GND` | Buffers $\sim 60\text{ mA}$ (`14 dBm`) LoRa TX bursts in winter |
+| *(Optional winter)* $100\ \mu\text{F}$ (`-` to `GND`) + $100\text{ nF}$ | Feather `BAT` and `GND` | Buffers $\sim 60\text{ mA}$ (`14 dBm`) LoRa TX bursts in winter |
 | Feather `3V` | Pololu 2810 `VIN` | MOSFET switch input |
-| Feather `GND` | Pololu `GND` + ARK Pin `2` (Black) | Common ground |
+| Feather `GND` | Pololu `GND` + ARK Pin `2` (`SEN0311` Black → **UTP Brown**) | Common ground |
 | Feather `D5` | Pololu 2810 `ON` | Digital power gate (slide switch `Off`) |
-| Pololu 2810 `VOUT` | ARK Pin `1` (Red) | Switched $3.3\text{ V}$ to SEN0311 `VCC` |
-| $100\ \mu\text{F}$ (`-` to `GND`) + $100\text{ nF}$ | Pololu `VOUT` and `GND` | Buffers ultrasonic ping startup current |
-| Unconnected isolated pad | ARK Pin `3` (Yellow / Blue `RX`) | Floating = Averaging Mode |
-| Feather `RX` (`Pin 0`) | ARK Pin `4` (White / Green `TX`) | $9600\text{ bps}$ UART frames |
+| Pololu 2810 `VOUT` | ARK Pin `1` (`SEN0311` Red → **UTP Orange**) | Switched $3.3\text{ V}$ to SEN0311 `VCC` |
+| *(Optional winter)* $100\ \mu\text{F}$ (`-` to `GND`) + $100\text{ nF}$ | Pololu `VOUT` and `GND` | Buffers ultrasonic ping startup current |
+| Unconnected isolated pad | ARK Pin `3` (`SEN0311` Yellow → **UTP Blue**) | Floating = Averaging Mode (clip/tape 4 white-striped UTP wires) |
+| Feather `RX` (`Pin 0`) | ARK Pin `4` (`SEN0311` White → **UTP Green**) | $9600\text{ bps}$ UART frames |
 
 ---
 
@@ -94,17 +95,16 @@
 * **Node Firmware:** [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) — transmits `NODE_ID` (`"septic"` by default; set `"rainwater"` for a 2nd tank); set to **`#define DEV_MODE 0` (production)** — 3-hour deep sleep, full ATmega32u4 USB/PLL/UHWCON/ADMUX/ACSR/DIDR2 shutdown, `14 dBm` winter-safe TX + 8 s WDT guard.
 * **Gateway Firmware (Heltec V3):** [`firmware/pooping_gateway/pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) — receives $868.125\text{ MHz}$ packets via `RadioLib` v8, displays live metrics on the $0.96"$ OLED, and emits `9600 8N1` JSON with `"rssi"` and `"snr"` over USB-C.
 * **Ubuntu Server Backend (Docker Compose or `systemd`):** [`docker-compose.yml`](docker-compose.yml) + [`backend/Dockerfile`](backend/Dockerfile) + [`backend/pooping_backend.py`](backend/pooping_backend.py) + [`backend/tanks.json`](backend/tanks.json) (`1720 / 220 mm` for `84 cm` PVC tripod drop, `10,000 L`, hot-reloads on edit) — run `docker compose up -d --build` on the Mac Mini (auto-seeds `./data/tanks.json`, supports USB hot-plug via USB-serial cgroup rules without `privileged: true`; or use `bash backend/install_backend.sh` for native `systemd`).
-* **Home Assistant:** Auto-generated at `http://<SERVER_IP>:8000/api/homeassistant/package` (static reference in [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml), plus Lovelace card & mobile alerts in [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml)) — exposes **11 sensors** (`Fill Level`, `Volume`, `Remaining Space`, `Distance`, `Battery Voltage`, `Battery Level` [1S Li-Po OCV curve], `Enclosure Temperature`, `LoRa Signal` [RSSI + SNR], `Status`, `Sensor Health`, `Level Change`) and **3 binary sensors** (`Rapid Fill Alert`, `Sensor Cleaning Needed`, `Battery Low`).
+* **Home Assistant:** Auto-generated `rest:` config at `http://<SERVER_IP>:8000/api/homeassistant/package` (static reference in [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml)), ready-to-import standalone dashboard ([`homeassistant/pooping_dashboard.yaml`](homeassistant/pooping_dashboard.yaml)), single-tab multi-dashboard card ([`homeassistant/pooping_tab_card.yaml`](homeassistant/pooping_tab_card.yaml) — safe `+ Add Card → Manual`), plus mobile alerts in [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) — exposes **11 sensors** (`Fill Level`, `Volume`, `Remaining Space`, `Distance`, `Battery Voltage` [set Display precision → `4.07` via ⚙️], `Battery Level`, `Enclosure Temperature`, `LoRa Signal` [RSSI + SNR], `Status`, `Sensor Health`, `Level Change`) and **3 binary sensors** (`Rapid Fill Alert`, `Sensor Cleaning Needed`, `Battery Low`).
 
 ---
 
 ## 6. 3D Printing (`case_v2.scad`) — 3 Support-Free Plates for Bambu Lab A1
 
-Open [`case_v2.scad`](case_v2.scad) in OpenSCAD or MakerWorld Parametric Model Maker, export STL for each plate, click **Split to Objects** in Bambu Studio, and print in light/white PETG:
+Open [`case_v2.scad`](case_v2.scad) in OpenSCAD or MakerWorld Parametric Model Maker, export STL for each plate, click **Split → To Objects** in Bambu Studio, and print in light/white PETG (**0 supports**, `0.20 mm` layers [`0.16 mm` on `plate3_pvc_tripod` / `pvc_head`], `Aligned` seam, `5–6` walls, `6` top/bottom, `25–30%` **Gyroid**, flow `0.96–0.98`, outer wall `60–80 mm/s`, fan `30–40%`, `75–80 °C` Textured PEI, `5 mm` **Outer brim only**):
 
-1. **`plate1_box` (`232 × 196 mm`):** `main_enclosure` + `enclosure_lid` + `sen0311_front_cup`
-2. **`plate2_canopy_skids` (`181 × 206 mm`):** tool-less snap-on `solar_shield` + `2×` bolt-free spring-clip `lid_leveling_skid`
-3. **`plate3_arms` (`228 × 236 mm`):** monolithic `c_clamp_arm` (routes cable + holds box on lid) + optional telescoping `sensor_arm` (for shallow chimneys / rainwater tanks)
-4. **`plate4_pvc_tripod` (`223 × 241 mm`, ~175 g PETG, 0 supports — Deep `90 cm` Chimney Solution):** `3× chimney_rim_saddle` (`60 × 34 × 11.0 mm` feet fitting the `70 mm` brick shelf of your `Ø61 cm` chimney with built-in spoke stop; retires both old `lid_leveling_skid` C-clamps!) + `1× pvc_tripod_hub` (`120°` 3-way hub) + `1× pvc_bottom_sensor_head` (`4.0°` tilted backplate matching existing `sen0311_front_cup`, with PVC barrel offset `-50 mm` behind the `14.5 mm` rubber boot for a single zero-kink `R = 20 mm` `90°` cable sweep). Uses ONE `2 m` Castorama `AKS Zielonka RLM 20` (`Ø20 mm`) pipe cut to `3× 27.0 cm` spokes + `1× 84.0 cm` vertical drop (`6× M5×25` pinch bolts + `2× M5×35` anti-drop vertical through-pins + `8× M5` nuts).
-5. *(Optional)* **`gasket`:** printable TPU 95A lid gasket if not using $\varnothing 2.4\text{ mm}$ O-ring cord.
-6. **`gateway_case.scad` (`78.6 × 80.8 mm` plate, ~25 g, 0 screws):** compact 2-part snap-fit desktop dust enclosure for the Heltec WiFi LoRa 32 V3 (internal coax bay + `+X` SMA bulkhead mount, `-X` USB-C relief slot for your 1 m USB-C cable, beveled OLED window, LED & RST/PRG pinholes, dust-resistant side cooling louvers).
+1. **`plate1_box` (`208 × 196 mm`):** `main_enclosure` + `enclosure_lid` + `sen0311_front_cup`
+2. **`plate2_canopy_c_arm` (`237 × 207 mm`):** tool-less snap-on `solar_shield` + streamlined **`5.0 mm` Cat5e UTP `c_clamp_arm`** (`6.2 × 9.0 mm` channel, `5.00 mm` snap-clip throat, `115 mm` bottom leg with cable exit at `82–98 mm` beside Saddle A, exact **`lid_seat_height = 11.0 mm`** uniform with all `3×` Rim Saddles; separate C-skids & `sensor_arm` retired!)
+3. **`plate3_pvc_tripod` (`224 × 241 mm`, ~180 g PETG, 0 supports — default render):** `3× chimney_rim_saddle` (`60 × 34 × 11.0 mm` feet tied to shared `lid_seat_height = 11.0 mm`, fitting the `70 mm` brick shelf of your `Ø61 cm` chimney so the `57 kg` lid rests uniformly on `c_clamp_arm` + `3×` saddles!) + `1× pvc_tripod_hub` (`120°` 3-way hub) + `1× pvc_bottom_sensor_head` (`4.0°` tilted backplate matching existing `sen0311_front_cup`, PVC barrel offset `-52 mm` behind the `14.5 mm` rubber boot with a built-in **printed `M12×1.5` female thread** on a `Ø26 mm` mirror-flat `Z = 0` O-ring pad — screw a standard IP68 `KAB-08513` M12 gland straight in with zero locknut to seal the `84 cm` PVC pipe & internal UTP splice dry against `100% RH / H2S`!). Uses ONE `2 m` Castorama `AKS Zielonka RLM 20` / `RL 20` (`Ø20 mm`) pipe cut to **`2× 27.0 cm` plain spokes + `1× 26.0 cm` cable spoke (Spoke A, `~1 cm` shorter to leave room for the stiff `5 mm` UTP curve behind Saddle A's exit port) + `1× 84.0 cm` vertical drop** (`6× M5×25` pinch bolts + `2× M5×35` anti-drop vertical through-pins + `8× M5` nuts + `1×` IP68 M12×1.5 gland).
+4. *(Optional)* **`gasket`:** printable TPU 95A lid gasket if not using $\varnothing 2.4\text{ mm}$ O-ring cord.
+5. **`gateway_case.scad` (`78.6 × 80.8 mm` plate, ~25 g, 0 screws):** compact 2-part snap-fit desktop dust enclosure for the Heltec WiFi LoRa 32 V3 (internal coax bay + `+X` SMA bulkhead mount, `-X` USB-C relief slot for your 1 m USB-C cable, beveled OLED window, LED & RST/PRG pinholes, dust-resistant side cooling louvers).
