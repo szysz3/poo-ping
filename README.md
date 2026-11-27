@@ -50,7 +50,10 @@ Auto-detects `/dev/serial/by-id/...`, installs `/opt/pooping` + `pooping.service
 1. **Add REST Sensors (zero copy/paste indentation issues):**
    Run on Home Assistant's Terminal/SSH add-on (or paste `http://<YOUR_SERVER_IP>:8000/api/homeassistant/package` at the bottom of `/config/configuration.yaml` — if you already have a `rest:` block, omit the top `rest:` line):
    ```bash
-   # Option A — separate package file (add `homeassistant: packages: !include_dir_named packages` to configuration.yaml):
+   # Option A — separate package file (in /config/configuration.yaml add:
+   #   homeassistant:
+   #     packages: !include_dir_named packages
+   # )
    mkdir -p /config/packages
    curl -s http://<YOUR_SERVER_IP>:8000/api/homeassistant/package -o /config/packages/pooping.yaml
 
@@ -84,7 +87,7 @@ Edit **`./data/tanks.json`** (Docker Compose) or **`/opt/pooping/tanks.json`** (
       "max_jump_up_mm": 550,
       "riser_bypass_margin_mm": 0,
       "fouling_alert_cycles": 3,
-      "stale_after_seconds": 25200
+      "stale_after_seconds": 32400
     },
     "rainwater": {
       "name": "Rainwater Tank",
@@ -95,7 +98,7 @@ Edit **`./data/tanks.json`** (Docker Compose) or **`/opt/pooping/tanks.json`** (
       "max_jump_up_mm": null,
       "riser_bypass_margin_mm": 0,
       "fouling_alert_cycles": 3,
-      "stale_after_seconds": 25200
+      "stale_after_seconds": 32400
     }
   }
 }
@@ -110,20 +113,20 @@ To add a second node on a rainwater tank:
 
 ## Power Management & Winter Battery Life (`2500 mAh` Li-Po)
 
-[`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) (`DEV_MODE 0`) wakes once every **3 hours** (`1350 × 8 s` WDT cycles) and applies full ATmega32u4 silicon-level power shutdown:
-* **Full USB hardware shutdown** (`USBDevice.detach()` + `UDCON` detach + `UDIEN`/`USBINT` clear + `FRZCLK` + `PLLCSR` PLL off + `USBCON` `USBE`/`OTGPADE`/`VBUSTE` off + `UHWCON` pad regulator off + `power_usb_disable()`).
-* **Immediate `2.56 V` bandgap shutoff** (`ADMUX = (1 << REFS0)`) after reading internal temperature.
-* **Analog Comparator off** (`ACSR |= (1 << ACD)`) + **Digital Input Buffers disabled** on `A0–A5` and critically on `A9/VBAT` (`DIDR2 |= (1 << ADC12D)`) to stop mid-rail CMOS shoot-through + clean `PRADC`/`ADEN` gating across all `1350` WDT sleep ticks.
-* **Zero sensor phantom power:** `Serial1.end()`, `power_usart1_disable()`, `D0=INPUT` & unused `D1=OUTPUT LOW`, then `Pololu 2810` cuts sensor `VCC` (`<0.1 µA` off-state).
-* **Winter-safe `14 dBm` LoRa TX (`~55 mA` peak)** + `2× 100 µF` / `100 nF` buffer capacitors halve cold-weather Li-Po voltage sag while keeping `>55 dB` link margin (`-67 dBm` verified on septic lid at `17 dBm`), plus an **8-second hardware Watchdog** around blocking LoRa TX so an RF/SPI glitch in deep cold can never hang the radio awake.
+[`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) (`DEV_MODE 0`) wakes once every **~3 hours** (`1350 × 8 s` WDT cycles, ~3.0–3.5 h depending on AVR WDT RC oscillator drift) and applies full ATmega32u4 silicon-level power shutdown:
+* **Full USB hardware shutdown** (`USBDevice.detach()` + `UDCON` detach + `UDIEN`/`USBINT` clear + `FRZCLK` + `PLLCSR`/`PLLFRQ` PLL off + `USBCON` `USBE`/`OTGPADE`/`VBUSTE` off + `UHWCON` pad regulator off + `power_usb_disable()`).
+* **Resting OCV & ambient temp first:** Reads battery voltage (`A9`) and on-chip temperature *before* powering the ultrasonic sensor so winter load sag and MCU self-heating do not skew telemetry, then immediately turns off the `2.56 V` bandgap (`ADMUX = (1 << REFS0)`).
+* **Analog Comparator off** (`ACSR = (1 << ACD)`) + **Digital Input Buffers disabled** on `A0–A5` and critically on `A9/VBAT` (`DIDR2 |= (1 << ADC12D)`) to stop mid-rail CMOS shoot-through + clean `SPCR.SPE`/`PRSPI` + `MISO` pull-up + `PRADC`/`ADEN` gating across all `1350` WDT sleep ticks.
+* **Zero sensor phantom power & zero floating UTP:** `Serial1.end()`, `power_usart1_disable()`, `D0=INPUT` & unused `D1=OUTPUT LOW`, then `Pololu 2810` cuts sensor `VCC` (`<0.1 µA` off-state); once discharged, `enterDeepSleep()` clamps `D0=OUTPUT LOW` during 3-hour sleep (no external resistors or capacitors required).
+* **Winter-safe `14 dBm` LoRa TX (`~65–85 mA` peak total on `PA_BOOST`)** reduces cold-weather Li-Po voltage sag vs `17–20 dBm` (`~100–130 mA`) while keeping `>55 dB` link margin (`-71 dBm` verified on PVC tripod), plus an **8-second hardware Watchdog** around blocking LoRa TX and **15-minute deep-sleep retry** if `LoRa.begin()` ever fails after a cold reset.
 
 | Component / Mode | Current Draw | Notes |
 | :--- | :---: | :--- |
 | Feather 32u4 LDO (`AP2112K`) + `A9` `200 kΩ` divider + `MCP73831` | `~75–90 µA` | Hardware floor of unmodified Feather 32u4 |
-| ATmega32u4 `PWR_DOWN` + 8 s WDT + factory `2.6 V` BOD (`0xCB`) + RFM95 sleep | `~25–30 µA` | ATmega32u4 BOD is fuse-controlled (`~20 µA`); USB/PLL/ACSR/ADMUX/DIDR2 off |
-| `Pololu 2810` OFF + `BAT` `100 µF` cap DC leakage | `~2–5 µA` | `VOUT` `100 µF` cap sits at `0 V` during sleep (`0 µA`) |
-| Active sensing (`2 s @ 21 mA`) + LoRa TX (`0.29 s @ 61 mA`) / 3 h | `~6 µA` avg | Negligible vs. sleep floor (even constant timeouts stay `<14 µA`) |
-| **Total Expected Average** | **`~115–155 µA`** | **`~15–21 months`** realistic life (`1900 mAh` winter/self-discharge derated; still **`>12 months`** even at `200 µA`!) |
+| ATmega32u4 `PWR_DOWN` + 8 s WDT + factory `2.6 V` BOD (`0xCB`) + RFM95 sleep | `~25–30 µA` | ATmega32u4 BOD is fuse-controlled (`~20 µA`); USB/PLL/ACSR/ADMUX/DIDR2/SPI/D0 gated |
+| `Pololu 2810` OFF (no external capacitors/resistors soldered) | `<1 µA` | `D5` driven `OUTPUT LOW` during sleep |
+| Active sensing (`2 s @ 20 mA`) + LoRa TX (`0.29 s @ 75 mA`) / 3 h | `~6 µA` avg | Negligible vs. sleep floor (even constant timeouts stay `<15 µA`) |
+| **Total Expected Average** | **`~110–150 µA`** | **`~15–21 months`** realistic life (`1900 mAh` winter/self-discharge derated; verify with bench meter in `mA` range!) |
 
 ---
 
@@ -143,9 +146,9 @@ Print in **white or light-grey PETG** on Bambu Lab A1 (**Split to Objects**, **0
 
 ## Final Pre-Deployment Checklist
 
-1. **Solder & coat `DFR-15088` ProtoBoard** per [`implementation_plan.md`](implementation_plan.md) (check `-` stripes on the two horizontal `100 µF` caps go to `GND`, Pololu slide switch permanently **`Off`**).
-2. **Flash production firmware:** In [`pooping_node.ino`](firmware/pooping_node/pooping_node.ino), set `TEMP_OFFSET_C`, keep **`#define DEV_MODE 0`**, click **Upload**, and **double-tap `RESET`** right as compiling switches to `Uploading...` (re-enters the 8 s Caterina bootloader after USB sleep shutdown).
-3. **Verify sleep current (30 s):** Measure battery `+` lead in **`mA` range** *(not `µA`, whose shunt resistance causes voltage drop during the `55 mA` TX pulse)* 8 seconds after boot → confirm **`~0.11–0.16 mA`** (guarantees 15–21 months including winter).
+1. **Solder & coat `DFR-15088` ProtoBoard** per [`implementation_plan.md`](implementation_plan.md) (Pololu slide switch permanently **`Off`**, no external capacitors/resistors required).
+2. **Flash production firmware:** In [`pooping_node.ino`](firmware/pooping_node/pooping_node.ino), set `TEMP_OFFSET_C`, keep **`#define DEV_MODE 0`**, click **Upload**, and **single-tap `RESET`** right as compiling switches to `Uploading...` (re-enters the 8 s Caterina bootloader after USB sleep shutdown).
+3. **Verify sleep current (30 s):** Measure battery `+` lead in **`mA` range** *(not `µA`, whose shunt resistance causes voltage drop during the `~65–85 mA` TX pulse)* 8 seconds after boot → confirm **`~0.11–0.16 mA`** (guarantees 15–21 months including winter).
 4. **Mount PVC tripod & verify chimney reading:** Confirm `/api/pooping` reads true liquid depth with low `sample_spread_mm` (live-verified `1452 mm`, `0 mm` spread, `-71 dBm` RSSI) and update `./data/tanks.json` (`1720 / 220 mm`, hot-reloads automatically; remember Docker mounts `./data/tanks.json` in the repo root, not `backend/tanks.json`).
 5. **Recharging (once every 12–18 months):** When Home Assistant fires `binary_sensor.pooping_septic_battery_low` (`≤ 15%` / `~3.68 V`), pop off the snap-on `solar_shield`, slide `main_enclosure` `8 mm` off its inline keyholes, undo the `4× M3×10` lid screws, and recharge over Micro-USB.
 
@@ -165,4 +168,4 @@ Print in **white or light-grey PETG** on Bambu Lab A1 (**Split to Objects**, **0
 | [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) | Ready-to-paste Lovelace Dashboard card & mobile notification automations |
 | [`case_v2.scad`](case_v2.scad) | **Production v2** 3-plate, 8-part, support-free PETG enclosure & concrete-isolated C-clamp (`75 cm × 54.1 mm` lid, 20 metal pieces) |
 | [`gateway_case.scad`](gateway_case.scad) | Zero-screw snap-fit desktop dust enclosure for Heltec V3 (internal coax bay + SMA bulkhead + OLED window) |
-| [`implementation_plan.md`](implementation_plan.md) & [`DEV_SETUP.md`](DEV_SETUP.md) | Complete engineering spec, wiring tables, and step-by-step bench bring-up guide |
+| [`implementation_plan.md`](implementation_plan.md), [`DEV_SETUP.md`](DEV_SETUP.md) & [`NEXT_STEPS.md`](NEXT_STEPS.md) | Complete engineering spec, wiring tables, bench bring-up guide, and remaining deployment checklist |

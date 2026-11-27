@@ -76,14 +76,18 @@ rest:
         unique_id: pooping_sensor_status
         value_template: "{{ value_json.status }}"
         icon: mdi:transmission-tower
+        availability: "{{ value_json is mapping and value_json.status is not none }}"
         json_attributes:
           - last_update
           - signal_quality
+          - gateway_ok
+          - serial_error
 
       - name: "PooPing Septic Sensor Health"
         unique_id: pooping_sensor_health
         value_template: "{{ value_json.sensor_health }}"
         icon: mdi:heart-pulse
+        availability: "{{ value_json is mapping and value_json.sensor_health is not none }}"
         json_attributes:
           - sample_spread_mm
           - consecutive_errors
@@ -105,12 +109,14 @@ rest:
         value_template: "{{ value_json.rapid_fill_alert | default(false) }}"
         device_class: moisture
         icon: mdi:water-alert
+        availability: "{{ value_json is mapping }}"
 
       - name: "PooPing Septic Sensor Cleaning Needed"
         unique_id: pooping_sensor_cleaning_needed
         value_template: "{{ value_json.sensor_health == 'needs_cleaning' }}"
         device_class: problem
         icon: mdi:spray-bottle
+        availability: "{{ value_json is mapping }}"
 
       - name: "PooPing Septic Battery Low"
         unique_id: pooping_battery_low

@@ -63,7 +63,7 @@ For the deep-chimney `84 cm` PVC tripod drop, extend the factory `SEN0311` lead 
 3. Install via **Library Manager**:
    * **`LoRa`** by *Sandeep Mistry*
    * **`Low-Power`** by *Rocket Scream*
-4. Open [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) and confirm near the top it has:
+4. Open [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) and temporarily set **`#define DEV_MODE 1`** for bench testing (the repo defaults to `#define DEV_MODE 0` for production deployment):
    ```cpp
    #define DEV_MODE 1
    ```
@@ -76,7 +76,7 @@ For the deep-chimney `84 cm` PVC tripod drop, extend the factory `SEN0311` lead 
      ```
    * **Quick sanity checks:**
      * Point sensor at ceiling/floor and move a flat book — `d` changes smoothly in `mm`.
-     * Hold your hand `< 30 cm` in front of the eyes — prints `{"d":-2,...,"q":2} (CLOSE_FOULING_<300mm)`.
+     * Hold your hand `< 12 cm` in front of the eyes — prints `{"d":-2,...,"q":2} (CLOSE_FOULING_<120mm)`.
      * If `d = -1 (SENSOR_TIMEOUT)`: verify Pololu slide switch is **`Off`**, `D5 → ON`, and the **GREEN** sensor wire goes to Feather **`RX`**.
 7. **Plug in the Li-Po Battery (Polarity Check First!):**
    * With USB unplugged, confirm with a multimeter in continuity mode on the Feather's `JST BAT` pins: **Right pin (next to the `BAT` header pin) = `+` (RED)** and **Left pin (closest to Micro-USB) = `-` (`GND`, BLACK)**. *(Note: many Akyga / third-party JST-PH leads ship reversed — if Red is on the left, lift the white plastic tabs on the battery plug with a needle and swap the two metal pins one at a time before plugging in!)* Plug into `JST BAT` — amber `CHG` LED lights while charging over USB, and `"v"` reads `~3.7–4.2 V`.
@@ -134,7 +134,7 @@ For the deep-chimney `84 cm` PVC tripod drop, extend the factory `SEN0311` lead 
 
 docker compose up -d --build
 ```
-* Automatically creates `./data/tanks.json` (`2590 / 1090 mm`, `10,000 L` — hot-reloads on edit!) and persists `./data/last_state.json`.
+* Automatically creates `./data/tanks.json` (`1720 / 220 mm`, `10,000 L`, `stale_after_seconds: 32400` — hot-reloads on edit!) and persists `./data/last_state.json`.
 * Verify live telemetry:
   ```bash
   curl -s http://localhost:8000/api/pooping | python3 -m json.tool
@@ -156,5 +156,5 @@ docker compose up -d --build
 1. In [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino):
    * Set **`TEMP_OFFSET_C`** to match actual ambient temperature.
    * Change **`#define DEV_MODE 1`** to **`#define DEV_MODE 0`** (3-hour deep sleep, full ATmega32u4 USB/PLL/bandgap/ACSR/DIDR2 shutdown, `14 dBm` winter-safe TX power).
-2. Click **Upload** in Arduino IDE. *(Note: once `DEV_MODE 0` is running and USB is shut down, press the Feather's **RESET** button once to enter the 5-second solid-LED USB upload window whenever you want to re-flash.)*
-3. **Recommended 30-second sleep-current check:** With USB unplugged and a multimeter in `µA` mode in series with the battery `+` lead, wait 8 seconds after boot and confirm deep-sleep current drops to **`~105–160 µA`** (`~15–21 months` realistic battery life, `>12 months` even in deep winter!).
+2. Click **Upload** in Arduino IDE. *(Note: once `DEV_MODE 0` is running and USB is shut down, **single-tap `RESET`** right as compiling switches to `Uploading...` to enter the 8-second Caterina bootloader, or upload during the 5-second solid-LED startup window immediately after reset.)*
+3. **Recommended 30-second sleep-current check:** With USB unplugged and a multimeter in **`mA` mode** *(not `µA` mode, whose high shunt resistance causes a voltage drop & brownout reset during the `~65–85 mA` TX pulse!)* in series with the battery `+` lead, wait 8 seconds after boot and confirm deep-sleep current drops to **`~0.11–0.16 mA`** (`~15–21 months` realistic battery life, `>12 months` even in deep winter!).

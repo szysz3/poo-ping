@@ -39,9 +39,14 @@
 
 #define VEXT_PIN  36   // Pull LOW to power onboard 0.96" OLED
 #define LED_PIN   35   // Onboard white status LED
+#define PRG_BTN   0    // Onboard PRG/USER button (active LOW) — wakes OLED screen
 #define OLED_SDA  17
 #define OLED_SCL  18
 #define OLED_RST  21
+
+// Auto-sleep OLED after 5 minutes of inactivity to prevent SSD1306 burn-in on 24/7 USB power.
+// Wakes automatically on every incoming LoRa packet or PRG button press. Set to 0 to keep always on.
+const unsigned long OLED_SLEEP_MS = 300000UL;
 
 // RF parameters — MUST match firmware/pooping_node/pooping_node.ino exactly! (RadioLib v8 uses Hz)
 const uint32_t LORA_FREQ_HZ   = 868125000UL;                    // 868.125 MHz
@@ -66,7 +71,11 @@ volatile bool packetReceived = false;
 unsigned long rxCount = 0;
 unsigned long lastRxMs = 0;
 unsigned long lastOledMs = 0;
+unsigned long oledActiveUntilMs = 0;
+bool oledSleeping = false;
+uint8_t consecutiveRxErrors = 0;
 
+String lastNodeId  = "PooPing";
 String lastDistStr = "--";
 String lastVbatStr = "--";
 String lastTempStr = "--";
@@ -99,12 +108,24 @@ String extractJsonField(const String &json, const char *key) {
 }
 
 #if ENABLE_OLED
+void wakeOled() {
+  if (oledSleeping) {
+    u8g2.setPowerSave(0);
+    oledSleeping = false;
+  }
+  oledActiveUntilMs = millis() + OLED_SLEEP_MS;
+}
+
 void drawOledStatus(const char *statusLine = nullptr) {
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_6x10_tf);
 
   char buf[32];
-  snprintf(buf, sizeof(buf), "PooPing GW   #%lu", rxCount);
+  if (rxCount > 0) {
+    snprintf(buf, sizeof(buf), "%.12s #%lu", lastNodeId.c_str(), rxCount);
+  } else {
+    snprintf(buf, sizeof(buf), "PooPing GW   #%lu", rxCount);
+  }
   u8g2.drawStr(0, 10, buf);
   u8g2.drawHLine(0, 13, 128);
 
@@ -141,29 +162,7 @@ void drawOledStatus(const char *statusLine = nullptr) {
 }
 #endif
 
-void setup() {
-  pinMode(LED_PIN, OUTPUT);
-  digitalWrite(LED_PIN, HIGH);
-
-  // Enable Vext (active LOW) so the onboard OLED powers up
-  pinMode(VEXT_PIN, OUTPUT);
-  digitalWrite(VEXT_PIN, LOW);
-  delay(50);
-
-  Serial.begin(SERIAL_BAUD);
-  delay(300);
-
-#if ENABLE_OLED
-  u8g2.begin();
-  u8g2.setContrast(80); // Moderate brightness prevents OLED burn-in on 24/7 USB power
-  drawOledStatus("Starting SX1262...");
-#endif
-
-  // Note: status lines start with '#' (no '{...}') so pooping_backend.py safely ignores them
-  Serial.println(F("# === PooPing Heltec V3 Gateway (9600 8N1) ==="));
-
-  SPI.begin(LORA_SCK, LORA_MISO, LORA_MOSI, LORA_NSS);
-
+int16_t initRadio() {
   // Heltec WiFi LoRa 32 V3 uses a 1.8V DIO3-powered TCXO (set before begin() in RadioLib v8)
   radio.tcxoVoltage = RadioLibTCXOVoltage_t::Voltage1V8;
 
@@ -177,9 +176,44 @@ void setup() {
   config.preambleLength = LORA_PREAMBLE;
 
   int16_t state = radio.begin(config);
-
   if (state != RADIOLIB_ERR_NONE) {
-    Serial.print(F("# [ERROR] SX1262 init failed, code: "));
+    return state;
+  }
+
+  radio.setCRC(2); // Standard 2-byte LoRa CRC (matches RFM95 LoRa.enableCrc())
+  radio.setDio2AsRfSwitch(true);
+  radio.setIrqAction(onPacketReceived);
+  return radio.startReceive();
+}
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, HIGH);
+  pinMode(PRG_BTN, INPUT_PULLUP);
+
+  // Enable Vext (active LOW) so the onboard OLED powers up
+  pinMode(VEXT_PIN, OUTPUT);
+  digitalWrite(VEXT_PIN, LOW);
+  delay(50);
+
+  Serial.begin(SERIAL_BAUD);
+  delay(300);
+
+#if ENABLE_OLED
+  u8g2.begin();
+  u8g2.setContrast(80); // Moderate brightness prevents OLED burn-in on 24/7 USB power
+  wakeOled();
+  drawOledStatus("Starting SX1262...");
+#endif
+
+  // Note: status lines start with '#' (no '{...}') so pooping_backend.py safely ignores them
+  Serial.println(F("# === PooPing Heltec V3 Gateway (9600 8N1) ==="));
+
+  SPI.begin(LORA_SCK, LORA_MISO, LORA_MOSI, LORA_NSS);
+
+  int16_t state = initRadio();
+  if (state != RADIOLIB_ERR_NONE) {
+    Serial.print(F("# [ERROR] SX1262 init/startReceive failed, code: "));
     Serial.println(state);
 #if ENABLE_OLED
     char errBuf[28];
@@ -189,19 +223,6 @@ void setup() {
     while (true) {
       digitalWrite(LED_PIN, !digitalRead(LED_PIN));
       delay(200);
-    }
-  }
-
-  radio.setCRC(1);
-  radio.setDio2AsRfSwitch(true);
-  radio.setIrqAction(onPacketReceived);
-
-  state = radio.startReceive();
-  if (state != RADIOLIB_ERR_NONE) {
-    Serial.print(F("# [ERROR] startReceive failed, code: "));
-    Serial.println(state);
-    while (true) {
-      delay(500);
     }
   }
 
@@ -221,8 +242,22 @@ void loop() {
     float rssi = radio.getRSSI();
     float snr = radio.getSNR();
 
-    // Immediately re-arm receiver so we never miss a back-to-back packet
-    radio.startReceive();
+    // Immediately re-arm receiver and verify state so 24/7 operation can never silently stall
+    int16_t rxState = radio.startReceive();
+    if (rxState != RADIOLIB_ERR_NONE) {
+      consecutiveRxErrors++;
+      Serial.print(F("# [WARN] startReceive failed, code: "));
+      Serial.println(rxState);
+      if (consecutiveRxErrors >= 3) {
+        Serial.println(F("# [WARN] Re-initializing SX1262 radio..."));
+        if (initRadio() == RADIOLIB_ERR_NONE) {
+          consecutiveRxErrors = 0;
+          Serial.println(F("# [OK] SX1262 recovered"));
+        }
+      }
+    } else {
+      consecutiveRxErrors = 0;
+    }
 
     if (state == RADIOLIB_ERR_NONE) {
       rawPayload.trim();
@@ -245,6 +280,8 @@ void loop() {
           enriched += "}";
           Serial.println(enriched);
 
+          String nodeId = extractJsonField(rawPayload, "id");
+          lastNodeId  = (nodeId != "--") ? nodeId : "PooPing";
           lastDistStr = extractJsonField(rawPayload, "d");
           lastVbatStr = extractJsonField(rawPayload, "v");
           lastTempStr = extractJsonField(rawPayload, "t");
@@ -261,6 +298,7 @@ void loop() {
         }
 
 #if ENABLE_OLED
+        wakeOled();
         drawOledStatus();
         lastOledMs = millis();
 #endif
@@ -280,9 +318,20 @@ void loop() {
   }
 
 #if ENABLE_OLED
-  // Refresh OLED "Last RX: Xs ago" timer once per second once at least 1 packet has arrived
-  if (rxCount > 0 && (millis() - lastOledMs >= 1000)) {
+  // PRG button wakes the OLED on demand
+  if (digitalRead(PRG_BTN) == LOW) {
+    wakeOled();
+    drawOledStatus();
     lastOledMs = millis();
+  }
+
+  unsigned long now = millis();
+  if (OLED_SLEEP_MS > 0 && !oledSleeping && (long)(now - oledActiveUntilMs) >= 0) {
+    u8g2.setPowerSave(1);
+    oledSleeping = true;
+  } else if (!oledSleeping && rxCount > 0 && (now - lastOledMs >= 1000)) {
+    // Refresh OLED "Last RX: Xs ago" timer once per second while awake
+    lastOledMs = now;
     drawOledStatus();
   }
 #endif

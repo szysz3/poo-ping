@@ -1,8 +1,11 @@
 import json
+import logging
+import math
 import os
 import re
 import threading
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -10,6 +13,8 @@ from typing import Any, Optional
 import serial
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
+
+logger = logging.getLogger("pooping")
 
 SERIAL_PORT = os.getenv("SERIAL_PORT", "/dev/ttyUSB0")
 BAUD_RATE = int(os.getenv("BAUD_RATE", "9600"))
@@ -30,7 +35,7 @@ QUALITY_LABELS = {
 }
 
 # Realistic low-load 1S Li-Po resting OCV curve (Akyga AKY0156 @ <0.05C)
-# Stops at 3.35V (just above Feather 32u4 AP2112K-3.3 LDO brownout under 130mA winter LoRa TX)
+# Stops at 3.35V (just above Feather 32u4 AP2112K-3.3 LDO brownout under ~65-85 mA 14 dBm winter LoRa TX)
 LIPO_OCV_CURVE = (
     (4.18, 100),
     (4.10, 90),
@@ -76,11 +81,26 @@ DEFAULT_TANK_SPEC = {
     "max_jump_up_mm": 550,
     "riser_bypass_margin_mm": 0,
     "fouling_alert_cycles": 3,
-    "stale_after_seconds": 25200,
+    "stale_after_seconds": 32400,
 }
 
-app = FastAPI(title="PooPing Multi-Tank LoRa REST API")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    with state_lock:
+        load_tanks_config(force=True)
+    load_persisted_state()
+    t = threading.Thread(target=lora_serial_worker, daemon=True)
+    t.start()
+    yield
+
+
+app = FastAPI(title="PooPing Multi-Tank LoRa REST API", lifespan=lifespan)
 state_lock = threading.Lock()
+
+
+def _is_num(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
 
 config_path: Optional[Path] = None
 config_mtime: float = -1.0
@@ -154,8 +174,8 @@ def load_tanks_config(force: bool = False) -> None:
             try:
                 target_cfg.parent.mkdir(parents=True, exist_ok=True)
                 target_cfg.write_text(bundled_cfg.read_text(encoding="utf-8"), encoding="utf-8")
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed to seed %s from %s: %s", target_cfg, bundled_cfg, exc)
 
     path = config_path if (config_path and config_path.exists()) else _discover_config_path()
     if path and path.exists():
@@ -178,7 +198,8 @@ def load_tanks_config(force: bool = False) -> None:
             config_mtime = mtime
             default_tank_id = new_default
             tank_configs = new_configs
-        except Exception:
+        except Exception as exc:
+            logger.error("Failed to parse %s (keeping previous config): %s", path, exc)
             if not tank_configs:
                 tank_configs = {"septic": dict(DEFAULT_TANK_SPEC)}
     elif not tank_configs:
@@ -258,8 +279,8 @@ def load_persisted_state() -> None:
                 for key in PERSISTED_KEYS:
                     if key in saved:
                         st[key] = saved[key]
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to load persisted state from %s: %s", STATE_FILE, exc)
 
 
 def persist_state() -> None:
@@ -270,8 +291,8 @@ def persist_state() -> None:
             payload = {"version": 2, "tanks": {tid: dict(st) for tid, st in tank_states.items()}}
         tmp_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         tmp_path.replace(STATE_FILE)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to persist state to %s: %s", STATE_FILE, exc)
 
 
 def process_packet(payload: dict[str, Any]) -> str:
@@ -294,11 +315,11 @@ def process_packet(payload: dict[str, Any]) -> str:
         rssi = payload.get("rssi")
         snr = payload.get("snr")
 
-        if isinstance(raw_q, (int, float)) and int(raw_q) in QUALITY_LABELS:
+        if _is_num(raw_q) and int(raw_q) in QUALITY_LABELS:
             q_code = int(raw_q)
-        elif isinstance(dist, (int, float)) and dist > 0:
+        elif _is_num(dist) and dist > 0:
             q_code = 0
-        elif dist == -2:
+        elif _is_num(dist) and dist == -2:
             q_code = 2
         else:
             q_code = 3
@@ -308,13 +329,13 @@ def process_packet(payload: dict[str, Any]) -> str:
         max_jump = cfg.get("max_jump_up_mm")
         riser_margin = int(cfg.get("riser_bypass_margin_mm") or 0)
 
-        if isinstance(spread, (int, float)) and spread >= 0:
+        if _is_num(spread) and spread >= 0:
             st["sample_spread_mm"] = int(spread)
         else:
             st["sample_spread_mm"] = None
         st["signal_quality"] = QUALITY_LABELS[q_code]
 
-        if not isinstance(dist, (int, float)) or dist <= 0 or q_code in (2, 3):
+        if not _is_num(dist) or dist <= 0 or q_code in (2, 3):
             st["consecutive_errors"] = int(st.get("consecutive_errors") or 0) + 1
             st["pending_spike_mm"] = None
             st["rapid_fill_alert"] = False
@@ -376,17 +397,17 @@ def process_packet(payload: dict[str, Any]) -> str:
                     st["status"] = "ok"
                     st["sensor_health"] = "healthy"
 
-        if isinstance(vbat, (int, float)):
+        if _is_num(vbat):
             st["battery_v"] = round(float(vbat), 2)
             st["battery_percent"] = calc_battery_percent(float(vbat))
 
-        if isinstance(temp, (int, float)):
+        if _is_num(temp):
             st["enclosure_temp_c"] = round(float(temp), 1)
 
-        if isinstance(rssi, (int, float)):
+        if _is_num(rssi):
             st["rssi_dbm"] = round(float(rssi), 1)
 
-        if isinstance(snr, (int, float)):
+        if _is_num(snr):
             st["snr_db"] = round(float(snr), 1)
 
         st["last_update"] = datetime.now(timezone.utc).isoformat()
@@ -415,7 +436,7 @@ def build_tank_snapshot(tank_id: str) -> dict[str, Any]:
 
     last_update = st.get("last_update")
     current_status = str(st.get("status") or "")
-    stale_after = int(cfg.get("stale_after_seconds") or 25200)
+    stale_after = int(cfg.get("stale_after_seconds") or 32400)
     if last_update and not current_status.startswith("serial_error") and current_status != "waiting_for_first_packet":
         try:
             dt = datetime.fromisoformat(last_update)
@@ -425,6 +446,8 @@ def build_tank_snapshot(tank_id: str) -> dict[str, Any]:
         except Exception:
             pass
 
+    st["gateway_ok"] = serial_err is None
+    st["serial_error"] = serial_err
     st["tank_id"] = tank_id
     st["tank_name"] = cfg["name"]
     st["dist_empty_mm"] = cfg["dist_empty_mm"]
@@ -537,14 +560,18 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 f"        unique_id: {prefix}_sensor_status",
                 "        value_template: \"{{ value_json.status }}\"",
                 "        icon: mdi:transmission-tower",
+                "        availability: \"{{ value_json is mapping and value_json.status is not none }}\"",
                 "        json_attributes:",
                 "          - last_update",
                 "          - signal_quality",
+                "          - gateway_ok",
+                "          - serial_error",
                 "",
                 f"      - name: \"{label} Sensor Health\"",
                 f"        unique_id: {prefix}_sensor_health",
                 "        value_template: \"{{ value_json.sensor_health }}\"",
                 "        icon: mdi:heart-pulse",
+                "        availability: \"{{ value_json is mapping and value_json.sensor_health is not none }}\"",
                 "        json_attributes:",
                 "          - sample_spread_mm",
                 "          - consecutive_errors",
@@ -571,6 +598,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
                     "        value_template: \"{{ value_json.rapid_fill_alert | default(false) }}\"",
                     "        device_class: moisture",
                     "        icon: mdi:water-alert",
+                    "        availability: \"{{ value_json is mapping }}\"",
                     "",
                 ]
             )
@@ -581,6 +609,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "        value_template: \"{{ value_json.sensor_health == 'needs_cleaning' }}\"",
                 "        device_class: problem",
                 "        icon: mdi:spray-bottle",
+                "        availability: \"{{ value_json is mapping }}\"",
                 "",
                 f"      - name: \"{label} Battery Low\"",
                 f"        unique_id: {prefix}_battery_low",
@@ -621,34 +650,30 @@ def lora_serial_worker() -> None:
             time.sleep(5)
 
 
-@app.on_event("startup")
-def start_background_listener() -> None:
-    with state_lock:
-        load_tanks_config(force=True)
-    load_persisted_state()
-    t = threading.Thread(target=lora_serial_worker, daemon=True)
-    t.start()
-
-
 @app.get("/health")
 def health() -> dict[str, Any]:
     with state_lock:
         load_tanks_config()
         tids = list(tank_configs.keys())
         err = gateway_serial_error
+        cfg_file = str(config_path) if config_path else None
+        def_id = default_tank_id
     return {
         "ok": err is None,
         "serial_port": SERIAL_PORT,
         "serial_error": err,
-        "config_file": str(config_path) if config_path else None,
-        "default_tank": default_tank_id,
+        "config_file": cfg_file,
+        "default_tank": def_id,
         "tanks": tids,
     }
 
 
 @app.get("/api/pooping")
 def get_default_tank_status() -> dict[str, Any]:
-    return build_tank_snapshot(default_tank_id)
+    with state_lock:
+        load_tanks_config()
+        def_id = default_tank_id
+    return build_tank_snapshot(def_id)
 
 
 @app.get("/api/tanks")
@@ -656,10 +681,12 @@ def get_all_tanks() -> dict[str, Any]:
     with state_lock:
         load_tanks_config()
         tids = sorted(set(tank_configs.keys()) | set(tank_states.keys()))
+        def_id = default_tank_id
+        err = gateway_serial_error
     return {
-        "default_tank": default_tank_id,
+        "default_tank": def_id,
         "serial_port": SERIAL_PORT,
-        "serial_error": gateway_serial_error,
+        "serial_error": err,
         "tanks": {tid: build_tank_snapshot(tid) for tid in tids},
     }
 
