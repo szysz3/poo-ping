@@ -28,7 +28,7 @@
 | Adafruit Feather 32u4 RFM95 | ADA-13280 | Node MCU & $868\text{ MHz}$ TX | Soldered $82\text{ mm}$ solid-core wire in `ANT` hole; optional: swap `D1` (`MBR120`) for `BAS16` to eliminate summer `VBUS` reverse leak |
 | Pololu 2810 MOSFET Switch | PLL-04852 (`psw04a`, LV) | High-side sensor power cutoff | Mechanical slide switch permanently `Off`; controlled via Feather `D5 → ON` |
 | DFRobot SEN0311 (`A02YYUW`) | SEN0311 | Ultrasonic level sensor | `Red→UTP Orange (VOUT)`, `Black→UTP Brown (GND)`, `Yellow→UTP Blue (floating RX)`, `White→UTP Green (TX → Feather RX)` |
-| Akyga Li-Po $2500\text{ mAh}$ | AKY0156 | Primary node battery | JST-PH polarity verified/corrected (`Right/+ = RED`, `Left/- = BLACK` on Feather) |
+| Akyga Li-Po $2500\text{ mAh}$ *(or drop-in `LP105085` $5000\text{ mAh}$ / `Molicel M35A` $-40^\circ\text{C}$)* | AKY0156 *(or `105085` / `INR18650-M35A`)* | Primary node battery | JST-PH polarity verified (`Right/+ = RED`, `Left/- = BLACK`); `LP105085` (`85×50×10 mm`) drops into the exact under-PCB tray (`2.3–3.3 yrs`), `M35A` fits above PCB (`-40 °C`) |
 | Optional Ceramic Buffer Caps | $2\times 22\ \mu\text{F}$ `10V X7R` MLCC | Cold-winter TX sag buffer | Optional across `BAT` & `GND` (`<0.002 µA` leakage; never use electrolytic caps!) |
 | ProtoBoard ($78 \times 58\text{ mm}$) | DFR-15088 | Node carrier PCB | Snaps screwlessly into `case_v2.scad`'s internal cradle |
 | Female Pin Header & 4-pin ARK | JUS-20029 / KAB-09443 | Modular sockets & sensor terminal | Clamps `24 AWG` Cat5e UTP wires cleanly into ARK |

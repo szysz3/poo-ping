@@ -70,9 +70,16 @@ PERSISTED_KEYS = (
     "sensor_health",
     "pending_spike_mm",
     "next_wake_hours",
+    "wake_count",
+    "unexpected_reboots",
+    "battery_samples",
     "last_update",
     "status",
 )
+
+MAX_BATTERY_SAMPLES = 24
+MIN_BATTERY_SAMPLE_SPACING_S = 3600
+RECHARGE_JUMP_V = 0.08
 
 # 68400s (19h) fallback accommodates 8h max adaptive sleep + AVR WDT drift + 1 missed packet;
 # when firmware sends `"n"` (2/4/8/24h), build_tank_snapshot() scales staleness dynamically (2.4x wake interval).
@@ -139,6 +146,9 @@ def _empty_tank_state() -> dict[str, Any]:
         "sensor_health": "unknown",
         "pending_spike_mm": None,
         "next_wake_hours": None,
+        "wake_count": None,
+        "unexpected_reboots": 0,
+        "battery_samples": [],
         "last_update": None,
         "status": "waiting_for_first_packet",
     }
@@ -272,6 +282,40 @@ def calc_battery_percent(v: Optional[float]) -> Optional[int]:
     return 0
 
 
+def calc_battery_mv_per_day(samples: Any) -> Optional[float]:
+    """Compute OLS voltage slope (mV/day, negative = discharging) over >= 24 hours of history."""
+    if not isinstance(samples, list) or len(samples) < 3:
+        return None
+    pts: list[tuple[float, float]] = []
+    for item in samples:
+        if not isinstance(item, dict):
+            continue
+        ts = item.get("ts")
+        v = item.get("v")
+        if not isinstance(ts, str) or not _is_num(v):
+            continue
+        try:
+            t_s = datetime.fromisoformat(ts).timestamp()
+        except Exception:
+            continue
+        pts.append((t_s, float(v)))
+    if len(pts) < 3:
+        return None
+    t0 = pts[0][0]
+    span_s = pts[-1][0] - t0
+    if span_s < 86400.0:
+        return None
+    xs = [(t - t0) / 86400.0 for t, _ in pts]
+    ys = [v * 1000.0 for _, v in pts]
+    mean_x = sum(xs) / len(xs)
+    mean_y = sum(ys) / len(ys)
+    denom = sum((x - mean_x) ** 2 for x in xs)
+    if denom <= 0:
+        return None
+    slope = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys)) / denom
+    return round(slope, 1)
+
+
 def load_persisted_state() -> None:
     if not STATE_FILE.exists():
         return
@@ -343,6 +387,7 @@ def process_packet(payload: dict[str, Any]) -> Optional[str]:
         spread = payload.get("s")
         raw_q = payload.get("q")
         raw_n = payload.get("n")
+        raw_c = payload.get("c")
         rssi = payload.get("rssi")
         snr = payload.get("snr")
 
@@ -447,9 +492,50 @@ def process_packet(payload: dict[str, Any]) -> Optional[str]:
                     st["status"] = "ok"
                     st["sensor_health"] = "healthy"
 
+        now_dt = datetime.now(timezone.utc)
+        now_iso = now_dt.isoformat()
+
+        prev_vbat = st.get("battery_v")
+        prev_wake = st.get("wake_count")
+        recharged = (
+            _is_num(prev_vbat)
+            and _is_num(vbat)
+            and (float(vbat) - float(prev_vbat) >= RECHARGE_JUMP_V)
+        )
+        if recharged:
+            st["battery_samples"] = []
+            st["unexpected_reboots"] = 0
+
+        if _is_num(raw_c) and int(raw_c) >= 1:
+            curr_wake = int(raw_c)
+            if (not recharged) and curr_wake == 1 and isinstance(prev_wake, int) and prev_wake > 1:
+                st["unexpected_reboots"] = int(st.get("unexpected_reboots") or 0) + 1
+            st["wake_count"] = curr_wake
+
         if _is_num(vbat):
-            st["battery_v"] = round(float(vbat), 2)
-            st["battery_percent"] = calc_battery_percent(float(vbat))
+            vbat_3 = round(float(vbat), 3)
+            st["battery_v"] = vbat_3
+            st["battery_percent"] = calc_battery_percent(vbat_3)
+
+            samples = st.get("battery_samples")
+            if not isinstance(samples, list):
+                samples = []
+            should_append = True
+            if samples:
+                last_ts = samples[-1].get("ts") if isinstance(samples[-1], dict) else None
+                if isinstance(last_ts, str):
+                    try:
+                        age_s = (now_dt - datetime.fromisoformat(last_ts)).total_seconds()
+                        if age_s < MIN_BATTERY_SAMPLE_SPACING_S:
+                            should_append = False
+                    except Exception:
+                        pass
+            if should_append:
+                entry: dict[str, Any] = {"ts": now_iso, "v": vbat_3}
+                if _is_num(temp):
+                    entry["t"] = round(float(temp), 1)
+                samples.append(entry)
+                st["battery_samples"] = samples[-MAX_BATTERY_SAMPLES:]
 
         if _is_num(temp):
             st["enclosure_temp_c"] = round(float(temp), 1)
@@ -460,7 +546,7 @@ def process_packet(payload: dict[str, Any]) -> Optional[str]:
         if _is_num(snr):
             st["snr_db"] = round(float(snr), 1)
 
-        st["last_update"] = datetime.now(timezone.utc).isoformat()
+        st["last_update"] = now_iso
         return tank_id
 
 
@@ -508,6 +594,8 @@ def build_tank_snapshot(tank_id: str) -> dict[str, Any]:
         else:
             st["status"] = "gateway_disconnected"
 
+    raw_samples = st.pop("battery_samples", [])
+    st["battery_mv_per_day"] = calc_battery_mv_per_day(raw_samples)
     st["stale_after_seconds"] = stale_after
     st["gateway_ok"] = serial_err is None
     st["serial_error"] = serial_err
@@ -596,6 +684,8 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "        device_class: voltage",
                 "        state_class: measurement",
                 "        availability: \"{{ value_json is mapping and value_json.battery_v is not none }}\"",
+                "        json_attributes:",
+                "          - battery_mv_per_day",
                 "",
                 f"      - name: {_qname('Battery Level')}",
                 f"        unique_id: {prefix}_battery_percent",
@@ -633,6 +723,8 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "          - signal_quality",
                 "          - next_wake_hours",
                 "          - stale_after_seconds",
+                "          - wake_count",
+                "          - unexpected_reboots",
                 "          - gateway_ok",
                 "          - serial_error",
                 "",

@@ -72,7 +72,7 @@ For the deep-chimney `84 cm` PVC tripod drop, extend the factory `SEN0311` lead 
    * **2 short red LED blinks** on boot (RFM95 OK) and `[OK] RFM95 initialized: 868.125 MHz, SF7, BW 125 kHz...`
    * Every **`~6.5–7 seconds`** (`5 s` wait + `~1.4 s` 3-frame ultrasonic read + `0.11 s` LoRa TX; LED flashes briefly during TX):
      ```text
-     TX -> {"id":"septic","d":1420,"v":4.13,"t":23,"s":4,"q":0,"n":8}  (OK)
+     TX -> {"id":"septic","d":1420,"v":4.132,"t":23,"s":4,"q":0,"n":8,"c":1}  (OK)
      ```
    * **Quick sanity checks:**
      * Point sensor at ceiling/floor and move a flat book — `d` changes smoothly in `mm`, and `"n"` shifts automatically (`8` → `4` below `670 mm` → `2` below `475 mm`).
@@ -103,7 +103,7 @@ For the deep-chimney `84 cm` PVC tripod drop, extend the factory `SEN0311` lead 
    * In **Serial Monitor**:
      ```text
      # [OK] Listening: 868.125 MHz, SF7, BW 125 kHz, CR 4/5, SyncWord 0x12, CRC ON
-     {"id":"septic","d":410,"v":4.13,"t":17,"s":0,"q":0,"n":2,"rssi":-38.0,"snr":9.5}
+     {"id":"septic","d":410,"v":4.132,"t":17,"s":0,"q":0,"n":2,"c":1,"rssi":-38.0,"snr":9.5}
      ```
 
 ### 4.2 Plug into Your Mac Mini (Ubuntu Server) & Verify `/dev/ttyUSB0`

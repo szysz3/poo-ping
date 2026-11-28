@@ -115,8 +115,8 @@ To add a second node on a rainwater tank:
 
 [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) (`DEV_MODE 0`) implements **adaptive `8h → 4h → 2h` deep sleep** (`8 h` when `<70%` full, `4 h` at `70–83%`, `2 h` at `≥83%` / rapid rise / anomaly, plus **`24 h` low-battery hibernate** below `3.42 V` so the Li-Po never hits `2.4 V` PCM cutoff) alongside full silicon-level shutdown:
 * **`VBUS`-gated USB shutdown:** Checks `USBSTA & (1 << VBUS)` at boot — skips the `5 s` upload window immediately on battery power (`0 ms` LED/PLL waste, zero end-of-life brownout boot-loop) and shuts down `UDCON`, `UDIEN`, `USBINT`, `FRZCLK`, `PLLCSR`/`PLLFRQ`, `USBCON` (`USBE`/`OTGPADE`/`VBUSTE`), `UHWCON` (`UVREGE`), and `PRUSB`.
-* **`<12 ms` scoped ADC & resting OCV:** Enables `ADC` solely during `readTelemetryAdc()` *before* powering the ultrasonic sensor, then immediately shuts off the `2.56 V` bandgap (`ADMUX = (1 << REFS0)`) and gates `ADEN`/`PRADC` across the entire ranging, TX, and sleep cycle.
-* **Zero shoot-through & zero floating pins:** Disables `ACSR` (`ACD=1`) and Schmitt triggers (`DIDR0=0xFF`, `DIDR1.AIN0D`, `DIDR2` `ADC8D..ADC13D` incl. mid-rail `A9/VBAT`), drives `PB0/SS` `LOW`, pulls up unused GPIOs, releases `RFM95_RST` high-Z (`SX1276` internal pull-up), and commands `LoRa.sleep()` even on cold-boot init retries (preventing `1.6 mA` `SX1276` `STDBY` drain).
+* **`<12 ms` scoped 16× oversampled ADC & resting OCV:** Enables `ADC` solely during `readTelemetryAdc()` *before* powering the ultrasonic sensor (averaging 16 readings to `3`-decimal `mV` resolution), transmits a monotonic `wake_count` (`"c"`) so the backend immediately spots brownout reboots and tracks live `battery_mv_per_day`, then shuts off the `2.56 V` bandgap (`ADMUX = (1 << REFS0)`) and gates `ADEN`/`PRADC`.
+* **Zero shoot-through & zero floating pins:** Disables `ACSR` (`ACD=1`) and Schmitt triggers (`DIDR0=0xFF`, `DIDR1.AIN0D`, `DIDR2` `ADC8D..ADC13D` incl. mid-rail `A9/VBAT`), drives `PB0/SS` `LOW`, pulls up unused GPIOs, holds `RFM95_RST` firmly `OUTPUT HIGH` (`3.3 V = RFM95 VDD → 0.0 µA`, never floating in frost), and commands `LoRa.sleep()` even on cold-boot init retries (preventing `1.6 mA` `SX1276` `STDBY` drain).
 * **Low-power 3-frame ranging & zero phantom power:** Sleeps in `LowPower.powerDown(SLEEP_500MS)` while `SEN0311` boots, idles CPU (`SLEEP_MODE_IDLE`) between `9600 bps` UART bytes across a 3-frame processed burst (`~1.2 s` total), cuts `Pololu 2810` `VOUT`, and clamps `D0=OUTPUT LOW` during sleep.
 * **Winter-safe `SF7` @ `14 dBm` LoRa TX (`~110 ms` ToA vs `329 ms` at `SF9`):** Cuts TX pulse duration `3×` while keeping `>50 dB` link margin (`-71 dBm` verified on PVC tripod vs `-123 dBm` `SF7` sensitivity), sharply reducing cold Li-Po polarization sag.
 
@@ -129,6 +129,19 @@ To add a second node on a rainwater tank:
 | Active 3-frame sense (`1.2 s @ ~11 mA`) + `SF7` TX (`0.11 s @ 75 mA`) / `8 h` | `~0.8 µA` avg | `<1%` of sleep floor (`~3.0 µA` avg at `2 h` high-fill rate) |
 | **Total 4-Season Average (Stock Feather)** | **`~140–200 µA`** | **`~14–22 months`** (`2125 mAh` to `15%` alert + `3%/yr` self-discharge) |
 | **Total w/ Optional `D1` (`BAS16`) + `1 MΩ` Divider + `BOD OFF`** | **`~69–108 µA`** | **`~27–42+ months` (`2.3–3.5+ years`)** |
+
+### Cold-Weather Voltage Drop vs. Real Leak & Drop-In Battery Upgrades (`case_v2.scad`)
+
+Moving a freshly USB-flashed Li-Po from `+22 °C` indoors to sub-zero outdoors (`-1 °C`) naturally drops reported `battery_v` by `~25–40 mV` over the first night due to post-USB surface relaxation and cold impedance — check `battery_mv_per_day` in `/api/pooping` over `24–48 h` at steady outdoor temperature (`< 3 mV/day` = healthy, zero leak).
+
+If you want effortless **`2–4+ year`** winter headroom inside the **exact already-printed `case_v2.scad` enclosure** (`92 × 56 × 15.5 mm` under-PCB floor tray, `28.4 mm` headroom above PCB):
+
+| Drop-In Battery Option | Fit in `case_v2.scad` | Cold Rating | Autonomy (Stock Feather) | Notes |
+| :--- | :--- | :---: | :---: | :--- |
+| **`Akyga AKY0156` (`2,500 mAh`, current)** | Under-PCB tray (`85×50×4.7 mm`) | `-10 °C` | `~14–21 mos` from `100%` | Must start at `100%` (`4.20 V`) for comfortable `1 yr+` margin |
+| **`LP105085` `5,000 mAh` 1S Li-Po** | **Exact under-PCB tray (`85×50×10 mm`)** | `-10 to -20 °C` | **`~2.3–3.3 years`** | Easiest `2×` plug-and-play swap; zero CAD/code/charger changes |
+| **`Molicel INR18650-M35A` (`3,500 mAh`) + `1S` PCM** | Above PCB (`Ø18.5×67 mm`) | **`-40 °C`** | **`~1.7–2.4 years`** | Best sub-zero rechargeable (`10×` lower cold impedance) |
+| **`Fanso / Saft ER26500M` (`6,500 mAh` `3.6 V Li-SOCl2`)** | Above PCB (`Ø26.2×50 mm`) | **`-55 °C`** | **`~4.0 years`** | Non-rechargeable; **requires** series `1N5819` USB charge-blocking diode |
 
 ---
 
@@ -173,4 +186,4 @@ Print in **white or light-grey PETG** on Bambu Lab A1 (**Split to Objects**, **0
 | [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) | Mobile push notification automations (`≥85%`, rapid fill, low battery, cleaning, stale) |
 | [`case_v2.scad`](case_v2.scad) | **Production v2** 3-plate support-free PETG enclosure, concrete-isolated C-clamp & `120°` PVC tripod (`33` hardware pcs) |
 | [`gateway_case.scad`](gateway_case.scad) | Zero-screw snap-fit desktop dust enclosure for Heltec V3 (internal coax bay + SMA bulkhead + OLED window) |
-| [`implementation_plan.md`](implementation_plan.md), [`DEV_SETUP.md`](DEV_SETUP.md) & [`NEXT_STEPS.md`](NEXT_STEPS.md) | Complete engineering spec, wiring tables, bench bring-up guide, and deployment checklist |
+| [`implementation_plan.md`](implementation_plan.md) & [`DEV_SETUP.md`](DEV_SETUP.md) | Complete engineering spec, wiring tables, and bench bring-up guide |

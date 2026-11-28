@@ -67,6 +67,7 @@ const int LORA_TX_POWER_DBM = 14;
 
 static int prevCleanDistMM = -1;
 static uint8_t lowBatCount = 0;
+static uint16_t wakeCount = 0;
 
 #if !DEV_MODE
 bool isUsbVbusPresent() {
@@ -130,10 +131,11 @@ void configureLowPowerSilicon() {
 }
 
 void enterDeepSleep(uint16_t cycles) {
-  // Always command SX1276 into 0.2 uA sleep (even after a failed LoRa.begin(), which leaves SX1276 in 1.6 mA STDBY!)
-  // and release NRESET to high-Z so SX1276's internal pull-up holds it natively with zero cross-rail current.
+  // Command SX1276 into 0.2 uA sleep (even after a failed LoRa.begin(), which leaves SX1276 in 1.6 mA STDBY!)
+  // and hold NRESET firmly HIGH (same 3.3V rail as RFM95 VDD -> 0.0 uA, never floats in humid/freezing air!).
   LoRa.sleep();
-  pinMode(RFM95_RST, INPUT);
+  pinMode(RFM95_RST, OUTPUT);
+  digitalWrite(RFM95_RST, HIGH);
 
   // Clamp RX1 (D0) to LOW only after SEN0311 is unpowered so the 1.5 m UTP lead cannot float in sleep
   // while guaranteeing zero phantom-powering (D0 = 0V = GND).
@@ -242,7 +244,8 @@ void setup() {
   LoRa.setTxPower(LORA_TX_POWER_DBM);
   LoRa.enableCrc();
   LoRa.sleep();
-  pinMode(RFM95_RST, INPUT);
+  pinMode(RFM95_RST, OUTPUT);
+  digitalWrite(RFM95_RST, HIGH);
 
 #if DEV_MODE
   for (int i = 0; i < 2; i++) {
@@ -379,14 +382,18 @@ void readTelemetryAdc(float &vbatOut, int &tempCOut) {
   power_adc_enable();
   ADCSRA |= (1 << ADEN);
 
-  // 1. Resting battery OCV on A9 against precision 3.30V AP2112K AVCC (only ~4.5 mA load -> <2 mV LDO dropout down to 3.32V)
+  // 1. Resting battery OCV on A9 against precision 3.30V AP2112K AVCC (only ~4.5 mA load -> <2 mV LDO dropout down to 3.32V).
+  //    16x oversampling (~1.8 ms total) eliminates +-13 mV single-shot 10-bit quantization jitter.
   ADCSRB &= ~(1 << MUX5);
   ADMUX = (1 << REFS0);
   analogReference(DEFAULT);
   analogRead(VBAT_PIN);
   delay(5);
-  float measuredvbat = analogRead(VBAT_PIN);
-  vbatOut = (measuredvbat * 6.6f) / 1024.0f;
+  uint32_t sumAdc = 0;
+  for (uint8_t i = 0; i < 16; i++) {
+    sumAdc += (uint16_t)analogRead(VBAT_PIN);
+  }
+  vbatOut = ((float)sumAdc * 6.6f) / (1024.0f * 16.0f);
 
   // 2. ATmega32u4 on-chip temperature sensor: 2.56V internal reference + MUX5..0 = 100111
   ADMUX = (1 << REFS1) | (1 << REFS0) | 0x07;
@@ -428,6 +435,12 @@ uint16_t selectSleepCycles(int distMM, uint8_t quality, int deltaUpMM, uint8_t &
 }
 
 void loop() {
+  // Monotonic wake counter since boot (1, 2, 3...) — lets backend immediately detect unexpected cold brownout resets
+  wakeCount++;
+  if (wakeCount == 0) {
+    wakeCount = 2; // On 16-bit wrap (~60 years), avoid 1 so backend never mistakes wrap for a reboot
+  }
+
   // Measure resting battery OCV and ambient die temperature FIRST (before ultrasonic load & MCU self-heating)
   float vbat = 0.0f;
   int tempC = 0;
@@ -476,7 +489,7 @@ void loop() {
   LoRa.print("\",\"d\":");
   LoRa.print(distMM);
   LoRa.print(",\"v\":");
-  LoRa.print(vbat, 2);
+  LoRa.print(vbat, 3);
   LoRa.print(",\"t\":");
   LoRa.print(tempC);
   LoRa.print(",\"s\":");
@@ -485,13 +498,16 @@ void loop() {
   LoRa.print(quality);
   LoRa.print(",\"n\":");
   LoRa.print(nextSleepHours);
+  LoRa.print(",\"c\":");
+  LoRa.print(wakeCount);
   LoRa.print("}");
   LoRa.endPacket();
   wdt_disable();
 
 #if DEV_MODE
   LoRa.sleep();
-  pinMode(RFM95_RST, INPUT);
+  pinMode(RFM95_RST, OUTPUT);
+  digitalWrite(RFM95_RST, HIGH);
   digitalWrite(STATUS_LED, LOW);
 
   Serial.print(F("TX -> {\"id\":\""));
@@ -499,7 +515,7 @@ void loop() {
   Serial.print(F("\",\"d\":"));
   Serial.print(distMM);
   Serial.print(F(",\"v\":"));
-  Serial.print(vbat, 2);
+  Serial.print(vbat, 3);
   Serial.print(F(",\"t\":"));
   Serial.print(tempC);
   Serial.print(F(",\"s\":"));
@@ -508,6 +524,8 @@ void loop() {
   Serial.print(quality);
   Serial.print(F(",\"n\":"));
   Serial.print(nextSleepHours);
+  Serial.print(F(",\"c\":"));
+  Serial.print(wakeCount);
   Serial.print(F("}  ("));
   if (quality == 0) Serial.print(F("OK"));
   else if (quality == 1) Serial.print(F("NOISY_SPREAD"));
