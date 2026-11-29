@@ -111,6 +111,46 @@ To add a second node on a rainwater tank:
 
 ---
 
+## Telemetry Reference: Statuses, Signal Quality & Sensor Health
+
+### 1. Firmware Quality Code (`q`) → `signal_quality`
+
+| Firmware `q` | Firmware `d` | Backend `signal_quality` | Meaning |
+| :-: | :-: | :--- | :--- |
+| **`0`** | `120..4499` mm | `ok` | Clean 3-frame median with spread `≤ 80 mm` (`MAX_SPREAD_MM`). |
+| **`1`** | `120..4499` mm | `noisy_spread` | Valid echoes received, but max–min spread across the 3-frame burst exceeded `80 mm` (turbulence, foam, or condensation jitter). |
+| **`2`** | `-2` | `close_fouling` | Median echo `< 120 mm` (`MIN_VALID_DIST_MM`) — droplet or spiderweb directly on the ultrasonic eyes (rejected so it never fakes `100% FULL`). |
+| **`3`** | `-1` | `timeout` | Zero valid UART frames received from `SEN0311` across both bursts (sensor blinded by frost/foam/condensation, disconnected, or loose wire). |
+| **`4`** | `-1` | `low_battery_hibernate` | Resting battery voltage dropped below **`3.42 V`** for 2 consecutive wakes — node skipped ultrasonic sensing and entered `24 h` hibernation to protect the Li-Po cell. |
+
+### 2. Backend `status` (`sensor.pooping_septic_status`)
+
+| `status` value | Source / Precedence | Meaning & Behavior |
+| :--- | :--- | :--- |
+| **`ok`** | Packet (`q = 0`) | Clean reading accepted; `distance_mm`, `fill_percent`, and volumes updated. |
+| **`ok_noisy`** | Packet (`q = 1`) | Reading accepted, but acoustic spread was `> 80 mm` and jump wasn't suspicious. Increments `consecutive_errors`. |
+| **`suspect_spike`** | Backend filter | Sudden upward level jump (`> 550 mm` when clean, or `> 120 mm` when noisy) held for 1 cycle (`pending_spike_mm`) until confirmed by the next wake. Preserves last good `distance_mm`. |
+| **`close_fouling`** | Packet (`q = 2`) | Echo `< 120 mm` (droplet/cobweb on eyes). Preserves last good `distance_mm` and increments `consecutive_errors`. |
+| **`sensor_error`** | Packet (`q = 3` or invalid `d`) | Ultrasonic timeout or invalid distance payload. Preserves last good `distance_mm` and increments `consecutive_errors`. |
+| **`low_battery_hibernate`** | Packet (`q = 4`) | Node conserving battery in `24 h` sleep (`< 3.42 V`). Preserves last good `distance_mm` and does **not** increment `consecutive_errors`. |
+| **`waiting_for_first_packet`** | Initial boot | Backend started with no saved `last_state.json` and hasn't received a packet yet. |
+| **`serial_error: <msg>`** | USB error (before 1st packet) | USB serial port to Heltec V3 could not be opened before any packet was received. |
+| **`gateway_disconnected`** | USB error (after 1st packet) | Heltec V3 USB-C port disconnected/errored while last packet is still fresh (`gateway_ok = false`, `binary_sensor...gateway_connected = off`). |
+| **`stale`** | **Highest override** | No packet received within `stale_after_seconds` (dynamically `2.4×` the node's `next_wake_hours`: `4.8 h` / `9.6 h` / `19.2 h` / `57.6 h`). Triggers `pooping_septic_stale_alert`. |
+
+### 3. Backend `sensor_health` (`sensor.pooping_septic_sensor_health`)
+
+| `sensor_health` value | Meaning |
+| :--- | :--- |
+| **`unknown`** | No packets received yet. |
+| **`healthy`** | Last measurement was clean (`q = 0`, resetting `consecutive_errors = 0`). Also preserved during `low_battery_hibernate`. |
+| **`noisy`** | `1–2` consecutive `ok_noisy` (`q = 1`) cycles. |
+| **`suspect_spike`** | `1–2` consecutive unconfirmed upward jump rejections. |
+| **`degraded`** | `1–2` consecutive `close_fouling` (`q = 2`) or `sensor_error` (`q = 3`) cycles. |
+| **`needs_cleaning`** | **`≥ 3` consecutive** error, fouling, noisy, or spike cycles (`fouling_alert_cycles`). Flips `binary_sensor.pooping_septic_sensor_cleaning_needed` to **`on`**. |
+
+---
+
 ## Power Management & Battery Life (`2500 mAh` Li-Po)
 
 [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) (`DEV_MODE 0`) implements **adaptive `8h → 4h → 2h` deep sleep** (`8 h` when `<70%` full, `4 h` at `70–83%`, `2 h` at `≥83%` / rapid rise / anomaly, plus **`24 h` low-battery hibernate** below `3.42 V` so the Li-Po never hits `2.4 V` PCM cutoff) alongside full silicon-level shutdown:
