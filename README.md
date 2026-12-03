@@ -120,8 +120,9 @@ To add a second node on a rainwater tank:
 | **`0`** | `120..4499` mm | `ok` | Clean 3-frame median with spread `≤ 80 mm` (`MAX_SPREAD_MM`). |
 | **`1`** | `120..4499` mm | `noisy_spread` | Valid echoes received, but max–min spread across the 3-frame burst exceeded `80 mm` (turbulence, foam, or condensation jitter). |
 | **`2`** | `-2` | `close_fouling` | Median echo `< 120 mm` (`MIN_VALID_DIST_MM`) — droplet or spiderweb directly on the ultrasonic eyes (rejected so it never fakes `100% FULL`). |
-| **`3`** | `-1` | `timeout` | Zero valid UART frames received from `SEN0311` across both bursts (sensor blinded by frost/foam/condensation, disconnected, or loose wire). |
-| **`4`** | `-1` | `low_battery_hibernate` | Resting battery voltage dropped below **`3.42 V`** for 2 consecutive wakes — node skipped ultrasonic sensing and entered `24 h` hibernation to protect the Li-Po cell. |
+| **`3`** | `-1` | `timeout` | Zero valid UART frames received from `SEN0311` across both bursts (power/wiring/disconnected sensor fault). |
+| **`4`** | `-1` | `low_battery_hibernate` | Resting battery voltage dropped below **`3.42 V`** (`3.32 V` when `< 0 °C`) for 2 consecutive wakes — node skipped ultrasonic sensing and entered `24 h` hibernation to protect the Li-Po cell. |
+| **`5`** | `-3` | `acoustic_blind` | Valid-checksum `0x0000`/out-of-range frames received from `SEN0311` — proves Pololu 2810, cable, and sensor MCU are alive, isolating the fault strictly to water droplets/frost/foam damping the ultrasonic eyes. |
 
 ### 2. Backend `status` (`sensor.pooping_septic_status`)
 
@@ -131,8 +132,9 @@ To add a second node on a rainwater tank:
 | **`ok_noisy`** | Packet (`q = 1`) | Reading accepted, but acoustic spread was `> 80 mm` and jump wasn't suspicious. Increments `consecutive_errors`. |
 | **`suspect_spike`** | Backend filter | Sudden upward level jump (`> 550 mm` when clean, or `> 120 mm` when noisy) held for 1 cycle (`pending_spike_mm`) until confirmed by the next wake. Preserves last good `distance_mm`. |
 | **`close_fouling`** | Packet (`q = 2`) | Echo `< 120 mm` (droplet/cobweb on eyes). Preserves last good `distance_mm` and increments `consecutive_errors`. |
-| **`sensor_error`** | Packet (`q = 3` or invalid `d`) | Ultrasonic timeout or invalid distance payload. Preserves last good `distance_mm` and increments `consecutive_errors`. |
-| **`low_battery_hibernate`** | Packet (`q = 4`) | Node conserving battery in `24 h` sleep (`< 3.42 V`). Preserves last good `distance_mm` and does **not** increment `consecutive_errors`. |
+| **`acoustic_blind`** | Packet (`q = 5`) | Sensor UART & power healthy, but piezo eyes damped by droplets/frost/foam (`0x0000` frames). Preserves last good `distance_mm` and increments `consecutive_errors`. |
+| **`sensor_error`** | Packet (`q = 3` or invalid `d`) | Zero valid UART frames received (wiring/power/sensor fault). Preserves last good `distance_mm` and increments `consecutive_errors`. |
+| **`low_battery_hibernate`** | Packet (`q = 4`) | Node conserving battery in `24 h` sleep (`< 3.42 V`, or `< 3.32 V` below `0 °C`). Preserves last good `distance_mm` and does **not** increment `consecutive_errors`. |
 | **`waiting_for_first_packet`** | Initial boot | Backend started with no saved `last_state.json` and hasn't received a packet yet. |
 | **`serial_error: <msg>`** | USB error (before 1st packet) | USB serial port to Heltec V3 could not be opened before any packet was received. |
 | **`gateway_disconnected`** | USB error (after 1st packet) | Heltec V3 USB-C port disconnected/errored while last packet is still fresh (`gateway_ok = false`, `binary_sensor...gateway_connected = off`). |
@@ -146,14 +148,36 @@ To add a second node on a rainwater tank:
 | **`healthy`** | Last measurement was clean (`q = 0`, resetting `consecutive_errors = 0`). Also preserved during `low_battery_hibernate`. |
 | **`noisy`** | `1–2` consecutive `ok_noisy` (`q = 1`) cycles. |
 | **`suspect_spike`** | `1–2` consecutive unconfirmed upward jump rejections. |
-| **`degraded`** | `1–2` consecutive `close_fouling` (`q = 2`) or `sensor_error` (`q = 3`) cycles. |
+| **`degraded`** | `1–2` consecutive `close_fouling` (`q = 2`), `acoustic_blind` (`q = 5`), or `sensor_error` (`q = 3`) cycles. |
 | **`needs_cleaning`** | **`≥ 3` consecutive** error, fouling, noisy, or spike cycles (`fouling_alert_cycles`). Flips `binary_sensor.pooping_septic_sensor_cleaning_needed` to **`on`**. |
+
+### 4. REST API Endpoints & Key Diagnostic Fields
+
+Endpoints served by [`backend/pooping_backend.py`](backend/pooping_backend.py) on port `8000`:
+* `GET /api/pooping` — default tank telemetry JSON (`septic`)
+* `GET /api/tanks` — all configured tanks map + `gateway_ok`
+* `GET /api/tanks/{tank_id}` — single tank telemetry JSON
+* `GET /api/homeassistant/package` — auto-generated Home Assistant `rest:` YAML for all tanks
+* `GET /health` — liveness & serial gateway status
+
+| JSON Field | Source | Meaning |
+| :--- | :--- | :--- |
+| `distance_mm`, `fill_percent`, `volume_liters`, `remaining_liters` | Computed | Latest accepted level reading & tank volumes from `tanks.json` calibration (`1720 / 220 mm`, `10,000 L`). Held on `sensor_error` / `close_fouling` / `low_battery_hibernate`. |
+| `battery_v`, `battery_percent` | Firmware `v` (16× ADC) | Resting 3-decimal Li-Po open-circuit voltage (`V`) and temperature-independent 1S Li-Po lookup `%`. |
+| `battery_mv_per_day` | Backend OLS slope | Rolling linear-regression battery drain rate (`mV/day`, populated after ≥ 3 wakes spanning ≥ 6 h). `< 3 mV/day` at steady temp = zero hardware leak. |
+| `enclosure_temp_c` | Firmware `t` | Internal ATmega32u4 die temperature (`°C`, calibrated via `TEMP_OFFSET_C`). |
+| `sample_spread_mm` | Firmware `s` | Max − min ultrasonic spread (`mm`) across the 3-frame burst (`null` on timeout/fouling). |
+| `rssi_dbm`, `snr_db` | Heltec V3 gateway | Received `868.125 MHz` LoRa signal strength (`dBm`) & signal-to-noise ratio (`dB`). |
+| `level_change_mm`, `rapid_fill_alert`, `pending_spike_mm` | Backend filter | Delta vs previous accepted reading, rapid-inflow alert flag (`≥ 120 mm`), and unconfirmed jump held for 1-cycle confirmation. |
+| `wake_count`, `unexpected_reboots` | Firmware `c` / Backend | Monotonic boot-session wake counter; if `c` resets to `1` unexpectedly, `unexpected_reboots` increments (spots brownouts or manual resets). |
+| `next_wake_hours`, `stale_after_seconds` | Firmware `n` / Backend | Node's scheduled next deep sleep (`8` / `4` / `2` / `24 h`) and dynamic staleness deadline (`2.4×` `next_wake_hours`). |
+| `gateway_ok`, `serial_error` | Backend serial thread | Live USB-C connection state to the Heltec V3 gateway (`false` + error string if unplugged). |
 
 ---
 
 ## Power Management & Battery Life (`2500 mAh` Li-Po)
 
-[`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) (`DEV_MODE 0`) implements **adaptive `8h → 4h → 2h` deep sleep** (`8 h` when `<70%` full, `4 h` at `70–83%`, `2 h` at `≥83%` / rapid rise / anomaly, plus **`24 h` low-battery hibernate** below `3.42 V` so the Li-Po never hits `2.4 V` PCM cutoff) alongside full silicon-level shutdown:
+[`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) (`DEV_MODE 0`) implements **adaptive `8h → 4h → 2h` deep sleep** (`8 h` when `<70%` full, `4 h` at `70–83%`, `2 h` at `≥83%` / rapid rise / anomaly, plus **`24 h` low-battery hibernate** below `3.42 V` [`3.32 V` below `0 °C` to prevent false winter-ESR hibernation] so the Li-Po never hits `2.4 V` PCM cutoff), **`8 s` hardware WDT** guarding both sensor bursts and LoRa TX, alongside full silicon-level shutdown:
 * **`VBUS`-gated USB shutdown:** Checks `USBSTA & (1 << VBUS)` at boot — skips the `5 s` upload window immediately on battery power (`0 ms` LED/PLL waste, zero end-of-life brownout boot-loop) and shuts down `UDCON`, `UDIEN`, `USBINT`, `FRZCLK`, `PLLCSR`/`PLLFRQ`, `USBCON` (`USBE`/`OTGPADE`/`VBUSTE`), `UHWCON` (`UVREGE`), and `PRUSB`.
 * **`<12 ms` scoped 16× oversampled ADC & resting OCV:** Enables `ADC` solely during `readTelemetryAdc()` *before* powering the ultrasonic sensor (averaging 16 readings to `3`-decimal `mV` resolution), transmits a monotonic `wake_count` (`"c"`) so the backend immediately spots brownout reboots and tracks live `battery_mv_per_day`, then shuts off the `2.56 V` bandgap (`ADMUX = (1 << REFS0)`) and gates `ADEN`/`PRADC`.
 * **Zero shoot-through & zero floating pins:** Disables `ACSR` (`ACD=1`) and Schmitt triggers (`DIDR0=0xFF`, `DIDR1.AIN0D`, `DIDR2` `ADC8D..ADC13D` incl. mid-rail `A9/VBAT`), drives `PB0/SS` `LOW`, pulls up unused GPIOs, holds `RFM95_RST` firmly `OUTPUT HIGH` (`3.3 V = RFM95 VDD → 0.0 µA`, never floating in frost), and commands `LoRa.sleep()` even on cold-boot init retries (preventing `1.6 mA` `SX1276` `STDBY` drain).
@@ -170,11 +194,12 @@ To add a second node on a rainwater tank:
 | **Total 4-Season Average (Stock Feather)** | **`~140–200 µA`** | **`~14–22 months`** (`2125 mAh` to `15%` alert + `3%/yr` self-discharge) |
 | **Total w/ Optional `D1` (`BAS16`) + `1 MΩ` Divider + `BOD OFF`** | **`~69–108 µA`** | **`~27–42+ months` (`2.3–3.5+ years`)** |
 
-### Cold-Weather Voltage Drop vs. Real Leak & Drop-In Battery Upgrades (`case_v2.scad`)
+### Cold-Weather Voltage Drop, `MCP73831` Hardware Leak Fix & Drop-In Battery Upgrades
 
-Moving a freshly USB-flashed Li-Po from `+22 °C` indoors to sub-zero outdoors (`-1 °C`) naturally drops reported `battery_v` by `~25–40 mV` over the first night due to post-USB surface relaxation and cold impedance — check `battery_mv_per_day` in `/api/pooping` over `24–48 h` at steady outdoor temperature (`< 3 mV/day` = healthy, zero leak).
+* **Normal cold relaxation:** Moving a freshly charged Li-Po from `+22 °C` indoors to sub-zero outdoors (`-4 °C`) naturally drops `battery_v` by `~25–40 mV` over the first night. Check `battery_mv_per_day` over `24–48 h` at steady outdoor temperature (`< 3 mV/day` = healthy, zero leak).
+* **Verified `MCP73831` hardware leak fix (live node):** A damaged onboard `MCP73831` Li-Po charger IC (upper 5-pin `SOT-23-5` left of `RST`) back-feeds `~3.8 V` onto `USB` and draws `~4.9 mA` even with `EN` shorted to `GND`. Desoldering the faulty `MCP73831` dropped sleep current immediately from **`4.9 mA` → `0.10 mA`** (verified `3.996 V → 3.996 V`, `0.000 V` overnight drop at `-4 °C → -2 °C`). **Note:** with `MCP73831` removed, Micro-USB still flashes/powers the Feather normally, but **does not charge the Li-Po** — unplug the JST battery and recharge externally at `4.20 V` CC/CV (`0.5–1.0 A` limit; see [`DEV_SETUP.md`](DEV_SETUP.md#step-8-sleep-current-fault-isolation-mcp73831-leak-test--external-li-po-charging)).
 
-If you want effortless **`2–4+ year`** winter headroom inside the **exact already-printed `case_v2.scad` enclosure** (`92 × 56 × 15.5 mm` under-PCB floor tray, `28.4 mm` headroom above PCB):
+If you want effortless **`2–4+ year`** winter headroom inside the **exact already-printed `case_v2.scad` / `case_v3.scad` enclosure** (`92 × 56 × 15.5 mm` under-PCB floor tray, `28.4 mm` headroom above PCB):
 
 | Drop-In Battery Option | Fit in `case_v2.scad` | Cold Rating | Autonomy (Stock Feather) | Notes |
 | :--- | :--- | :---: | :---: | :--- |
@@ -187,27 +212,47 @@ If you want effortless **`2–4+ year`** winter headroom inside the **exact alre
 
 ## 3D Printing & Hardware BOM (Bambu Lab A1, 0 Supports)
 
-Print in **white or light-grey PETG** on Bambu Lab A1 (**Split to Objects**, **0 supports**, `0.20 mm` layers [`0.16 mm` on `plate3_pvc_tripod` / `pvc_head` for crisp `M12×1.5` threads], `Aligned` seam, `5–6` wall loops, `6` top/bottom, `25–30%` **Gyroid** [never Grid], `Arachne`, flow `0.96–0.98`, outer wall `60–80 mm/s`, fan `30–40%` [`60–70%` overhangs], `245–255 °C` nozzle, `75–80 °C` Textured PEI bed, **`5 mm` Outer brim only**):
-* **[`case_v2.scad`](case_v2.scad)** — 3 clean support-free plates calibrated for a **`75 cm × 54.1 mm`** concrete lid over a **`61 cm`** concrete chimney (`70 mm` brick rim shelf), resting uniformly on **4 identical `11.0 mm` PETG pads** (`lid_seat_height = 11.0` shared by `c_clamp_arm` + `3× chimney_rim_saddle`):
-  * **`plate1_box` (`208 × 196 mm`):** `main_enclosure` + `enclosure_lid` + `sen0311_front_cup`.
-  * **`plate2_canopy_c_arm` (`237 × 207 mm`):** snap-on `solar_shield` + streamlined **`5.0 mm` Cat5e UTP `c_clamp_arm`** (`6.2 × 9.0 mm` channel, `5.00 mm` snap clips, `115 mm` bottom leg exiting right beside Saddle A at `82–98 mm`, exact `11.0 mm` brick seat).
-  * **`plate3_pvc_tripod` (`224 × 241 mm`, default render):** `3× chimney_rim_saddle` (`60×34×11 mm`, `30°` beveled tops, built-in `Y = 17 mm` spoke stop) + `1× pvc_tripod_hub` (`120°` 3-way hub) + `1× pvc_bottom_sensor_head` (`4.0°` tilt, pipe offset `-52 mm` behind rubber boot with **direct printed `M12×1.5` female thread** for an IP68 `KAB-08513` bottom gland — seals the PVC pipe & internal UTP splice dry against `100% RH / H2S`, mates with `sen0311_front_cup`). Uses **one `2 m` Castorama `AKS Zielonka RLM 20` / `RL 20` (`Ø20 mm`) PVC-U pipe** cut to **`2× 27.0 cm` plain spokes + `1× 26.0 cm` cable spoke (Spoke A — `~1 cm` shorter for the UTP curve behind Saddle A's exit port) + `1× 84.0 cm` vertical drop** (`57 kg` lid sits directly on the `3×` `11 mm` saddles + `c_clamp_arm` and slides off freely!).
-* **[`gateway_case.scad`](gateway_case.scad)** — 1 mini plate (`both`, ~25 g, 0 screws) for the Heltec V3 beside your Mac Mini.
-* **Fasteners & Sealing (`33` pieces total):**
-  * Box, Lid, C-Clamp & Sensor Cup (`16` pcs): `4×` M3 inserts (`JUS-22039`), `4× M3×10`, `2× M5×16` pan-head + `2× M5` nuts (keyhole), `2× M5×25` + `2× M5` nuts (sensor cup) + `1×` IP68 `M12×1.5` gland (`KAB-08513`).
-  * `120°` PVC Tripod (`plate3_pvc_tripod`, `17` pcs): `6× M5×25` + `6× M5` nuts (split pinch clamps on 3 saddles + 3 hub spokes), `2× M5×35` + `2× M5` nuts (anti-drop through-pins at top & bottom of `84 cm` vertical pipe), **`1×` IP68 `M12×1.5` gland (`KAB-08513`)** for bottom of `pvc_bottom_sensor_head` (no locknut needed), and **`~1.5 m` Cat5e UTP (`5.0 mm` OD)** extension (`SEN0311` Red→**Orange** `VOUT`, Black→**Brown** `GND`, White→**Green** `Feather RX`, Yellow→**Blue** unconnected; solder splice tucked dry inside vertical PVC pipe!).
+![4-Season Chimney Architecture & Hardening](docs/images/01_chimney_before_after.jpg)
+
+Print in **white or light-grey PETG** on Bambu Lab A1 (**1 model → 1 STL file**, arrange/duplicate freely in your slicer, **0 supports**, `0.20 mm` layers [`0.16 mm` on `case_v3_pvc_head.stl` for crisp `M12×1.5` threads], `Aligned` seam, `4–5` wall loops, `6` top/bottom, `25–30%` **Gyroid** [never Grid], `Arachne`, flow `0.96–0.98`, outer wall `60–80 mm/s`, fan `30–40%` [`60–70%` overhangs], `245–255 °C` nozzle, `75–80 °C` Textured PEI bed, **`5 mm` Outer brim only**):
+* **Base Node & PVC Tripod ([`case_v3.scad`](case_v3.scad) — 6 individual STLs):** calibrated for a **`75 cm × 54.1 mm`** concrete lid over a **`61 cm`** concrete chimney (`70 mm` brick rim shelf, `11.0 mm` uniform lid seat height):
+  * `stl/case_v3_enclosure.stl` (`1×`) + `stl/case_v3_lid.stl` (`1×`) — outdoor electronics housing
+  * `stl/case_v3_shield.stl` (`1×`) + `stl/case_v3_c_arm.stl` (`1×`) — snap-on solar canopy + `5.0 mm` Cat5e UTP lid-mounted C-clamp arm
+  * `stl/case_v3_pvc_hub.stl` (`1×`) + `stl/case_v3_pvc_head.stl` (`1×`) — `120°` 3-way PVC hub + bottom `4.0°` sensor head with direct printed `M12×1.5` female thread for IP68 `KAB-08513` bottom gland. Uses **one `2 m` Castorama `AKS Zielonka RLM 20` / `RL 20` (`Ø20 mm`) PVC-U pipe** cut to **`2× 27.0 cm` plain spokes + `1× 26.0 cm` cable spoke (Spoke A) + `1× 84.0 cm` vertical drop** (`57 kg` lid slides off freely!).
+* **v4 1-Piece Bolted `360°` Rim Ring + Integrated Saddles ([`case_v4_ring.scad`](case_v4_ring.scad) — 4 individual STLs via `./export_stl.sh ring`, `0` supports):** replaces loose dovetails + standalone saddles + zip-ties with **`9× 40°` bolted arcs** (`9× M5×16` bolts + captive hex nuts + flat `Z = 0` shear keys) forming **ONE rigid `Ø658 mm` wheel** that physically cannot fit down the `Ø610 mm` chimney:
+  * `stl/case_v4_ring_saddle_arc_a.stl` (`1×`, `40°` w/ cable exit), `stl/case_v4_ring_saddle_arc_plain.stl` (`2×`, `160°` & `280°`), `stl/case_v4_ring_gate_arc.stl` (`1×`, `0°` arched `46 mm` C-clamp gate), `stl/case_v4_ring_plain_arc.stl` (`5×`).
+* **v4 Sensor & XPS Upgrades ([`case_v4_upgrades.scad`](case_v4_upgrades.scad) — 2 individual STLs via `./export_stl.sh upgrades`, `0` supports, `~75 g` PETG — assembly & cutaways in [`DEV_SETUP.md` Step 10](DEV_SETUP.md#step-10-installing-the-v4-4-season-upgrades-case_v4_upgradesscad--50-mm-xps-disc)):**
+  * `stl/case_v4_upgrades_sensor_cup_v4.stl` (`1×`, `5.2 mm` base → `1.2 mm` proud piezo tips, `45°` bevels, `+3.2 mm` top drip-breaker eave, zero `0.425 mm` capillary ring; reuses existing `2× M5×25`) + `stl/case_v4_upgrades_xps_flange.stl` (`1×`, `Ø96 mm` pipe collar at `Z = -14 cm` holding a simple 2-cut `Ø590 × 50 mm` closed-cell XPS disc right below `pvc_tripod_hub`).
+* **Indoor Gateway ([`gateway_case.scad`](gateway_case.scad) — 2 individual STLs via `./export_stl.sh gateway`, ~25 g, 0 screws):** `stl/gateway_case_base.stl` (`1×`) + `stl/gateway_case_lid.stl` (`1×`).
+* **Fasteners & Sealing (`43` hardware pieces, `0` zip-ties needed!):**
+  * Box, Lid, C-Clamp & Sensor Cup (`16` pcs): `4×` M3 inserts (`JUS-22039`), `4× M3×10`, `2× M5×16` pan-head + `2× M5` nuts (keyhole), `2× M5×25` + `2× M5` nuts (sensor cup v4) + `1×` IP68 `M12×1.5` gland (`KAB-08513`).
+  * `120°` PVC Tripod (`17` pcs): `6× M5×25` + `6× M5` nuts (split pinch clamps on `3` integrated Saddle-Arcs + `3` hub spokes), `2× M5×35` + `2× M5` nuts (anti-drop vertical through-pins), **`1×` IP68 `M12×1.5` gland (`KAB-08513`)** for bottom of `pvc_bottom_sensor_head`, and **`~1.5 m` Cat5e UTP (`5.0 mm` OD)** extension.
+  * v4 1-Piece Bolted Rim Ring (`case_v4_ring.scad`): **`9× M5×16` + `9× M5` nuts** (circumferential inner-skirt bolt flanges; `0` zip-ties!).
+  * v4 4-Season Upgrade Plate (`case_v4_upgrades.scad`): **`1× M5×25` + `1× M5` nut** (`Ø96 mm` XPS pipe flange) + `1×` `50 mm` closed-cell XPS board cut to `Ø590 mm` (`Ø21 mm` center hole).
+
+---
+
+## Troubleshooting & Maintenance
+
+| Symptom | Most Likely Cause | Fix |
+| :--- | :--- | :--- |
+| **`status: "acoustic_blind"` (`q = 5`)** (`battery_v` steady, UART & sensor MCU confirmed alive!) | Condensation droplets, frost, or thick foam damping the `SEN0311` piezo eyes. | Dry/wipe the eyes and install the v4 condensation upgrades (`case_v4_ring` bolted rim ring + `Ø590 × 50 mm` XPS disc + `sen0311_front_cup_v4` — see [`DEV_SETUP.md` Steps 9–10](DEV_SETUP.md#step-9-printing--bolting-the-v4-one-piece-360-rim-ring--integrated-saddles-case_v4_ringscad)). |
+| **`status: "sensor_error"` / `signal_quality: "timeout"` (`q = 3`)** | Zero UART frames received — cold-shrunk/oxidized breadboard jumper on `RX` (`Pin 0`) / `VOUT` / `GND`, Pololu switch bumped, or loose wire. | Verify Pololu slide switch is **`Off`**, check `D5 → ON` & `RX` wire, and migrate off the breadboard onto soldered **`DFR-15088`** + `X7R` caps + masked `Plastik 70` (see [`DEV_SETUP.md`](DEV_SETUP.md#step-7-soldering-the-permanent-dfr-15088-protoboard--plastik-70-conformal-coating)). |
+| **Battery drains `> 5 mV/day` at steady temp or sleep current `> 0.3 mA`** | Blown/shorted onboard `MCP73831` charger IC (measure `GND→USB` with USB unplugged: `~3.8 V` = shorted) or uncleaned solder flux bridging `BAT`/`A9`. | Run the 60 s `EN→GND` leak test in [`DEV_SETUP.md`](DEV_SETUP.md#step-8-sleep-current-fault-isolation-mcp73831-leak-test--external-li-po-charging) and scrub `DFR-15088` with `99% IPA`. |
+| **Arduino IDE can't find Feather port when reflashing** | Production firmware (`DEV_MODE 0`) shuts down the ATmega32u4 USB peripheral during deep sleep. | Click **Upload** in Arduino IDE, then **single-tap `RESET`** on the Feather right as compiling switches to `Uploading...` (re-opens the 8 s Caterina bootloader). |
+| **`status: "gateway_disconnected"`** | Heltec V3 USB-C cable bumped or serial device re-enumerated. | Re-seat USB-C on Mac Mini — Docker auto-reconnects within 5 s (pin `SERIAL_PORT` via `/dev/serial/by-id/...` in `.env`). |
 
 ---
 
 ## Final Pre-Deployment Checklist
 
-1. **Solder, IPA-clean & conformal-coat `DFR-15088` ProtoBoard** per [`implementation_plan.md`](implementation_plan.md) (Pololu slide switch permanently **`Off`**; scrub solder flux off `BAT`/`A9` pads with `99% IPA` before `Plastik 70` coating so humid air cannot create microamp leakage paths).
+1. **Solder, add `-20 °C` `X7R` buffer caps, IPA-clean & safely conformal-coat `DFR-15088` ProtoBoard** per [`DEV_SETUP.md`](DEV_SETUP.md#step-7-soldering-the-permanent-dfr-15088-protoboard--plastik-70-conformal-coating) (`C1: 47–100 µF` `BAT`–`GND`, `C2: 22 µF` `3V`–`GND`; Pololu slide switch permanently **`Off`**; scrub solder flux with `99% IPA`; **mask all female headers, ARK terminal, Micro-USB, JST socket, `RST` button, and Pololu switch** before spraying `Plastik 70`).
 2. **Flash both node & gateway (`SF7`):**
    * Flash [`pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) to the **Heltec V3** (`868.125 MHz, SF7`).
-   * In [`pooping_node.ino`](firmware/pooping_node/pooping_node.ino), verify `TEMP_OFFSET_C` and `#define DEV_MODE 0`, click **Upload**, and **single-tap `RESET`** right as compiling switches to `Uploading...` (re-enters the 8 s Caterina bootloader).
-3. **Verify sleep current (15 s):** Unplug Micro-USB and measure battery `+` lead in **`mA` range** *(never `µA`, whose shunt resistance browns out the Feather during TX)* → on battery-only boot (`VBUS=0`), it reads & transmits immediately in `~1.5 s` and settles at **`~0.11–0.16 mA`** at `20 °C`.
-4. **Mount PVC tripod & verify chimney reading:** Confirm `/api/pooping` reads true liquid depth with low `sample_spread_mm` and `"next_wake_hours": 8` (or `4`/`2`).
-5. **Recharging:** When Home Assistant fires `binary_sensor.pooping_septic_battery_low` (`≤ 15%` / `~3.68 V`), pop off `solar_shield`, slide `main_enclosure` `8 mm` off its keyholes, undo `4× M3×10` lid screws, and recharge over Micro-USB.
+   * In [`pooping_node.ino`](firmware/pooping_node/pooping_node.ino), verify `TEMP_OFFSET_C` and `#define DEV_MODE 0`, click **Upload**, and **single-tap `RESET`** right as compiling switches to `Uploading...`.
+3. **Verify sleep current (15 s):** Unplug Micro-USB and measure battery `+` lead in **`mA` range** *(never `µA`, whose shunt resistance browns out the Feather during TX)* → on battery-only boot (`VBUS=0`), it reads & transmits immediately in `~1.5 s` and settles at **`~0.10–0.16 mA`** at `20 °C`.
+4. **Mount unified v4 bolted ring + PVC tripod + v4 upgrades & verify reading:** Bolt the `9× 40°` [`case_v4_ring.scad`](case_v4_ring.scad) arcs (`9× M5×16`) into one rigid `Ø658 mm` wheel with the `3` PVC spokes, attach `sen0311_front_cup_v4` and `Ø96 mm` XPS pipe flange + `Ø590 × 50 mm` XPS disc (`Z = -9..-14 cm`), lower the single unified rig into the chimney with the `0°` gate aligned to `c_clamp_arm`, and confirm `/api/pooping` reads true liquid depth with low `sample_spread_mm` and `"next_wake_hours": 8` (or `4`/`2`).
+5. **Recharging:** When Home Assistant fires `binary_sensor.pooping_septic_battery_low` (`≤ 15%` / `~3.68 V`), pop off `solar_shield`, slide `main_enclosure` `8 mm` off its keyholes, undo `4× M3×10` lid screws, and recharge at room temperature (`> 0 °C`) — over Micro-USB on a stock Feather, or **unplug the JST battery and charge externally at `4.20 V` CC/CV (`0.5–1.0 A`)** on a Feather whose `MCP73831` has been removed.
 
 ---
 
@@ -215,15 +260,16 @@ Print in **white or light-grey PETG** on Bambu Lab A1 (**Split to Objects**, **0
 
 | Path | Purpose |
 | :--- | :--- |
-| [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) | Feather 32u4 RFM95 node firmware (`SF7`, 3-frame median, adaptive `8h/4h/2h` + `24h` hibernate sleep) |
+| [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) | Feather 32u4 RFM95 node firmware (`SF7`, 3-frame median, `q = 5 acoustic_blind`, `8 s` WDT, cold-aware `3.32 V` hibernate, adaptive `8h/4h/2h` sleep) |
 | [`firmware/pooping_gateway/pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) | Heltec WiFi LoRa 32 V3 USB-C gateway firmware (`SF7`, RadioLib v8 + OLED + boot/RX auto-recovery) |
-| [`backend/pooping_backend.py`](backend/pooping_backend.py) | FastAPI multi-tank REST API (hot-reloading `tanks.json`, dynamic staleness, 1S Li-Po OCV, HA YAML generator) |
+| [`backend/pooping_backend.py`](backend/pooping_backend.py) | FastAPI multi-tank REST API (hot-reloading `tanks.json`, `q = 5 acoustic_blind`, dynamic staleness, 1S Li-Po OCV, HA YAML generator) |
 | [`backend/tanks.json`](backend/tanks.json) / [`tanks.example.json`](backend/tanks.example.json) | Production tank calibration (`1720 / 220 mm` on 84 cm PVC tripod, `10,000 L`) & 2-tank rainwater example |
 | [`docker-compose.yml`](docker-compose.yml) / [`backend/Dockerfile`](backend/Dockerfile) | 1-command Docker Compose deployment (USB hot-plug safe, persistent `./data/` volume) |
 | [`backend/install_backend.sh`](backend/install_backend.sh) / [`pooping.service`](backend/pooping.service) | Alternative 1-click native Ubuntu `systemd` installer & unit template |
 | [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) | Static REST sensor reference (11 sensors + 4 binary sensors) |
 | [`homeassistant/pooping_dashboard.yaml`](homeassistant/pooping_dashboard.yaml) / [`pooping_tab_card.yaml`](homeassistant/pooping_tab_card.yaml) | Standalone Lovelace dashboard & single-tab card |
 | [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) | Mobile push notification automations (`≥85%`, rapid fill, low battery, cleaning, stale) |
-| [`case_v2.scad`](case_v2.scad) | **Production v2** 3-plate support-free PETG enclosure, concrete-isolated C-clamp & `120°` PVC tripod (`33` hardware pcs) |
+| [`case_v3.scad`](case_v3.scad) / [`case_v4_ring.scad`](case_v4_ring.scad) / [`case_v4_upgrades.scad`](case_v4_upgrades.scad) | **Base box, canopy, C-arm & tripod** (`case_v3`) + **v4 1-piece bolted `360°` ring w/ integrated saddles** (`case_v4_ring`, 4 STL models) + **v4 sensor cup & XPS flange** (`case_v4_upgrades`, 2 STL models) |
+| [`export_stl.sh`](export_stl.sh) / `stl/` | 1-command Docker OpenSCAD exporter (strictly **1 model → 1 STL**: `./export_stl.sh v4`, `./export_stl.sh ring`, `./export_stl.sh upgrades`, `./export_stl.sh`) & 14 individual `.stl` files |
 | [`gateway_case.scad`](gateway_case.scad) | Zero-screw snap-fit desktop dust enclosure for Heltec V3 (internal coax bay + SMA bulkhead + OLED window) |
-| [`implementation_plan.md`](implementation_plan.md) & [`DEV_SETUP.md`](DEV_SETUP.md) | Complete engineering spec, wiring tables, and bench bring-up guide |
+| [`DEV_SETUP.md`](DEV_SETUP.md) & `docs/images/` | Step-by-step wiring, ProtoBoard soldering + `-20 °C` `X7R` caps & `Plastik 70`, `MCP73831` diagnostics, v4 bolted ring & XPS/cup install with engineering diagrams |

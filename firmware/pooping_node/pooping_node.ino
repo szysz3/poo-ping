@@ -36,8 +36,11 @@ const int DIST_MOD_FILL_MM    = 670;
 const int DIST_HIGH_ALERT_MM  = 475;
 const int RAPID_RISE_WAKE_MM  = 80;
 
-// Deep-discharge Li-Po cutoff: well below the <=15% (~3.68V) HA alert, safely above 2.6V BOD & 2.4V PCM cutoff
-const float LOW_BAT_HIBERNATE_V = 3.42f;
+// Deep-discharge Li-Po cutoff: well below the <=15% (~3.68V) HA alert, safely above 2.6V BOD & 2.4V PCM cutoff.
+// Below 0 C, consumer Li-Po ESR rises sharply under the ~4.5mA active MCU load (~80-120mV sag), so lower
+// cutoff to 3.32V to avoid false 24h hibernation on freezing winter nights.
+const float LOW_BAT_HIBERNATE_V      = 3.42f;
+const float LOW_BAT_HIBERNATE_COLD_V = 3.32f;
 
 // Loop delay (ms) between measurements when DEV_MODE == 1.
 const unsigned long DEV_INTERVAL_MS = 5000;
@@ -270,6 +273,7 @@ int sampleBurst(int &distOut, int &spreadOut, uint8_t &qualityOut) {
   unsigned long start = millis();
   int validReadings[BURST_SAMPLES];
   int count = 0;
+  int validChecksumFrames = 0;
   uint8_t frame[4] = {0, 0, 0, 0};
   uint8_t filled = 0;
 
@@ -287,6 +291,7 @@ int sampleBurst(int &distOut, int &spreadOut, uint8_t &qualityOut) {
         frame[3] = b;
       }
       if (filled == 4 && frame[0] == 0xFF && (((0xFF + frame[1] + frame[2]) & 0xFF) == frame[3])) {
+        validChecksumFrames++;
         int dist = ((int)frame[1] << 8) | frame[2];
         if (dist >= 30 && dist < 4500) {
           validReadings[count++] = dist;
@@ -303,9 +308,14 @@ int sampleBurst(int &distOut, int &spreadOut, uint8_t &qualityOut) {
   }
 
   if (count == 0) {
-    distOut = -1;
     spreadOut = -1;
-    qualityOut = 3; // timeout / blinded
+    if (validChecksumFrames > 0) {
+      distOut = -3;
+      qualityOut = 5; // acoustic_blind: UART & SEN0311 alive, but piezo eyes damped (droplets/frost/foam)
+    } else {
+      distOut = -1;
+      qualityOut = 3; // timeout: zero valid UART frames (power/wiring/sensor fault)
+    }
     return 0;
   }
 
@@ -339,6 +349,16 @@ int sampleBurst(int &distOut, int &spreadOut, uint8_t &qualityOut) {
   return count;
 }
 
+uint8_t qualityRank(uint8_t q) {
+  switch (q) {
+    case 0: return 0; // ok
+    case 1: return 1; // noisy_spread
+    case 2: return 2; // close_fouling
+    case 5: return 3; // acoustic_blind (UART alive, eyes damped)
+    default: return 4; // timeout (3) / unknown
+  }
+}
+
 void readDistance(int &distMM, int &spreadMM, uint8_t &quality) {
   // Release D0 to high-Z INPUT before powering SEN0311 so there is never bus contention on SEN0311 TX
   pinMode(0, INPUT);
@@ -348,17 +368,24 @@ void readDistance(int &distMM, int &spreadMM, uint8_t &quality) {
   power_usart1_enable();
   Serial1.begin(9600);
 
+  // Arm 8s hardware Watchdog AFTER sleepSensorDelayMs() (LowPower.powerDown uses WDT interrupt & disables it on wake)
+  wdt_enable(WDTO_8S);
   int count = sampleBurst(distMM, spreadMM, quality);
+  wdt_disable();
 
-  // On any anomaly or sparse burst, wait ~370ms (continuous 40kHz pulse warm-up) and retry once
+  // On any anomaly or sparse burst, wait for continuous 40kHz pulse warm-up and retry once
   if (quality != 0 || count < BURST_SAMPLES) {
-    sleepSensorDelayMs(370);
+    sleepSensorDelayMs(quality == 5 ? 500 : 370);
+    wdt_enable(WDTO_8S);
     int retryDist, retrySpread;
     uint8_t retryQuality;
     int retryCount = sampleBurst(retryDist, retrySpread, retryQuality);
+    wdt_disable();
 
-    bool retryBetter = (retryQuality < quality) ||
-                       (retryQuality == quality && retryQuality <= 1 && retryCount >= count &&
+    uint8_t currRank = qualityRank(quality);
+    uint8_t retryRank = qualityRank(retryQuality);
+    bool retryBetter = (retryRank < currRank) ||
+                       (retryRank == currRank && retryQuality <= 1 && retryCount >= count &&
                         (retrySpread < spreadMM || retryCount > count));
     if (retryBetter) {
       distMM = retryDist;
@@ -446,7 +473,8 @@ void loop() {
   int tempC = 0;
   readTelemetryAdc(vbat, tempC);
 
-  if (vbat > 2.50f && vbat < LOW_BAT_HIBERNATE_V) {
+  const float hibernateCutoffV = (tempC < 0) ? LOW_BAT_HIBERNATE_COLD_V : LOW_BAT_HIBERNATE_V;
+  if (vbat > 2.50f && vbat < hibernateCutoffV) {
     if (lowBatCount < 10) lowBatCount++;
   } else {
     lowBatCount = 0;
@@ -534,6 +562,7 @@ void loop() {
     Serial.print(MIN_VALID_DIST_MM);
     Serial.print(F("mm"));
   } else if (quality == 4) Serial.print(F("LOW_BAT_HIBERNATE"));
+  else if (quality == 5) Serial.print(F("ACOUSTIC_BLIND"));
   else Serial.print(F("SENSOR_TIMEOUT"));
   Serial.println(F(")"));
 

@@ -33,6 +33,7 @@ QUALITY_LABELS = {
     2: "close_fouling",
     3: "timeout",
     4: "low_battery_hibernate",
+    5: "acoustic_blind",
 }
 
 # Realistic low-load 1S Li-Po resting OCV curve (Akyga AKY0156 @ <0.05C)
@@ -397,6 +398,8 @@ def process_packet(payload: dict[str, Any]) -> Optional[str]:
             q_code = 0
         elif _is_num(dist) and dist == -2:
             q_code = 2
+        elif _is_num(dist) and dist == -3:
+            q_code = 5
         else:
             q_code = 3
 
@@ -422,11 +425,16 @@ def process_packet(payload: dict[str, Any]) -> Optional[str]:
             st["status"] = "low_battery_hibernate"
             if st.get("sensor_health") in (None, "unknown"):
                 st["sensor_health"] = "healthy"
-        elif not _is_num(dist) or dist <= 0 or q_code in (2, 3):
+        elif not _is_num(dist) or dist <= 0 or q_code in (2, 3, 5):
             st["consecutive_errors"] = int(st.get("consecutive_errors") or 0) + 1
             st["pending_spike_mm"] = None
             st["rapid_fill_alert"] = False
-            st["status"] = "close_fouling" if q_code == 2 else "sensor_error"
+            if q_code == 2:
+                st["status"] = "close_fouling"
+            elif q_code == 5:
+                st["status"] = "acoustic_blind"
+            else:
+                st["status"] = "sensor_error"
             st["sensor_health"] = (
                 "needs_cleaning" if st["consecutive_errors"] >= fouling_cycles else "degraded"
             )

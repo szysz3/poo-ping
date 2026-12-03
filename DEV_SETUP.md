@@ -77,9 +77,10 @@ For the deep-chimney `84 cm` PVC tripod drop, extend the factory `SEN0311` lead 
    * **Quick sanity checks:**
      * Point sensor at ceiling/floor and move a flat book — `d` changes smoothly in `mm`, and `"n"` shifts automatically (`8` → `4` below `670 mm` → `2` below `475 mm`).
      * Hold your hand `< 12 cm` in front of the eyes — prints `{"d":-2,...,"q":2,"n":2} (CLOSE_FOULING_<120mm)`.
+     * Press a wet finger directly onto one piezo eye — prints `{"d":-3,...,"q":5,"n":2} (ACOUSTIC_BLIND)` (proves UART/cable are alive while eyes are damped).
      * If `d = -1 (SENSOR_TIMEOUT)`: verify Pololu slide switch is **`Off`**, `D5 → ON`, and the **GREEN** sensor wire goes to Feather **`RX`**.
 7. **Plug in the Li-Po Battery (Polarity Check First!):**
-   * With USB unplugged, confirm with a multimeter in continuity mode on the Feather's `JST BAT` pins: **Right pin (next to the `BAT` header pin) = `+` (RED)** and **Left pin (closest to Micro-USB) = `-` (`GND`, BLACK)**. *(Note: many Akyga / third-party JST-PH leads ship reversed — if Red is on the left, lift the white plastic tabs on the battery plug with a needle and swap the two metal pins one at a time before plugging in!)* Plug into `JST BAT` — amber `CHG` LED lights while charging over USB, and `"v"` reads `~3.7–4.2 V`.
+   * With USB unplugged, confirm with a multimeter in continuity mode on the Feather's `JST BAT` pins: **Right pin (next to the `BAT` header pin) = `+` (RED)** and **Left pin (closest to Micro-USB) = `-` (`GND`, BLACK)**. *(Note: many Akyga / third-party JST-PH leads ship reversed — if Red is on the left, lift the white plastic tabs on the battery plug with a needle and swap the two metal pins one at a time before plugging in!)* Plug into `JST BAT` — on a stock Feather the amber `CHG` LED lights while charging over USB, and `"v"` reads `~3.7–4.2 V`. *(If your Feather's onboard `MCP73831` charger IC has been removed — see Step 8 — `CHG` stays off and you charge the cell externally.)*
 
 ---
 
@@ -153,4 +154,117 @@ docker compose up -d --build
 2. Click **Upload** in Arduino IDE. *(Note: once `DEV_MODE 0` has shut down USB, **single-tap `RESET`** right as compiling switches to `Uploading...` to enter the 8-second Caterina bootloader.)*
 3. **15-second sleep-current check:** With Micro-USB unplugged and a multimeter in **`mA` mode** *(not `µA` mode, whose high shunt resistance browns out the Feather during TX!)* in series with the battery `+` lead:
    * Because `VBUS == 0`, the node skips the 5-second upload delay, takes its first 3-frame reading + `SF7` LoRa TX in `~1.5 s`, and enters deep sleep immediately.
-   * Confirm sleep current settles at **`~0.11–0.16 mA`** at `20 °C`.
+   * Confirm sleep current settles at **`~0.10–0.16 mA`** at `20 °C`.
+
+---
+
+## Step 7: Soldering the Permanent `DFR-15088` ProtoBoard & `Plastik 70` Conformal Coating
+
+![Top-Box -20°C Electronics & Firmware Resilience](docs/images/03_top_box_electronics_and_firmware.jpg)
+
+Solderless breadboards develop spring-contact oxidation and micro-dropouts in sub-zero / `100% RH` outdoor weather. Once your node is verified on the breadboard, move it permanently onto the **`DFR-15088` (`78 × 58 mm`)** ProtoBoard (snaps directly into `case_v2.scad` / `case_v3.scad` with zero custom PCB fabrication needed).
+
+### 7.1 How `DFR-15088` Differs from a Breadboard
+* Every hole on `DFR-15088` is an **isolated plated copper pad** — adjacent holes are **NOT** internally connected like breadboard rows!
+* Mount **female pin headers (`JUS-20029`)** for both the **Feather 32u4** and the **Pololu 2810**, plus the **4-pin ARK screw terminal (`KAB-09443`)** for the Cat5e UTP sensor cable. That way the Feather and Pololu remain pluggable and easy to replace/service.
+
+### 7.2 Step-by-Step ProtoBoard Soldering
+1. **Dry-fit layout on top side:** Place the female headers (use the Feather and Pololu plugged into them as an alignment jig while tacking the corner pins!) and the 4-pin ARK facing the `+X` M12 cable gland side. Verify the `78 × 58 mm` board drops cleanly into `main_enclosure` with `82 mm` antenna clearance.
+2. **Solder headers & ARK:** Set iron to **`320–350 °C`** (`60/40` or `63/37` leaded rosin-core solder is easiest; `360 °C` for lead-free). Heat both the pin and the copper pad for `1–2 s`, feed solder into the joint (not onto the iron tip), and lift smoothly to leave a shiny concave cone (Hershey's kiss).
+3. **Wire the 6 connections + `-20 °C` `X7R` buffer caps point-to-point on the underside:**
+   * Use insulated **`22–24 AWG` solid-core wire** (e.g., stripped Cat5e strands).
+   * Strip `3–4 mm` on each end, poke the wire through an **adjacent free hole** next to the target header pin, bend the bare tip flat over against the header pin on the underside, and solder the wire tip directly to the pin + pad (or bridge two neighboring pads cleanly with a short bent leg).
+   * Connections:
+     1. Feather `3V` → Pololu `VIN`
+     2. Feather `GND` → Pololu `GND` → ARK Pin `2` (UTP **Brown** / `SEN0311` Black)
+     3. Feather `D5` → Pololu `ON` *(verify Pololu slide switch is permanently **`Off`**!)*
+     4. Pololu `VOUT` → ARK Pin `1` (UTP **Orange** / `SEN0311` Red)
+     5. Feather `RX` (`Pin 0`) → ARK Pin `4` (UTP **Green** / `SEN0311` White)
+     6. ARK Pin `3` (UTP **Blue** / `SEN0311` Yellow) → **isolated pad (unconnected)**
+   * **Sub-zero `-20 °C` MLCC buffer capacitors (recommended, `< 0.1 µA` leakage — never electrolytic/tantalum!):**
+     * **`C1` (`47–100 µF`, `10–16 V` `X7R`/`X5R` MLCC)** across Feather **`BAT`** and **`GND`** (buffers cold Li-Po ESR sag during `SF7` LoRa TX).
+     * **`C2` (`22 µF`, `10–16 V` `X7R` MLCC)** across Feather **`3V` (`Pololu VIN`)** and **`GND`** (buffers sensor turn-on inrush).
+   * *(Optional future-proofing)* Leave the copper pads next to Feather **`D2 (SDA)`** and **`D3 (SCL)`** unblocked.
+4. **Continuity & short check (modules UNPLUGGED!):** With a multimeter in continuity/beep mode, confirm every single connection beeps end-to-end and verify **NO short** between `3V`, `VOUT`, `D5`, `RX`, and `GND`.
+5. **Flux scrub (critical for microamp sleep!):** Scrub the entire soldered underside with **`99%` Isopropyl Alcohol (IPA)** and an old toothbrush, rinse with fresh IPA, and let dry `15–20 min`. Leftover flux absorbs humidity and creates sneaky `0.5–5 mA` leakage paths!
+
+### 7.3 Safe `Plastik 70` Conformal Coating (Masking Rules!)
+`Plastik 70` is an insulating acrylic spray. If it gets inside a connector, switch, or header socket, it will insulate the contacts and break the circuit!
+
+1. **Unplug Feather, Pololu, and Li-Po battery** from the `DFR-15088` female headers before spraying.
+2. **Coat `DFR-15088` first:**
+   * Mask the **top openings** of the female headers and the **wire-entry & screw tops** of the 4-pin ARK terminal with Kapton or painter's tape.
+   * Spray **2 light even coats** (`15–20 cm` distance, `15–20 min` dry time between coats) across the entire soldered underside and exposed top copper.
+3. **Coat the Feather 32u4 & Pololu 2810 separately (optional extra humidity protection):**
+   * **MUST mask tightly with tape before spraying:**
+     * Micro-USB port (front opening + side slots)
+     * White **`JST BAT`** battery socket (both the front plug opening and top slot)
+     * **`RST`** tactile pushbutton (acrylic seeping inside freezes the button!)
+     * All **male header pins** sticking out the bottom (plug into sacrificial foam or tape them off)
+     * Green **Pololu 2810 mechanical slide switch** (must stay permanently **`Off`** and taped over!)
+     * Keep `U.FL` antenna pads masked if you ever plan to add an external antenna.
+   * Spray 2 thin coats on the exposed SMD components (ATmega32u4, RFM95 edges, resistors, Pololu MOSFET) — avoid pooling — let cure **`≥ 2 hours`** (`24 h` full cure) before peeling tape and re-inserting modules into the `DFR-15088` sockets.
+
+---
+
+## Step 8: Sleep-Current Fault Isolation (`MCP73831` Leak Test) & External Li-Po Charging
+
+If your battery drops faster than expected (`> 5 mV/day` at steady outdoor temperature, or multimeter shows `> 0.3 mA` sleep current):
+
+### 8.1 60-Second Hardware Leak Isolation
+1. **Check meter polarity & range:** Put multimeter in **`mA`** range in series with the battery `+` (red) lead; confirm positive reading (`~12–15 mA` during boot/sense, then settling to **`0.10–0.16 mA`** in sleep). *(A large negative reading like `-73 mA` means JST battery leads are reversed — disconnect immediately!)*
+2. **Test `GND` → `USB` pin voltage (Micro-USB UNPLUGGED, battery plugged in):**
+   * **Healthy Feather:** `0.00–0.15 V` (tiny Schottky reverse leakage only).
+   * **Shorted `MCP73831` charger IC:** **`~3.5–4.1 V`** back-feeding onto the `USB` pin!
+3. **Test `EN` shorted to `GND` (disables 3.3 V regulator, MCU, and RFM95 completely):**
+   * **Healthy Feather:** drops to **`~0.02–0.05 mA`**.
+   * **Shorted `MCP73831`:** stays stuck around **`~4.5–5.0 mA`** even with `EN = GND`!
+4. **Fix (confirmed live on this node):** Carefully desolder the onboard **`MCP73831`** Li-Po charger IC (the upper 5-pin `SOT-23-5` chip immediately left of the `RST` button). Sleep current drops immediately from **`4.9 mA` → `0.10 mA`** (`100 µA`), and Micro-USB continues to work normally for flashing firmware and Serial Monitor.
+
+### 8.2 Recharging the Li-Po Externally (Required When `MCP73831` Is Removed)
+> **Warning:** With `MCP73831` removed, plugging in Micro-USB powers the Feather but **does NOT charge the battery**.
+
+1. **Unplug the white JST battery connector** completely from the Feather.
+2. Verify polarity (`Red = +`, `Black = -`) and connect to either:
+   * A **CC/CV bench power supply** set to **`4.20 V`** exact, current limit **`0.5–1.0 A`** (`0.2C–0.4C` for the `2500 mAh` cell). Charge at room temperature (`10–30 °C`, **never charge a frozen Li-Po below `0 °C`**!) until current tapers below **`50 mA`**.
+   * Or a verified external **1S `4.20 V` TP4056 / Li-Po USB charger** (measure open-circuit output `4.20 V` before connecting — cheap faulty dongles can output `< 1 V` and falsely show green!).
+
+---
+
+## Step 9: Printing & Bolting the v4 One-Piece `360°` Rim Ring + Integrated Saddles (`case_v4_ring.scad`)
+
+![1-Piece Bolted 360° Ring & 0° C-Clamp Gate Detail](docs/images/05_bolted_ring_assembly.jpg)
+
+Replaces the legacy loose 12-piece dovetail ring + 3 standalone rim saddles + 6 zip-ties with **ONE rigid, drop-proof `Ø658 mm` bolted wheel** (`9× 40°` PETG arcs, `9× M5×16` stainless bolts & nuts, `0` zip-ties, `0` supports).
+
+1. **Print the 4 Individual Ring Arc STLs (`./export_stl.sh ring` — 1 model per STL, arrange/clone in Bambu Studio):**
+   * **`stl/case_v4_ring_saddle_arc_a.stl` — print `1×`** (`226 × 100 × 52 mm`, `40°` Saddle-Arc A with tangential cable exit facing `0°`).
+   * **`stl/case_v4_ring_saddle_arc_plain.stl` — print `2×`** (`226 × 100 × 52 mm`, `160°` Saddle-Arc B & `280°` Saddle-Arc C).
+   * **`stl/case_v4_ring_gate_arc.stl` — print `1×`** (`226 × 62 × 42 mm`, `0°` C-Clamp Gate Arc with `46 mm` clear notch bridged underneath by a `45°` arch).
+   * **`stl/case_v4_ring_plain_arc.stl` — print `5×`** (`226 × 63 × 33 mm`, fills the remaining `5× 40°` sectors).
+   * **Slicer settings:** PETG, `0.20 mm` layers, `4–5` walls, `25%` Gyroid, **`0` supports**, `5 mm` outer brim (`~800–900 g` PETG total).
+2. **Bolt Into ONE Solid Wheel on the Lawn (`9× M5×16` Bolts + `9× M5` Hex Nuts):**
+   * Arrange all 9 arcs face-down on flat ground: `[Gate 0°] → [Saddle A 40°] → 2× Plain → [Saddle B 160°] → 2× Plain → [Saddle C 280°] → 1× Plain`.
+   * Seat each `Z = 0` shear key into the mating arc's pocket, drop an `M5` hex nut into each inner-skirt captive hex pocket, and bolt all 9 radial flanges tight with `M5×16` bolts.
+3. **Transfer Your Existing `3×` PVC Spokes (`0` Re-Cutting):**
+   * Unbolt your existing `2× 27.0 cm` + `1× 26.0 cm` PVC spokes from the old loose saddles and clamp them into the 3 integrated Saddle-Arcs using the same `3× M5×25` bolts & nuts.
+   * **Do NOT screw `c_clamp_arm` to the ring:** `c_clamp_arm` slides with the `57 kg` concrete lid; simply rotate the unified `Ø658 mm` wheel so its `0°` gate aligns with `c_clamp_arm`, and slide the lid closed cleanly.
+
+---
+
+## Step 10: Installing the v4 4-Season Upgrades (`case_v4_upgrades.scad` + `50 mm` XPS Disc)
+
+![Old v3 vs. New v4 Proud-Horn Sensor Cup Cross-Section](docs/images/02_sensor_cup_v4.jpg)
+
+![Top-Mounted Drop-Proof XPS Baffle Cutaway & Cutting Template](docs/images/04_xps_baffle_detail.jpg)
+
+1. **Print the 2 Individual v4 Upgrade STLs (`./export_stl.sh upgrades` — 1 model per STL):**
+   * **`stl/case_v4_upgrades_sensor_cup_v4.stl` — print `1×`** (`124 × 45 × 19 mm`, anti-capillary proud-horn `SEN0311` front cup).
+   * **`stl/case_v4_upgrades_xps_flange.stl` — print `1×`** (`96 × 96 × 28 mm`, `Ø96 mm` pipe collar supporting the `50 mm` XPS disc).
+   * **Slicer settings:** PETG, `0.20 mm` layers, `4–5` walls, `25%` Gyroid, **`0` supports**, `5 mm` outer brim (`~75 g` PETG total).
+2. **Cut the `Ø590 × 50 mm` Closed-Cell XPS Disc (`~5 min`):**
+   * From a `50 mm` closed-cell XPS (*Styrodur*) board, cut a **`Ø590 mm`** circle (`R = 295 mm`, leaving `~10 mm` easy clearance inside the `Ø610 mm` chimney) and core a centered **`Ø21 mm`** pipe hole (`Ø20 mm` PVC scrap twisted by hand).
+3. **Assemble on the Existing `84 cm` PVC Tripod (Zero Re-Wiring):**
+   * Unbolt `2× M5×25` on `pvc_bottom_sensor_head`, transfer `SEN0311` (with both factory rubber rings) into `sen0311_front_cup_v4` with neutral-cure silicone in the top-rim groove & `-Y` boot slot *(keep off piezo faces)*, and bolt back on (`~1.2 mm` proud aluminum tips).
+   * Undo the top `M5×35` pin on `pvc_tripod_hub`, slide on `xps_baffle_clamp_flange` (`Z = -14 cm`, `1× M5×25`), then the `Ø590 × 50 mm` XPS disc (`Z = -9..-14 cm`).
+   * Re-insert the vertical pipe into `pvc_tripod_hub`, replace the top `M5×35` pin, press `xps_baffle_clamp_flange` snugly up against the XPS underside (`~1 cm` below hub), tighten its `M5×25` bolt, and lower the tripod into the chimney.
