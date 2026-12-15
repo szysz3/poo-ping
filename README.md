@@ -185,38 +185,19 @@ To add a second node on a rainwater tank:
 
 ---
 
-## Power Management & Battery Life (`2500 mAh` Li-Po)
+## Power Management & Battery Life
 
-[`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) (`DEV_MODE 0`) implements **adaptive `8h → 4h → 2h` deep sleep** (`8 h` when `<70%` full, `4 h` at `70–83%`, `2 h` at `≥83%` / rapid rise / anomaly, plus **`24 h` low-battery hibernate** below `3.42 V` [`3.32 V` below `0 °C` to prevent false winter-ESR hibernation] so the Li-Po never hits `2.4 V` PCM cutoff), **`8 s` hardware WDT** guarding both sensor bursts and LoRa TX, alongside full silicon-level shutdown:
-* **`VBUS`-gated USB shutdown:** Checks `USBSTA & (1 << VBUS)` at boot — skips the `5 s` upload window immediately on battery power (`0 ms` LED/PLL waste, zero end-of-life brownout boot-loop) and shuts down `UDCON`, `UDIEN`, `USBINT`, `FRZCLK`, `PLLCSR`/`PLLFRQ`, `USBCON` (`USBE`/`OTGPADE`/`VBUSTE`), `UHWCON` (`UVREGE`), and `PRUSB`.
-* **`<12 ms` scoped 16× oversampled ADC & resting OCV:** Enables `ADC` solely during `readTelemetryAdc()` *before* powering the ultrasonic sensor (averaging 16 readings to `3`-decimal `mV` resolution), transmits a monotonic `wake_count` (`"c"`) so the backend immediately spots brownout reboots and tracks live `battery_mv_per_day`, then shuts off the `2.56 V` bandgap (`ADMUX = (1 << REFS0)`) and gates `ADEN`/`PRADC`.
-* **Zero shoot-through & zero floating pins:** Disables `ACSR` (`ACD=1`) and Schmitt triggers (`DIDR0=0xFF`, `DIDR1.AIN0D`, `DIDR2` `ADC8D..ADC13D` incl. mid-rail `A9/VBAT`), drives `PB0/SS` `LOW`, pulls up unused GPIOs, holds `RFM95_RST` firmly `OUTPUT HIGH` (`3.3 V = RFM95 VDD → 0.0 µA`, never floating in frost), and commands `LoRa.sleep()` even on cold-boot init retries (preventing `1.6 mA` `SX1276` `STDBY` drain).
-* **Low-power 3-frame ranging & zero phantom power:** Sleeps in `LowPower.powerDown(SLEEP_500MS)` while `SEN0311` boots, idles CPU (`SLEEP_MODE_IDLE`) between `9600 bps` UART bytes across a 3-frame processed burst (`~1.2 s` total), cuts `Pololu 2810` `VOUT`, and clamps `D0=OUTPUT LOW` during sleep.
-* **Winter-safe `SF7` @ `14 dBm` LoRa TX (`~110 ms` ToA vs `329 ms` at `SF9`):** Cuts TX pulse duration `3×` while keeping `>50 dB` link margin (`-71 dBm` verified on PVC tripod vs `-123 dBm` `SF7` sensitivity), sharply reducing cold Li-Po polarization sag.
+[`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) (`DEV_MODE 0`) uses adaptive WDT deep sleep (`8 h` `<70%` → `4 h` `70–83%` → `2 h` `≥83%` / anomaly, plus `24 h` low-battery hibernate below `3.42 V`, or `3.32 V` below `0 °C`), `VBUS`-gated USB/PLL shutdown, scoped 16× oversampled OCV reads, and `SF7` @ `14 dBm` LoRa TX (`~110 ms` air-time).
 
-| Component / Mode | Current Draw | Notes |
-| :--- | :---: | :--- |
-| Feather `AP2112K` (`~55 µA`) + `A9` `200 kΩ` divider (`~20 µA`) + Li-Po PCM (`~4 µA`) | `~80–95 µA` | Constant base hardware quiescent floor |
-| Feather `D1` (`MBR120VLSFT1G`) reverse leakage into `VBUS` (`100 kΩ` `R1`) | `~15–40 µA` (`20 °C`)<br>`~150–400 µA` (`45–50 °C`) | Exponential Schottky thermal reverse leak in summer sun *(swapping `D1` for `BAS16` drops this to `<0.1 µA`!)* |
-| ATmega32u4 `PWR_DOWN` + 8 s WDT + `2.6 V` BOD (`0xCB`) + RFM95 sleep | `~25 µA` | Drops to `~4.8 µA` if BOD fuse disabled (`efuse=0xFF`) |
-| `Pololu 2810` OFF + `SEN0311` unpowered | `<0.2 µA` | `D5` & `D0` driven `OUTPUT LOW` during sleep |
-| Active 3-frame sense (`1.2 s @ ~11 mA`) + `SF7` TX (`0.11 s @ 75 mA`) / `8 h` | `~0.8 µA` avg | `<1%` of sleep floor (`~3.0 µA` avg at `2 h` high-fill rate) |
-| **Total 4-Season Average (Stock Feather)** | **`~140–200 µA`** | **`~14–22 months`** (`2125 mAh` to `15%` alert + `3%/yr` self-discharge) |
-| **Total w/ Optional `D1` (`BAS16`) + `1 MΩ` Divider + `BOD OFF`** | **`~69–108 µA`** | **`~27–42+ months` (`2.3–3.5+ years`)** |
+* **4-season average current:** `~140–200 µA` stock Feather (`~69–108 µA` with optional `BAS16` diode + `1 MΩ` divider + BOD fuse off).
+* **Diagnostics:** Backend computes rolling `battery_mv_per_day` via OLS; see [`DEV_SETUP.md` Step 8](DEV_SETUP.md#step-8-sleep-current-fault-isolation-mcp73831-leak-test--external-li-po-charging) for sleep-current fault isolation (`MCP73831` leak check).
 
-### Cold-Weather Voltage Drop, `MCP73831` Hardware Leak Fix & Drop-In Battery Upgrades
-
-* **Normal cold relaxation:** Moving a freshly charged Li-Po from `+22 °C` indoors to sub-zero outdoors (`-4 °C`) naturally drops `battery_v` by `~25–40 mV` over the first night. Check `battery_mv_per_day` over `24–48 h` at steady outdoor temperature (`< 3 mV/day` = healthy, zero leak).
-* **Verified `MCP73831` hardware leak fix (live node):** A damaged onboard `MCP73831` Li-Po charger IC (upper 5-pin `SOT-23-5` left of `RST`) back-feeds `~3.8 V` onto `USB` and draws `~4.9 mA` even with `EN` shorted to `GND`. Desoldering the faulty `MCP73831` dropped sleep current immediately from **`4.9 mA` → `0.10 mA`** (verified `3.996 V → 3.996 V`, `0.000 V` overnight drop at `-4 °C → -2 °C`). **Note:** with `MCP73831` removed, Micro-USB still flashes/powers the Feather normally, but **does not charge the Li-Po** — unplug the JST battery and recharge externally at `4.20 V` CC/CV (`0.5–1.0 A` limit; see [`DEV_SETUP.md`](DEV_SETUP.md#step-8-sleep-current-fault-isolation-mcp73831-leak-test--external-li-po-charging)).
-
-If you want effortless **`2–4+ year`** winter headroom inside the **exact already-printed `case_v2.scad` / `case_v3.scad` enclosure** (`92 × 56 × 15.5 mm` under-PCB floor tray, `28.4 mm` headroom above PCB):
-
-| Drop-In Battery Option | Fit in `case_v3.scad` | Cold Rating | Autonomy (Stock Feather) | Notes |
-| :--- | :--- | :---: | :---: | :--- |
-| **`Akyga AKY0156` (`2,500 mAh`, current)** | Under-PCB tray (`85×50×4.7 mm`) | `-10 °C` | `~14–21 mos` from `100%` | Must start at `100%` (`4.20 V`) for comfortable `1 yr+` margin |
-| **`LP105085` `5,000 mAh` 1S Li-Po** | **Exact under-PCB tray (`85×50×10 mm`)** | `-10 to -20 °C` | **`~2.3–3.3 years`** | Easiest `2×` plug-and-play swap; zero CAD/code/charger changes |
-| **`Molicel INR18650-M35A` (`3,500 mAh`) + `1S` PCM** | Above PCB (`Ø18.5×67 mm`) | **`-40 °C`** | **`~1.7–2.4 years`** | Best sub-zero rechargeable (`10×` lower cold impedance) |
-| **`Fanso / Saft ER26500M` (`6,500 mAh` `3.6 V Li-SOCl2`)** | Above PCB (`Ø26.2×50 mm`) | **`-55 °C`** | **`~4.0 years`** | Non-rechargeable; **requires** series `1N5819` USB charge-blocking diode |
+| Drop-In Battery (fits `case_v3.scad`) | Cold Rating | Est. Autonomy (Stock Feather) |
+| :--- | :---: | :---: |
+| `2,500 mAh` 1S Li-Po (under-PCB tray) | `-10 °C` | `~14–22 months` |
+| `LP105085` `5,000 mAh` 1S Li-Po (under-PCB tray) | `-20 °C` | `~2.3–3.3 years` |
+| `Molicel INR18650-M35A` (`3,500 mAh` + 1S PCM) | `-40 °C` | `~1.7–2.4 years` |
+| `ER26500M` `6,500 mAh` `3.6 V Li-SOCl2` *(primary, diode req.)* | `-55 °C` | `~4.0 years` |
 
 ---
 
@@ -289,58 +270,17 @@ Endpoints served by [`backend/pooping_backend.py`](backend/pooping_backend.py) o
 
 ---
 
-## 3D Printing & Hardware BOM (Bambu Lab A1, 0 Supports)
+## 3D-Printed Hardware & Core BOM
 
-Generate all **14 individual binary STLs** locally in one command using Docker OpenSCAD (`stl/` is gitignored to keep the repo lightweight):
+All parts are parametric OpenSCAD and print in **PETG with zero supports** (`0.20 mm` layers, `25–30%` Gyroid). Export all 14 individual binary STLs locally via Docker OpenSCAD (`stl/` is gitignored):
+
 ```bash
-./export_stl.sh            # Exports all 14 individual production STLs into ./stl/
+./export_stl.sh            # All 14 production STLs (node + v4 ring + upgrades + gateway)
 ```
 
-Print in **white or light-grey PETG** (**1 model → 1 STL file**, arrange/duplicate freely in your slicer, **0 supports**, `0.20 mm` layers [`0.16 mm` on `case_v3_pvc_head.stl` for crisp `M12×1.5` threads], `Aligned` seam, `4–5` wall loops, `6` top/bottom, `25–30%` **Gyroid** [never Grid], `Arachne`, flow `0.96–0.98`, outer wall `60–80 mm/s`, fan `30–40%` [`60–70%` overhangs], `245–255 °C` nozzle, `75–80 °C` Textured PEI bed, **`5 mm` Outer brim only**):
-
-* **Base Node & PVC Tripod ([`case_v3.scad`](case_v3.scad) — 6 individual STLs):** calibrated for a **`75 cm × 54.1 mm`** concrete lid over an **irregular `58–60 cm` brick chimney** (`75–85 mm` brick rim shelf, `11.0 mm` uniform lid seat height):
-  * `stl/case_v3_enclosure.stl` (`1×`) + `stl/case_v3_lid.stl` (`1×`) — outdoor electronics housing
-  * `stl/case_v3_shield.stl` (`1×`) + `stl/case_v3_c_arm.stl` (`1×`) — snap-on solar canopy + `5.0 mm` Cat5e UTP lid-mounted C-clamp arm
-  * `stl/case_v3_pvc_hub.stl` (`1×`) + `stl/case_v3_pvc_head.stl` (`1×`) — `120°` 3-way PVC hub + bottom `4.0°` sensor head with direct printed `M12×1.5` female thread for a standard IP68 `M12×1.5` bottom gland. Uses **one `2 m` `Ø20 mm` PVC-U electrical conduit pipe** cut to **`2× 24.7 cm` plain spokes + `1× 24.0–24.5 cm` cable spoke (Spoke A) + `1× 84.0 cm` vertical drop** (`57 kg` lid slides off freely!).
-* **v4.1 Universal Regulated 1-Piece Bolted `360°` Rim Ring + Integrated Saddles ([`case_v4_ring.scad`](case_v4_ring.scad) — 4 individual STLs via `./export_stl.sh ring`, `0` supports):** built for irregular **`56.5–62 cm` brick chimneys** with an undersized **`Ø560 mm` inner drop skirt**, a full-height closed **`10.4 mm` sandwich `Ø680 mm` outer wind-seal flange** (`40–50 mm` brick overlap all `360°`, `0.6 mm` relief below the `11.0 mm` saddle feet), **`3×` radial `M5×35` brick-wall centering screws** (1 per Saddle-Arc at `120°` via top-dropped trapped `M5` nut slots), and **`9× 40°` bolted arcs** (`9× M5×16` bolts + captive hex nuts + flat `Z = 0` shear keys):
-  * `stl/case_v4_ring_saddle_arc_a.stl` (`1×`, `40°` w/ cable exit + regulator), `stl/case_v4_ring_saddle_arc_plain.stl` (`2×`, `160°` & `280°` + regulators), `stl/case_v4_ring_gate_arc.stl` (`1×`, `0°` arched `46 mm` C-clamp gate), `stl/case_v4_ring_plain_arc.stl` (`5×`, closed `10.4 mm` sandwich plain arcs).
-* **v4 Sensor & XPS Upgrades ([`case_v4_upgrades.scad`](case_v4_upgrades.scad) — 2 individual STLs via `./export_stl.sh upgrades`, `0` supports, `~75 g` PETG — assembly & cutaways in [`DEV_SETUP.md` Step 10](DEV_SETUP.md#step-10-installing-the-v4-4-season-upgrades-case_v4_upgradesscad--50-mm-xps-disc)):**
-  * `stl/case_v4_upgrades_sensor_cup_v4.stl` (`1×`, `5.2 mm` base → `1.2 mm` proud piezo tips, `45°` bevels, `+3.2 mm` top drip-breaker eave, zero `0.425 mm` capillary ring; reuses existing `2× M5×25`) + `stl/case_v4_upgrades_xps_flange.stl` (`1×`, `Ø96 mm` pipe collar at `Z = -14 cm` holding a simple 2-cut **`Ø555–560 × 50 mm`** closed-cell XPS disc right below `pvc_tripod_hub`).
-* **Indoor Gateway ([`gateway_case.scad`](gateway_case.scad) — 2 individual STLs via `./export_stl.sh gateway`, ~25 g, 0 screws):** `stl/gateway_case_base.stl` (`1×`) + `stl/gateway_case_lid.stl` (`1×`).
-* **Fasteners & Sealing (`53` hardware pieces, `0` zip-ties needed!):**
-  * Box, Lid, C-Clamp & Sensor Cup (`20` pcs): `6×` M3 heat-set inserts (`M3×4`/`M3×5`: `4×` lid + `2×` diagonal ProtoBoard), `4× M3×10` (lid), `2× M3×6` or `M3×8` (ProtoBoard), `2× M5×16` pan-head + `2× M5` nuts (keyhole), `2× M5×25` + `2× M5` nuts (sensor cup v4) + `1×` IP68 `M12×1.5` cable gland (`3–6.5 mm`).
-  * `120°` PVC Tripod (`17` pcs): `6× M5×25` + `6× M5` nuts (split pinch clamps on `3` integrated Saddle-Arcs + `3` hub spokes), `2× M5×35` + `2× M5` nuts (anti-drop vertical through-pins), **`1×` IP68 `M12×1.5` cable gland (`3–6.5 mm`)** for bottom of `pvc_bottom_sensor_head`, and **`~1.5 m` Cat5e UTP (`5.0 mm` OD)** extension.
-  * v4.1 Universal Regulated Bolted Rim Ring (`case_v4_ring.scad`): **`9× M5×16` + `9× M5` nuts** (circumferential ring joints) + **`3× M5×35` (or `M5×40`) + `3× M5` nuts** (radial `120°` brick-centering jacking screws; `0` zip-ties!).
-  * v4 4-Season Upgrade Plate (`case_v4_upgrades.scad`): **`1× M5×25` + `1× M5` nut** (`Ø96 mm` XPS pipe flange) + `1×` `50 mm` closed-cell XPS board cut to **`Ø555–560 mm`** (`Ø21 mm` center hole).
-
----
-
-## Troubleshooting & Maintenance
-
-| Symptom | Most Likely Cause | Fix |
-| :--- | :--- | :--- |
-| **`status: "acoustic_blind"` (`q = 5`)** (`battery_v` steady, UART & sensor MCU confirmed alive!) | Condensation droplets, frost, or thick foam damping the `SEN0311` piezo eyes. | Dry/wipe the eyes and install the v4 condensation upgrades (`case_v4_ring` bolted rim ring + `Ø555–560 × 50 mm` XPS disc + `sen0311_front_cup_v4` — see [`DEV_SETUP.md` Steps 9–10](DEV_SETUP.md#step-9-printing--bolting-the-v41-universal-regulated-360-rim-ring--integrated-saddles-case_v4_ringscad)). |
-| **`status: "sensor_error"` / `signal_quality: "timeout"` (`q = 3`)** | Zero UART frames received — cold-shrunk/oxidized breadboard jumper on `RX` (`Pin 0`) / `VOUT` / `GND`, Pololu switch bumped, or loose wire. | Verify Pololu slide switch is **`Off`**, check `D5 → ON` & `RX` wire, and migrate off the breadboard onto soldered **`DFR-15088`** + `X7R` caps + masked `Plastik 70` (see [`DEV_SETUP.md`](DEV_SETUP.md#step-7-soldering-the-permanent-dfr-15088-protoboard--plastik-70-conformal-coating)). |
-| **Battery drains `> 5 mV/day` at steady temp or sleep current `> 0.3 mA`** | Blown/shorted onboard `MCP73831` charger IC (measure `GND→USB` with USB unplugged: `~3.8 V` = shorted) or uncleaned solder flux bridging `BAT`/`A9`. | Run the 60 s `EN→GND` leak test in [`DEV_SETUP.md`](DEV_SETUP.md#step-8-sleep-current-fault-isolation-mcp73831-leak-test--external-li-po-charging) and scrub `DFR-15088` with `99% IPA`. |
-| **Arduino IDE can't find Feather port when reflashing** | Production firmware (`DEV_MODE 0`) shuts down the ATmega32u4 USB peripheral during deep sleep. | Click **Upload** in Arduino IDE, then **single-tap `RESET`** on the Feather right as compiling switches to `Uploading...` (re-opens the 8 s Caterina bootloader). |
-| **`status: "gateway_disconnected"`** | Heltec V3 USB-C cable bumped or serial device re-enumerated. | Re-seat USB-C on your host — Docker auto-reconnects within 5 s (pin `SERIAL_PORT` via `/dev/serial/by-id/...` in `.env`). |
-
----
-
-## Final Pre-Deployment Checklist
-
-<details>
-<summary><strong>Click to expand the 5-Step Production Deployment & Recharge Checklist</strong></summary>
-
-1. **Solder, IPA-clean, safely conformal-coat `DFR-15088` ProtoBoard & mount the `3×` flat `Wago 221-413` quick-disconnects** per [`DEV_SETUP.md`](DEV_SETUP.md#step-7-soldering-the-permanent-dfr-15088-protoboard--plastik-70-conformal-coating) (Pololu slide switch permanently **`Off`**; scrub solder flux with `99% IPA`; **mask all female headers, `2× 2-pin` ARK terminals, Micro-USB, JST socket, `RST` button, and Pololu switch** before spraying `Plastik 70`; stick the `3×` 3-pin `Wago 221-413` blocks flat side-by-side onto `Cols O..T` after curing; optional `-20 °C` `X7R` buffer caps `C1`/`C2` can be added anytime).
-2. **Flash both node & gateway (`SF7`):**
-   * Flash [`pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) to the **Heltec V3** (`868.125 MHz, SF7`).
-   * In [`pooping_node.ino`](firmware/pooping_node/pooping_node.ino), verify `TEMP_OFFSET_C` and `#define DEV_MODE 0`, click **Upload**, and **single-tap `RESET`** right as compiling switches to `Uploading...`.
-3. **Verify sleep current (15 s):** Unplug Micro-USB and measure battery `+` lead in **`mA` range** *(never `µA`, whose shunt resistance browns out the Feather during TX)* → on battery-only boot (`VBUS=0`), it reads & transmits immediately in `~1.5 s` and settles at **`~0.10–0.16 mA`** at `20 °C`.
-4. **Mount unified v4.1 regulated bolted ring + PVC tripod + v4 upgrades & verify reading:** Bolt the `9× 40°` [`case_v4_ring.scad`](case_v4_ring.scad) arcs (`9× M5×16`) into one rigid `Ø680 mm` (`Ø560 mm` inner skirt) wheel with the `3` PVC spokes (`24.7 / 24.5 cm`), attach `sen0311_front_cup_v4` and `Ø96 mm` XPS pipe flange + `Ø555–560 × 50 mm` XPS disc (`Z = -9..-14 cm`), lower the single unified rig into the irregular `58–60 cm` chimney with the `0°` gate aligned to `c_clamp_arm`, turn the `3×` radial `M5×35` brick-centering bolts outward until they lightly kiss the brick wall, and confirm `/api/pooping` reads true liquid depth with low `sample_spread_mm` and `"next_wake_hours": 8` (or `4`/`2`).
-5. **Quick-Disconnect Case Removal & Recharging:** When Home Assistant fires `binary_sensor.pooping_septic_battery_low` (`≤ 15%` / `~3.68 V`), pop off `solar_shield`, undo `4× M3×10` lid screws, flip straight up **`Port 3`** on the `3×` flat-mounted `Wago 221-413` blocks (`Orange`, `Brown`, `Green`), loosen the `M12` gland dome nut `1` turn to slide the tank Cat5e cable out (bag the outdoor tip against rain), slide `main_enclosure` `8 mm` off its keyholes, and recharge indoors at room temperature (`> 0 °C`) — over Micro-USB on a stock Feather, or **unplug the JST battery and charge externally at `4.20 V` CC/CV (`0.5–1.0 A`)** on a Feather whose `MCP73831` has been removed.
-
-</details>
+* **Electronics:** Adafruit Feather 32u4 RFM95 (`868 MHz`), DFRobot `SEN0311` (`A02YYUW`), Pololu 2810 MOSFET switch, `DFR-15088` ProtoBoard, `3×` Wago 221-413, `2×` IP68 `M12×1.5` glands, Heltec WiFi LoRa 32 V3 gateway.
+* **CAD Modules:** [`case_v3.scad`](case_v3.scad) (enclosure, lid, solar canopy, C-arm, PVC tripod hub & threaded sensor head), [`case_v4_ring.scad`](case_v4_ring.scad) (9-segment bolted `360°` rim ring), [`case_v4_upgrades.scad`](case_v4_upgrades.scad) (v4 proud-horn cup & `Ø96 mm` XPS pipe flange), and [`gateway_case.scad`](gateway_case.scad) (snap-fit Heltec V3 case).
+* **Full wiring, soldering map, fasteners, and assembly:** see [`DEV_SETUP.md`](DEV_SETUP.md).
 
 ---
 
