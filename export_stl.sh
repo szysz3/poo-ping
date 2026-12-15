@@ -9,48 +9,42 @@ SCAD_FILE=""
 EXTRA_DEFS=()
 TARGETS=()
 
-# Default production parts: strictly 1 model -> 1 STL file (no pre-arranged plates!)
-DEFAULT_SPECS=(
-  "case_v3.scad:enclosure"
-  "case_v3.scad:lid"
-  "case_v3.scad:shield"
-  "case_v3.scad:c_arm"
-  "case_v3.scad:pvc_hub"
-  "case_v3.scad:pvc_head"
-  "case_v4_ring.scad:saddle_arc_a"
-  "case_v4_ring.scad:saddle_arc_plain"
-  "case_v4_ring.scad:gate_arc"
-  "case_v4_ring.scad:plain_arc"
-  "case_v4_upgrades.scad:sensor_cup_v4"
-  "case_v4_upgrades.scad:xps_flange"
-  "gateway_case.scad:base"
-  "gateway_case.scad:lid"
+# Production parts: "scad_path:part_to_render:output_stl_name" (strictly 1 model -> 1 STL)
+NODE_SPECS=(
+  "cad/node_enclosure.scad:enclosure:enclosure.stl"
+  "cad/node_enclosure.scad:lid:lid.stl"
+  "cad/node_enclosure.scad:shield:solar_shield.stl"
+  "cad/node_enclosure.scad:c_arm:c_clamp_arm.stl"
+  "cad/node_enclosure.scad:pvc_hub:pvc_hub.stl"
+  "cad/node_enclosure.scad:pvc_head:pvc_sensor_head.stl"
 )
 
 RING_SPECS=(
-  "case_v4_ring.scad:saddle_arc_a"
-  "case_v4_ring.scad:saddle_arc_plain"
-  "case_v4_ring.scad:gate_arc"
-  "case_v4_ring.scad:plain_arc"
+  "cad/rim_ring.scad:saddle_arc_a:ring_saddle_arc_a.stl"
+  "cad/rim_ring.scad:saddle_arc_plain:ring_saddle_arc_plain.stl"
+  "cad/rim_ring.scad:gate_arc:ring_gate_arc.stl"
+  "cad/rim_ring.scad:plain_arc:ring_plain_arc.stl"
 )
 
-UPGRADES_SPECS=(
-  "case_v4_upgrades.scad:sensor_cup_v4"
-  "case_v4_upgrades.scad:xps_flange"
-)
-
-V4_SPECS=(
-  "${RING_SPECS[@]}"
-  "${UPGRADES_SPECS[@]}"
+BAFFLE_SPECS=(
+  "cad/sensor_cup_and_baffle.scad:sensor_cup:sensor_cup.stl"
+  "cad/sensor_cup_and_baffle.scad:xps_flange:xps_flange.stl"
 )
 
 GATEWAY_SPECS=(
-  "gateway_case.scad:base"
-  "gateway_case.scad:lid"
+  "cad/gateway_case.scad:base:gateway_base.stl"
+  "cad/gateway_case.scad:lid:gateway_lid.stl"
+)
+
+DEFAULT_SPECS=(
+  "${NODE_SPECS[@]}"
+  "${RING_SPECS[@]}"
+  "${BAFFLE_SPECS[@]}"
+  "${GATEWAY_SPECS[@]}"
 )
 
 OPTIONAL_SPECS=(
-  "case_v3.scad:gasket"
+  "cad/node_enclosure.scad:gasket:gasket.stl"
 )
 
 usage() {
@@ -61,28 +55,25 @@ Usage:
   ./export_stl.sh [options] [preset|target ...]
 
 Presets:
-  (no args)   Export all 14 individual production STL models (base node + v4 ring + v4 upgrades + gateway)
-  v4          Export all 6 new v4 upgrade STLs (4x bolted ring arc types + cup v4 + XPS flange)
-  ring        Export the 4 individual v4 bolted ring arc STLs (saddle_arc_a, saddle_arc_plain, gate_arc, plain_arc)
-  upgrades    Export the 2 individual v4 sensor/XPS STLs (sensor_cup_v4, xps_flange)
-  gateway     Export the 2 individual Heltec V3 gateway STLs (gateway_base, gateway_lid)
+  (no args)   Export all 14 individual production STL models
+  node        Export the 6 node enclosure, canopy, C-clamp, and PVC tripod STLs
+  ring        Export the 4 bolted 360-degree rim ring arc STLs
+  baffle      Export the proud-horn sensor cup and XPS pipe flange STLs
+  gateway     Export the 2 snap-fit Heltec V3 gateway STLs
   all         Export all 14 production STLs plus optional TPU gasket
 
 Targets:
-  case_v3.scad parts:
-    enclosure, lid, shield, c_arm, pvc_hub, pvc_head, gasket
+  cad/node_enclosure.scad:
+    enclosure, lid, solar_shield, c_clamp_arm, pvc_hub, pvc_sensor_head, gasket
 
-  case_v4_ring.scad parts:
-    saddle_arc_a, saddle_arc_plain, gate_arc, plain_arc, ring_assembly_preview
+  cad/rim_ring.scad:
+    ring_saddle_arc_a, ring_saddle_arc_plain, ring_gate_arc, ring_plain_arc, ring_assembly_preview
 
-  case_v4_upgrades.scad parts:
-    sensor_cup_v4, xps_flange
+  cad/sensor_cup_and_baffle.scad:
+    sensor_cup, xps_flange
 
-  gateway_case.scad parts:
+  cad/gateway_case.scad:
     gateway_base, gateway_lid
-
-  Or explicit "<file.scad>:<part>" syntax, e.g.:
-    case_v4_ring.scad:saddle_arc_a
 
 Options:
   -f, --file <scad>    OpenSCAD file to use for following target names (default: auto-detected)
@@ -94,9 +85,9 @@ Options:
   -h, --help           Show this help
 
 Examples:
-  ./export_stl.sh                      # Export all 14 individual production STLs
-  ./export_stl.sh v4                   # Export only the 6 new v4 upgrade STLs
-  ./export_stl.sh sensor_cup_v4        # Export a single model
+  ./export_stl.sh                      # Export all 14 production STLs
+  ./export_stl.sh ring                 # Export only the 4 rim ring arc STLs
+  ./export_stl.sh sensor_cup           # Export a single model
 EOF
 }
 
@@ -153,7 +144,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Resolve output dir to an absolute path inside or outside repo
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
@@ -179,43 +169,40 @@ SPECS=()
 append_target() {
   local t="$1"
   if [[ -n "$SCAD_FILE" ]]; then
-    SPECS+=("${SCAD_FILE}:${t}")
+    local bn
+    bn="$(basename "$SCAD_FILE" .scad)"
+    SPECS+=("${SCAD_FILE}:${t}:${bn}_${t}.stl")
     return
   fi
 
   case "$t" in
-    v4)
-      SPECS+=("${V4_SPECS[@]}")
-      ;;
-    ring)
-      SPECS+=("${RING_SPECS[@]}")
-      ;;
-    upgrades)
-      SPECS+=("${UPGRADES_SPECS[@]}")
-      ;;
-    gateway)
-      SPECS+=("${GATEWAY_SPECS[@]}")
-      ;;
-    all)
-      SPECS+=("${DEFAULT_SPECS[@]}" "${OPTIONAL_SPECS[@]}")
-      ;;
-    gateway_base)
-      SPECS+=("gateway_case.scad:base")
-      ;;
-    gateway_lid)
-      SPECS+=("gateway_case.scad:lid")
-      ;;
+    node)     SPECS+=("${NODE_SPECS[@]}") ;;
+    ring)     SPECS+=("${RING_SPECS[@]}") ;;
+    baffle)   SPECS+=("${BAFFLE_SPECS[@]}") ;;
+    gateway)  SPECS+=("${GATEWAY_SPECS[@]}") ;;
+    all)      SPECS+=("${DEFAULT_SPECS[@]}" "${OPTIONAL_SPECS[@]}") ;;
+    enclosure)              SPECS+=("cad/node_enclosure.scad:enclosure:enclosure.stl") ;;
+    lid)                    SPECS+=("cad/node_enclosure.scad:lid:lid.stl") ;;
+    shield|solar_shield)    SPECS+=("cad/node_enclosure.scad:shield:solar_shield.stl") ;;
+    c_arm|c_clamp_arm)      SPECS+=("cad/node_enclosure.scad:c_arm:c_clamp_arm.stl") ;;
+    pvc_hub)                SPECS+=("cad/node_enclosure.scad:pvc_hub:pvc_hub.stl") ;;
+    pvc_head|pvc_sensor_head) SPECS+=("cad/node_enclosure.scad:pvc_head:pvc_sensor_head.stl") ;;
+    gasket)                 SPECS+=("cad/node_enclosure.scad:gasket:gasket.stl") ;;
+    saddle_arc_a|ring_saddle_arc_a)         SPECS+=("cad/rim_ring.scad:saddle_arc_a:ring_saddle_arc_a.stl") ;;
+    saddle_arc_plain|ring_saddle_arc_plain) SPECS+=("cad/rim_ring.scad:saddle_arc_plain:ring_saddle_arc_plain.stl") ;;
+    gate_arc|ring_gate_arc)                 SPECS+=("cad/rim_ring.scad:gate_arc:ring_gate_arc.stl") ;;
+    plain_arc|ring_plain_arc)               SPECS+=("cad/rim_ring.scad:plain_arc:ring_plain_arc.stl") ;;
+    ring_assembly_preview)                  SPECS+=("cad/rim_ring.scad:ring_assembly_preview:ring_assembly_preview.stl") ;;
+    sensor_cup)             SPECS+=("cad/sensor_cup_and_baffle.scad:sensor_cup:sensor_cup.stl") ;;
+    xps_flange)             SPECS+=("cad/sensor_cup_and_baffle.scad:xps_flange:xps_flange.stl") ;;
+    gateway_base)           SPECS+=("cad/gateway_case.scad:base:gateway_base.stl") ;;
+    gateway_lid)            SPECS+=("cad/gateway_case.scad:lid:gateway_lid.stl") ;;
     *:*)
-      SPECS+=("$t")
-      ;;
-    ring_assembly_preview|saddle_arc_a|saddle_arc_plain|gate_arc|plain_arc)
-      SPECS+=("case_v4_ring.scad:${t}")
-      ;;
-    sensor_cup_v4|xps_flange)
-      SPECS+=("case_v4_upgrades.scad:${t}")
-      ;;
-    enclosure|lid|shield|sensor_cup|c_arm|rim_saddles|pvc_hub|pvc_head|gasket)
-      SPECS+=("case_v3.scad:${t}")
+      local scad_part="${t%%:*}"
+      local p_name="${t#*:}"
+      local bn
+      bn="$(basename "$scad_part" .scad)"
+      SPECS+=("${scad_part}:${p_name}:${bn}_${p_name}.stl")
       ;;
     *)
       echo "Error: Unknown target '$t'. Use --list to see valid targets, or pass -f <file.scad> <part>." >&2
@@ -235,18 +222,15 @@ fi
 export_one() {
   local scad_rel="$1"
   local part="$2"
+  local out_file="$3"
 
   if [[ ! -f "$SCRIPT_DIR/$scad_rel" ]]; then
     echo "Error: OpenSCAD file not found: $SCRIPT_DIR/$scad_rel" >&2
     exit 1
   fi
 
-  local base_name
-  base_name="$(basename "$scad_rel" .scad)"
-  local out_file="${base_name}_${part}.stl"
   local out_path="$OUT_DIR/$out_file"
-
-  printf "Exporting %-42s ... " "$out_file"
+  printf "Exporting %-32s ... " "$out_file"
   local start_ts end_ts elapsed
   start_ts="$(date +%s)"
 
@@ -293,9 +277,8 @@ echo "Parts to export: ${#SPECS[@]}"
 echo
 
 for spec in "${SPECS[@]}"; do
-  scad_part_file="${spec%%:*}"
-  part_name="${spec#*:}"
-  export_one "$scad_part_file" "$part_name"
+  IFS=':' read -r scad_part_file part_name out_stl <<< "$spec"
+  export_one "$scad_part_file" "$part_name" "$out_stl"
 done
 
 echo

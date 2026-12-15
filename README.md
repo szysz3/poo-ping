@@ -31,8 +31,8 @@ Battery-powered ultrasonic tank level sensor (`868.125 MHz` LoRa `SF7`) for sept
 | :--- | :--- |
 | **Low-Quiescent Deep Sleep** | `VBUS`-gated USB/PLL/regulator shutdown, `<12 ms` 16× oversampled OCV, adaptive `8h → 4h → 2h` WDT sleep + cold-aware `3.32 V` hibernation (**`14–22 mos`** stock on `2500 mAh`; **`2.3–3.3 yrs`** on drop-in `5000 mAh`). |
 | **Acoustic Fault Isolation** | 3-frame median + spread filter, `<120 mm` droplet rejection (`q=2`), **wet-eye isolation (`q=5 acoustic_blind`)** separating damped piezo eyes from wiring/power faults (`q=3`), and 2-wake spike confirmation. |
-| **Condensation Control (`-20 °C`)** | `50 mm` closed-cell XPS thermal baffle held by a single PETG pipe collar + anti-capillary **v4 proud-horn cup** (`1.2 mm` proud tips, `45°` bevels, `+3.2 mm` drip eave). |
-| **Irregular-Chimney Rig (`v4.1`)** | Bolted `360°` rim ring (`9× 40°` PETG arcs, `0` supports, `0` zip-ties) with `3×` radial `M5×35` brick-centering bolts fitting `56.5–62 cm` chimneys while the concrete lid slides off freely. |
+| **Condensation Control (`-20 °C`)** | `50 mm` closed-cell XPS thermal baffle held by a single PETG pipe collar + anti-capillary **proud-horn cup** (`1.2 mm` proud tips, `45°` bevels, `+3.2 mm` drip eave). |
+| **Irregular-Chimney Rig** | Bolted `360°` rim ring (`9× 40°` PETG arcs, `0` supports, `0` zip-ties) with `3×` radial `M5×35` brick-centering bolts fitting `56.5–62 cm` chimneys while the concrete lid slides off freely. |
 | **Field Serviceability** | `Plastik 70`-coated `DFR-15088` ProtoBoard with **`3×` flat `Wago 221-413`** quick-disconnects — flip 3 levers and slide the box off its keyholes while the sensor stays sealed in the tank. |
 | **Multi-Tank API & HA** | Single USB-C gateway serves multiple nodes (`septic`, `rainwater`). `tanks.json` hot-reloads without restart; `/api/homeassistant/package` outputs ready-to-use Home Assistant YAML. |
 
@@ -72,18 +72,18 @@ flowchart LR
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/images/01_chimney_before_after.jpg"><img src="docs/images/01_chimney_before_after.jpg" alt="4-Season Chimney Architecture Before and After" /></a>
-      <br /><strong>4-Season Chimney Hardening:</strong> Eliminates concrete-lid rainout with the bolted wind-seal ring, 50 mm XPS thermal baffle (~90% less heat loss), and warm isothermal vault.
+      <a href="docs/images/chimney_architecture.jpg"><img src="docs/images/chimney_architecture.jpg" alt="4-Season Chimney and Thermal Vault Architecture" /></a>
+      <br /><strong>4-Season Chimney Architecture:</strong> Bolted wind-seal ring, 50 mm XPS thermal baffle (~90% less lid heat loss), and warm isothermal vault.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/images/02_sensor_cup_v4.jpg"><img src="docs/images/02_sensor_cup_v4.jpg" alt="Old v3 vs New v4 Proud-Horn Sensor Cup" /></a>
-      <br /><strong>Anti-Capillary v4 Proud-Horn Cup:</strong> Drops base height to <code>5.2 mm</code> so aluminum piezo tips sit <code>1.2 mm</code> proud with <code>45°</code> self-draining bevels and a <code>+3.2 mm</code> drip eave.
+      <a href="docs/images/sensor_cup_cross_section.jpg"><img src="docs/images/sensor_cup_cross_section.jpg" alt="Proud-Horn Ultrasonic Sensor Cup Cross-Section" /></a>
+      <br /><strong>Anti-Capillary Proud-Horn Cup:</strong> <code>5.2 mm</code> base holds aluminum piezo tips <code>1.2 mm</code> proud with <code>45°</code> self-draining bevels and a <code>+3.2 mm</code> drip eave.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <a href="docs/images/05_bolted_ring_assembly.jpg"><img src="docs/images/05_bolted_ring_assembly.jpg" alt="1-Piece Bolted 360 Degree Ring and C-Clamp Gate" /></a>
-      <br /><strong>v4.1 Bolted 360° Ring &amp; C-Clamp Gate:</strong> Nine <code>40°</code> arcs bolt into one rigid <code>Ø680 mm</code> wheel with an unbroken <code>0°</code> gate arch and <code>3×</code> radial brick-centering bolts.
+      <br /><strong>Bolted 360° Ring &amp; C-Clamp Gate:</strong> Nine <code>40°</code> arcs bolt into one rigid <code>Ø680 mm</code> wheel with an unbroken <code>0°</code> gate arch and <code>3×</code> radial brick-centering bolts.
     </td>
     <td width="50%" valign="top">
       <a href="docs/images/08_wago_enclosure_wiring.png"><img src="docs/images/08_wago_enclosure_wiring.png" alt="1:1 Enclosure Millimeter Budget with Flat Wago 221-413" /></a>
@@ -192,7 +192,7 @@ To add a second node on a rainwater tank:
 * **4-season average current:** `~140–200 µA` stock Feather (`~69–108 µA` with optional `BAS16` diode + `1 MΩ` divider + BOD fuse off).
 * **Diagnostics:** Backend computes rolling `battery_mv_per_day` via OLS; see [`DEV_SETUP.md` Step 8](DEV_SETUP.md#step-8-sleep-current-fault-isolation-mcp73831-leak-test--external-li-po-charging) for sleep-current fault isolation (`MCP73831` leak check).
 
-| Drop-In Battery (fits `case_v3.scad`) | Cold Rating | Est. Autonomy (Stock Feather) |
+| Drop-In Battery (fits `cad/node_enclosure.scad`) | Cold Rating | Est. Autonomy (Stock Feather) |
 | :--- | :---: | :---: |
 | `2,500 mAh` 1S Li-Po (under-PCB tray) | `-10 °C` | `~14–22 months` |
 | `LP105085` `5,000 mAh` 1S Li-Po (under-PCB tray) | `-20 °C` | `~2.3–3.3 years` |
@@ -275,11 +275,11 @@ Endpoints served by [`backend/pooping_backend.py`](backend/pooping_backend.py) o
 All parts are parametric OpenSCAD and print in **PETG with zero supports** (`0.20 mm` layers, `25–30%` Gyroid). Export all 14 individual binary STLs locally via Docker OpenSCAD (`stl/` is gitignored):
 
 ```bash
-./export_stl.sh            # All 14 production STLs (node + v4 ring + upgrades + gateway)
+./export_stl.sh            # All 14 production STLs (node + ring + baffle + gateway)
 ```
 
 * **Electronics:** Adafruit Feather 32u4 RFM95 (`868 MHz`), DFRobot `SEN0311` (`A02YYUW`), Pololu 2810 MOSFET switch, `DFR-15088` ProtoBoard, `3×` Wago 221-413, `2×` IP68 `M12×1.5` glands, Heltec WiFi LoRa 32 V3 gateway.
-* **CAD Modules:** [`case_v3.scad`](case_v3.scad) (enclosure, lid, solar canopy, C-arm, PVC tripod hub & threaded sensor head), [`case_v4_ring.scad`](case_v4_ring.scad) (9-segment bolted `360°` rim ring), [`case_v4_upgrades.scad`](case_v4_upgrades.scad) (v4 proud-horn cup & `Ø96 mm` XPS pipe flange), and [`gateway_case.scad`](gateway_case.scad) (snap-fit Heltec V3 case).
+* **CAD Modules:** [`cad/node_enclosure.scad`](cad/node_enclosure.scad) (enclosure, lid, solar canopy, C-arm, PVC tripod hub & threaded sensor head), [`cad/rim_ring.scad`](cad/rim_ring.scad) (9-segment bolted `360°` rim ring), [`cad/sensor_cup_and_baffle.scad`](cad/sensor_cup_and_baffle.scad) (proud-horn cup & `Ø96 mm` XPS pipe flange), and [`cad/gateway_case.scad`](cad/gateway_case.scad) (snap-fit Heltec V3 case).
 * **Full wiring, soldering map, fasteners, and assembly:** see [`DEV_SETUP.md`](DEV_SETUP.md).
 
 ---
@@ -298,10 +298,9 @@ All parts are parametric OpenSCAD and print in **PETG with zero supports** (`0.2
 | [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) | Static REST sensor reference (11 sensors + 4 binary sensors) |
 | [`homeassistant/pooping_dashboard.yaml`](homeassistant/pooping_dashboard.yaml) / [`pooping_tab_card.yaml`](homeassistant/pooping_tab_card.yaml) | Standalone Lovelace dashboard & single-tab card |
 | [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) | Mobile push notification automations (`≥85%`, rapid fill, low battery, cleaning, stale) |
-| [`case_v3.scad`](case_v3.scad) / [`case_v4_ring.scad`](case_v4_ring.scad) / [`case_v4_upgrades.scad`](case_v4_upgrades.scad) | **Base box, canopy, C-arm & tripod** (`case_v3`) + **v4.1 1-piece bolted `360°` ring w/ integrated saddles** (`case_v4_ring`, 4 STL models) + **v4 sensor cup & XPS flange** (`case_v4_upgrades`, 2 STL models) |
-| [`export_stl.sh`](export_stl.sh) | 1-command Docker OpenSCAD exporter (strictly **1 model → 1 STL**: `./export_stl.sh v4`, `./export_stl.sh ring`, `./export_stl.sh upgrades`, `./export_stl.sh`) → generates 14 individual `.stl` files into `./stl/` |
-| [`gateway_case.scad`](gateway_case.scad) | Zero-screw snap-fit desktop dust enclosure for Heltec V3 (internal coax bay + SMA bulkhead + OLED window) |
-| [`DEV_SETUP.md`](DEV_SETUP.md) & `docs/images/` | Step-by-step wiring, ProtoBoard soldering + `-20 °C` `X7R` caps & `Plastik 70`, `MCP73831` diagnostics, v4 bolted ring & XPS/cup install with 9 engineering diagrams |
+| [`cad/`](cad/) | Parametric OpenSCAD sources: [`node_enclosure.scad`](cad/node_enclosure.scad), [`rim_ring.scad`](cad/rim_ring.scad), [`sensor_cup_and_baffle.scad`](cad/sensor_cup_and_baffle.scad), [`gateway_case.scad`](cad/gateway_case.scad) |
+| [`export_stl.sh`](export_stl.sh) | 1-command Docker OpenSCAD exporter (strictly **1 model → 1 STL**: `./export_stl.sh`, `./export_stl.sh node`, `./export_stl.sh ring`, `./export_stl.sh baffle`, `./export_stl.sh gateway`) → 14 `.stl` files in `./stl/` |
+| [`DEV_SETUP.md`](DEV_SETUP.md) & `docs/images/` | Step-by-step wiring, ProtoBoard soldering & `Plastik 70`, sleep-current diagnostics, bolted ring & XPS/cup assembly with engineering diagrams |
 | [`LICENSE`](LICENSE) | GNU General Public License v3.0 (GPL-3.0) — strong copyleft keeping all code, CAD, and derivative works open source |
 
 ---

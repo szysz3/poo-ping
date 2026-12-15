@@ -1,35 +1,28 @@
 /*
- * PooPing v4 Upgrades — Compact Single-Plate Sensor Cup & XPS Flange Add-On
+ * PooPing — Proud-Horn Ultrasonic Sensor Cup & XPS Thermal Baffle Flange
  *
- * Designed as a 100% drop-in upgrade for existing case_v2 / case_v3 prints (ZERO re-printing
- * of main_enclosure, solar_shield, c_clamp_arm, pvc_tripod_hub, or pvc_bottom_sensor_head!).
- *
- * Fits BOTH support-free PETG parts onto ONE compact Bambu Lab A1 plate (~126 x 154 mm, ~45 g PETG):
- *   1. sen0311_front_cup_v4     : Anti-capillary proud-horn front cup (replaces sen0311_front_cup via
- *                                 existing 2x M5x25 bolts; 5.2 mm base lets 6.4 mm aluminum piezo tips
- *                                 protrude 1.2 mm proud past 45-deg chamfered collars -> zero 0.425 mm
- *                                 water-pinning trench; 45-deg self-draining body + top drip-breaker lip).
+ * Support-free PETG parts (~45 g PETG):
+ *   1. sen0311_front_cup_v4     : Anti-capillary proud-horn front cup (2x M5x25 bolts; 5.2 mm base lets
+ *                                 6.4 mm aluminum piezo tips protrude 1.2 mm proud past 45-deg chamfered
+ *                                 collars -> zero capillary trench; 45-deg self-draining body + drip eave).
  *   2. xps_baffle_clamp_flange  : Ø96 mm split-collar PETG support flange (1x M5x25 + M5 nut) clamped at
- *                                 Z = -14 cm underneath a simple 2-cut Ø590 x 50 mm closed-cell XPS disc
- *                                 (Z = -9..-14 cm, wrist-deep below pvc_tripod_hub; >10 kg grip for ~200 g disc).
+ *                                 Z = -14 cm underneath a Ø555-560 x 50 mm closed-cell XPS disc
+ *                                 (Z = -9..-14 cm, below pvc_tripod_hub; >10 kg grip for ~200 g disc).
  *
- * Bambu Lab A1 Slicer Settings (0 supports):
- *   White/grey PETG, Split -> To Objects, 0.20 mm layers, 4-5 wall loops, 5 top/bottom shells,
- *   25% Gyroid infill, 0 supports, 5 mm outer brim only.
- *
- * Extra hardware required: 1x M5x25 mm stainless bolt + 1x M5 hex nut (cup reuses existing 2x M5x25).
+ * Print Settings (0 supports):
+ *   PETG, 0.20 mm layers, 4-5 wall loops, 5 top/bottom shells, 25% Gyroid infill, 5 mm outer brim.
  */
 
 /* [Render Selection] */
-part_to_render = "plate_v4_upgrades"; // [plate_v4_upgrades:Single Upgrade Plate (Cup v4 + XPS Flange), sensor_cup_v4:SEN0311 Anti-Capillary Proud-Horn Cup v4, xps_flange:Ø96mm XPS Pipe Support Flange]
+part_to_render = "sensor_cup"; // [sensor_cup:SEN0311 Anti-Capillary Proud-Horn Cup, xps_flange:Ø96mm XPS Pipe Support Flange, plate_baffle:Both Parts Plate]
 
-/* [PVC Pipe & Fastener Calibration (Shared with case_v3.scad)] */
+/* [PVC Pipe & Fastener Calibration (Shared with node_enclosure.scad)] */
 // Rigid PVC-U electrical conduit outer diameter (standard 20.0 mm OD)
 pvc_pipe_od = 20.0; // [16.0:0.1:26.0]
 // Snug slip-fit socket bore before M5 split pinch clamp tightens (20.0 + 0.4 = 20.4 mm)
 pvc_socket_clearance = 0.4;
 
-/* [SEN0311 Ultrasonic Sensor Head (Caliper-Calibrated, Shared with case_v3.scad)] */
+/* [SEN0311 Ultrasonic Sensor Head (Caliper-Calibrated, Shared with node_enclosure.scad)] */
 horn_d_v4 = 18.2;           // 17.55 mm transducer cylinder + 0.325 mm/side clearance at bezel seat
 bezel_d = 23.6;             // 22.5 mm outer rubber bezel counterbore
 bezel_depth = 4.2;          // Compresses 4.4 mm rubber bezel by 0.2 mm for H2S/water seal
@@ -88,7 +81,7 @@ module sen0311_collar_outer(h_val, expand = 0.0) {
 // =============================================================================
 module sen0311_front_cup_v4() {
     cup_h = bracket_base_h_v4 + sensor_box_h; // 18.8 mm (5.8 mm counterbore -> exact 13.0 mm grip for M5x25!)
-    cb_depth = 5.8;                           // Keeps exact 13.0 mm clamp grip matching case_v3.scad!
+    cb_depth = 5.8;                           // Matches 13.0 mm clamp grip of pvc_bottom_sensor_head
 
     difference() {
         union() {
@@ -115,7 +108,7 @@ module sen0311_front_cup_v4() {
             }
 
             // 4. Compact M5 clamping lugs at 110.0 mm pitch + streamlined 45-deg pitched connecting arms
-            //    (Eliminates the flat 126 x 42 mm water-catching shelf of case_v3!)
+            //    (Eliminates any flat water-catching underside shelf!)
             for (x_sign = [-1, 1]) {
                 x_lug = x_sign * (standoff_pitch / 2);
                 x_ear = x_sign * (sensor_ear_span / 2 + 1.0);
@@ -267,9 +260,9 @@ module plate_v4_upgrades() {
 }
 
 // Render controller
-if (part_to_render == "plate_v4_upgrades") {
+if (part_to_render == "plate_baffle" || part_to_render == "plate_v4_upgrades") {
     plate_v4_upgrades();
-} else if (part_to_render == "sensor_cup_v4") {
+} else if (part_to_render == "sensor_cup" || part_to_render == "sensor_cup_v4") {
     sen0311_front_cup_v4();
 } else if (part_to_render == "xps_flange") {
     xps_baffle_clamp_flange();

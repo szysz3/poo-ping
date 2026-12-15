@@ -164,7 +164,7 @@ docker compose up -d --build
 
 ![True 1:1 Enclosure Layout with 3 Flat-Mounted Side-by-Side 3-Pin Wago 221-413 Blocks](docs/images/08_wago_enclosure_wiring.png)
 
-Solderless breadboards develop spring-contact oxidation and micro-dropouts in sub-zero / `100% RH` outdoor weather. Once your node is verified on the breadboard, move it permanently onto the black **`DFR-15088` (`78 × 58 mm`, `20 × 27` grid)** ProtoBoard (rests flat on the 4 wall corbels inside `case_v2.scad` / `case_v3.scad` and bolts down with `2× M3×6` or `M3×8` screws on the diagonal `(-1,-1)` / `(+1,+1)` corners).
+Solderless breadboards develop spring-contact oxidation and micro-dropouts in sub-zero / `100% RH` outdoor weather. Once your node is verified on the breadboard, move it permanently onto the black **`DFR-15088` (`78 × 58 mm`, `20 × 27` grid)** ProtoBoard (rests flat on the 4 wall corbels inside `cad/node_enclosure.scad` and bolts down with `2× M3×6` or `M3×8` screws on the diagonal `(-1,-1)` / `(+1,+1)` corners).
 
 To make removing the entire waterproof case (with electronics + battery inside) effortless while the `SEN0311` sensor and Cat5e cable remain in the septic tank, this layout places the **Pololu 2810 upright inline below the Feather 32u4** (`50.8 + 3.8 + 15.2 = 69.8 mm ≤ 78.0 mm`, matching the breadboard arrangement) — freeing the entire `78 mm` right/`+Y` deck so **`3×` 3-pin horizontal `Wago 221-413` (`18.7 × 18.6 × 8.3 mm`) lever blocks mount `100%` flat side-by-side (`59.1 mm` total)** with **all 9 orange levers facing straight UP** for 1-finger quick-disconnect access.
 
@@ -240,19 +240,19 @@ If your battery drops faster than expected (`> 5 mV/day` at steady outdoor tempe
 
 ---
 
-## Step 9: Printing & Bolting the v4.1 Universal Regulated `360°` Rim Ring + Integrated Saddles (`case_v4_ring.scad`)
+## Step 9: Printing & Bolting the `360°` Rim Ring & Integrated Saddles (`cad/rim_ring.scad`)
 
 ![1-Piece Bolted 360° Ring & 0° C-Clamp Gate Detail](docs/images/05_bolted_ring_assembly.jpg)
 
-![v4.1 Ring Centering & Irregular-Brick Alignment Mechanics](docs/images/06_ring_centering_mechanics.jpg)
+![Ring Centering & Irregular-Brick Alignment Mechanics](docs/images/06_ring_centering_mechanics.jpg)
 
 Designed for **irregular `58–60 cm` (`56.5–62 cm`) brick-extended chimneys**: an undersized **`Ø560 mm` inner drop skirt** clears tight `58 cm` brick pinch points by `10 mm/side`, a full-height closed **`10.4 mm` sandwich `Ø680 mm` outer flange** overlaps `40–50 mm` onto the brick rim all `360°` (`0.6 mm` relief below the `11.0 mm` saddle feet, `0` zip-ties, `0` supports), and **`3×` radial `M5×35` brick-centering jacking bolts** (1 per Saddle-Arc at exact `120°`) lock the ring dead-center against uneven bricks.
 
-1. **Print the 4 Individual Ring Arc STLs (`./export_stl.sh ring` — 1 model per STL, arrange/clone in Bambu Studio):**
-   * **`stl/case_v4_ring_saddle_arc_a.stl` — print `1×`** (`233 × 113 × 55 mm`, `40°` Saddle-Arc A with tangential cable exit facing `0°` + radial `M5` centering boss).
-   * **`stl/case_v4_ring_saddle_arc_plain.stl` — print `2×`** (`233 × 113 × 55 mm`, `160°` Saddle-Arc B & `280°` Saddle-Arc C + radial `M5` centering bosses).
-   * **`stl/case_v4_ring_gate_arc.stl` — print `1×`** (`233 × 95 × 42 mm`, `0°` C-Clamp Gate Arc with `46 mm` clear notch bridged underneath by a `45°` arch).
-   * **`stl/case_v4_ring_plain_arc.stl` — print `5×`** (`233 × 96 × 28 mm`, full-height closed `10.4 mm` sandwich plain arcs).
+1. **Print the 4 Individual Ring Arc STLs (`./export_stl.sh ring` — 1 model per STL, arrange/clone in your slicer):**
+   * **`stl/ring_saddle_arc_a.stl` — print `1×`** (`233 × 113 × 55 mm`, `40°` Saddle-Arc A with tangential cable exit facing `0°` + radial `M5` centering boss).
+   * **`stl/ring_saddle_arc_plain.stl` — print `2×`** (`233 × 113 × 55 mm`, `160°` Saddle-Arc B & `280°` Saddle-Arc C + radial `M5` centering bosses).
+   * **`stl/ring_gate_arc.stl` — print `1×`** (`233 × 95 × 42 mm`, `0°` C-Clamp Gate Arc with `46 mm` clear notch bridged underneath by a `45°` arch).
+   * **`stl/ring_plain_arc.stl` — print `5×`** (`233 × 96 × 28 mm`, full-height closed `10.4 mm` sandwich plain arcs).
    * **Slicer settings:** PETG, `0.20 mm` layers, `5` walls, `6` top/bottom, `25–30%` **Gyroid** *(do not use `100%` infill — causes warping on long arcs)*, **`0` supports**, `5 mm` outer brim (`~880–940 g` PETG total).
 2. **Bolt Into ONE Solid Wheel on the Lawn (`9× M5×16` Bolts + `9× M5` Nuts + `3× M5×35` Centering Bolts & Nuts):**
    * Arrange all 9 arcs face-down clockwise: `[Gate 0°] → [Saddle A 40° (cable exit pointing at Gate)] → 2× Plain → [Saddle B 160°] → 2× Plain → [Saddle C 280°] → 1× Plain`.
@@ -264,19 +264,18 @@ Designed for **irregular `58–60 cm` (`56.5–62 cm`) brick-extended chimneys**
 
 ---
 
-## Step 10: Installing the v4 4-Season Upgrades (`case_v4_upgrades.scad` + `50 mm` XPS Disc)
+## Step 10: Installing the Proud-Horn Sensor Cup & `50 mm` XPS Thermal Baffle (`cad/sensor_cup_and_baffle.scad`)
 
-![Old v3 vs. New v4 Proud-Horn Sensor Cup Cross-Section](docs/images/02_sensor_cup_v4.jpg)
+![Proud-Horn Sensor Cup Cross-Section](docs/images/sensor_cup_cross_section.jpg)
 
 ![Top-Mounted Drop-Proof XPS Baffle Cutaway & Cutting Template](docs/images/04_xps_baffle_detail.jpg)
 
-1. **Print the 2 Individual v4 Upgrade STLs (`./export_stl.sh upgrades` — 1 model per STL):**
-   * **`stl/case_v4_upgrades_sensor_cup_v4.stl` — print `1×`** (`124 × 45 × 19 mm`, anti-capillary proud-horn `SEN0311` front cup).
-   * **`stl/case_v4_upgrades_xps_flange.stl` — print `1×`** (`96 × 96 × 28 mm`, `Ø96 mm` pipe collar supporting the `50 mm` XPS disc).
+1. **Print the 2 Sensor & Baffle STLs (`./export_stl.sh baffle` — 1 model per STL):**
+   * **`stl/sensor_cup.stl` — print `1×`** (`124 × 45 × 19 mm`, anti-capillary proud-horn `SEN0311` front cup).
+   * **`stl/xps_flange.stl` — print `1×`** (`96 × 96 × 28 mm`, `Ø96 mm` pipe collar supporting the `50 mm` XPS disc).
    * **Slicer settings:** PETG, `0.20 mm` layers, `4–5` walls, `25%` Gyroid, **`0` supports**, `5 mm` outer brim (`~75 g` PETG total).
 2. **Cut the `Ø555–560 × 50 mm` Closed-Cell XPS Disc (`~5 min`):**
-   * From a `50 mm` closed-cell XPS (*Styrodur*) board, cut a **`Ø555–560 mm`** circle (`R = 278–280 mm`, matching the `Ø560 mm` ring opening so it clears the narrowest `58 cm` brick pinch point by `~10 mm/side`) and core a centered **`Ø21 mm`** pipe hole (`Ø20 mm` PVC scrap twisted by hand).
-3. **Assemble on the Existing `84 cm` PVC Tripod (Zero Re-Wiring):**
-   * Unbolt `2× M5×25` on `pvc_bottom_sensor_head`, transfer `SEN0311` (with both factory rubber rings) into `sen0311_front_cup_v4` with neutral-cure silicone in the top-rim groove & `-Y` boot slot *(keep off piezo faces)*, and bolt back on (`~1.2 mm` proud aluminum tips).
-   * Undo the top `M5×35` pin on `pvc_tripod_hub`, slide on `xps_baffle_clamp_flange` (`Z = -14 cm`, `1× M5×25`), then the `Ø555–560 × 50 mm` XPS disc (`Z = -9..-14 cm`).
-   * Re-insert the vertical pipe into `pvc_tripod_hub`, replace the top `M5×35` pin, press `xps_baffle_clamp_flange` snugly up against the XPS underside (`~1 cm` below hub), tighten its `M5×25` bolt, and lower the tripod into the chimney.
+   * From a `50 mm` closed-cell XPS board, cut a **`Ø555–560 mm`** circle (`R = 278–280 mm`, matching the `Ø560 mm` ring opening so it clears the narrowest `58 cm` brick pinch point by `~10 mm/side`) and core a centered **`Ø21 mm`** pipe hole (`Ø20 mm` PVC scrap twisted by hand).
+3. **Assemble on the `84 cm` PVC Tripod:**
+   * Seat `SEN0311` (with both factory rubber rings) into `sensor_cup` with neutral-cure silicone in the top-rim groove & `-Y` boot slot *(keep off piezo faces)*, and bolt onto `pvc_sensor_head` via `2× M5×25` (`~1.2 mm` proud aluminum tips).
+   * Slide `xps_flange` (`Z = -14 cm`, `1× M5×25`) and the `Ø555–560 × 50 mm` XPS disc (`Z = -9..-14 cm`) onto the vertical drop pipe below `pvc_hub`, pin the pipe into `pvc_hub` with the top `M5×35` bolt, snug `xps_flange` up against the XPS underside (`~1 cm` below hub), tighten its `M5×25` bolt, and lower the tripod into the chimney.

@@ -510,8 +510,8 @@
           <p>3-frame median and spread check reject <code>&lt;120 mm</code> close fouling (<code>q=2</code>) and distinguish wet/frosted piezo eyes (<code>q=5</code> valid <code>0x0000</code> UART frames) from cable or power failures (<code>q=3</code> timeout) without faking 100% full readings.</p>
         </div>
         <div class="feat">
-          <h3>Condensation-Resistant v4 Hardware</h3>
-          <p>A <code>50 mm</code> closed-cell XPS disc held by a single pipe collar thermally isolates the chimney vault from the cold concrete lid, paired with a v4 proud-horn cup (<code>1.2 mm</code> protruding piezo tips, <code>45°</code> bevels, <code>+3.2 mm</code> drip eave).</p>
+          <h3>Condensation-Resistant Hardware</h3>
+          <p>A <code>50 mm</code> closed-cell XPS disc held by a single pipe collar thermally isolates the chimney vault from the cold concrete lid, paired with a proud-horn sensor cup (<code>1.2 mm</code> protruding piezo tips, <code>45°</code> bevels, <code>+3.2 mm</code> drip eave).</p>
         </div>
         <div class="feat">
           <h3>Multi-Tank API &amp; Zero-Restart Calibration</h3>
@@ -543,7 +543,7 @@
           </tr>
           <tr>
             <th>3D-Printed CAD</th>
-            <td>Parametric OpenSCAD (<code>case_v3</code>, <code>case_v4_ring</code>, <code>case_v4_upgrades</code>, <code>gateway_case</code>) — <strong>14 individual STLs</strong>, PETG, 0 supports, <code>./export_stl.sh</code></td>
+            <td>Parametric OpenSCAD (<code>cad/node_enclosure.scad</code>, <code>cad/rim_ring.scad</code>, <code>cad/sensor_cup_and_baffle.scad</code>, <code>cad/gateway_case.scad</code>) — <strong>14 individual STLs</strong>, PETG, 0 supports, <code>./export_stl.sh</code></td>
           </tr>
           <tr>
             <th>Backend &amp; Deployment</th>
@@ -584,17 +584,17 @@ curl -s http://&lt;YOUR_SERVER_IP&gt;:8000/api/homeassistant/package -o /config/
       <h2>Engineering Schematics</h2>
       <p class="section-note">Selected cutaways and wiring maps (click to enlarge). All 9 diagrams and the 10-step bring-up procedure are in <a href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md" target="_blank" rel="noopener">DEV_SETUP.md</a>.</p>
       <div class="diag-grid">
-        <div class="diag-card zoomable" data-src="images/01_chimney_before_after.jpg" data-cap="4-season chimney hardening: wind-seal ring, 50 mm XPS baffle, and isothermal vault.">
-          <img src="images/01_chimney_before_after.jpg" alt="4-season chimney thermal cutaway" loading="lazy" />
-          <p>Chimney thermal &amp; condensation cutaway</p>
+        <div class="diag-card zoomable" data-src="images/chimney_architecture.jpg" data-cap="4-season chimney architecture: bolted wind-seal ring, 50 mm XPS baffle, and isothermal vault.">
+          <img src="images/chimney_architecture.jpg" alt="4-season chimney and thermal vault architecture" loading="lazy" />
+          <p>Chimney &amp; thermal vault architecture</p>
         </div>
-        <div class="diag-card zoomable" data-src="images/02_sensor_cup_v4.jpg" data-cap="v3 capillary trap vs. v4 proud-horn SEN0311 sensor cup cross-section.">
-          <img src="images/02_sensor_cup_v4.jpg" alt="v4 proud-horn sensor cup cross-section" loading="lazy" />
-          <p>v4 proud-horn sensor cup cross-section</p>
+        <div class="diag-card zoomable" data-src="images/sensor_cup_cross_section.jpg" data-cap="Anti-capillary proud-horn SEN0311 sensor cup cross-section (5.2 mm base, 1.2 mm proud tips).">
+          <img src="images/sensor_cup_cross_section.jpg" alt="Proud-horn sensor cup cross-section" loading="lazy" />
+          <p>Proud-horn sensor cup cross-section</p>
         </div>
         <div class="diag-card zoomable" data-src="images/05_bolted_ring_assembly.jpg" data-cap="9-segment bolted 360° rim ring and 0° concrete-lid C-clamp gate geometry.">
           <img src="images/05_bolted_ring_assembly.jpg" alt="Bolted 360 degree rim ring assembly" loading="lazy" />
-          <p>v4.1 bolted 360° ring &amp; C-clamp gate</p>
+          <p>Bolted 360° ring &amp; C-clamp gate</p>
         </div>
         <div class="diag-card zoomable" data-src="images/07_dfr15088_soldering_map.png" data-cap="1:1 DFR-15088 top component layout and mirrored 5-net underside solder map.">
           <img src="images/07_dfr15088_soldering_map.png" alt="DFR-15088 1:1 ProtoBoard soldering map" loading="lazy" />
