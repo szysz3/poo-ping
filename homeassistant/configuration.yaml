@@ -1,9 +1,9 @@
 # Static reference configuration for Home Assistant.
-# TIP: For 1-click auto-generation with your Mac Mini's real IP and EVERY tank in tanks.json,
-# open `http://YOUR_UBUNTU_SERVER_IP:8000/api/homeassistant/package` or copy
+# TIP: For 1-click auto-generation with your server's real IP and EVERY tank in tanks.json,
+# open `http://YOUR_SERVER_IP:8000/api/homeassistant/package` or copy
 # `/opt/pooping/homeassistant_pooping.yaml` (created by `bash backend/install_backend.sh`)!
 rest:
-  - resource: "http://YOUR_UBUNTU_SERVER_IP:8000/api/tanks/septic"
+  - resource: "http://YOUR_SERVER_IP:8000/api/tanks/septic"
     scan_interval: 300
     sensor:
       - name: "PooPing Septic Fill Level"

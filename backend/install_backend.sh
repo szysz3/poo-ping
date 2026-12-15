@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PooPing 1-Click Backend Installer & Updater for Ubuntu Server (Mac Mini)
+# PooPing 1-Click Backend Installer & Updater for Linux (Ubuntu / Debian)
 #
 # Usage:
 #   bash backend/install_backend.sh
@@ -110,7 +110,7 @@ echo "[INFO] Installing/updating Python dependencies (fastapi, uvicorn, pyserial
 SERVICE_PATH="/etc/systemd/system/${SERVICE_NAME}"
 sudo tee "${SERVICE_PATH}" >/dev/null <<EOF
 [Unit]
-Description=PooPing Multi-Tank LoRa REST Backend (Ubuntu Server)
+Description=PooPing Multi-Tank LoRa REST Backend
 After=network-online.target
 Wants=network-online.target
 

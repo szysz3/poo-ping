@@ -24,7 +24,7 @@
 part_to_render = "plate_v4_upgrades"; // [plate_v4_upgrades:Single Upgrade Plate (Cup v4 + XPS Flange), sensor_cup_v4:SEN0311 Anti-Capillary Proud-Horn Cup v4, xps_flange:Ø96mm XPS Pipe Support Flange]
 
 /* [PVC Pipe & Fastener Calibration (Shared with case_v3.scad)] */
-// Rigid PVC-U electrical conduit outer diameter (AKS Zielonka RLM 20 = 20.0 mm OD)
+// Rigid PVC-U electrical conduit outer diameter (standard 20.0 mm OD)
 pvc_pipe_od = 20.0; // [16.0:0.1:26.0]
 // Snug slip-fit socket bore before M5 split pinch clamp tightens (20.0 + 0.4 = 20.4 mm)
 pvc_socket_clearance = 0.4;

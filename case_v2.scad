@@ -7,7 +7,7 @@
  *   - plate3_pvc_tripod   : 3-spoke 120-deg standalone chimney-rim PVC tripod for deep 90cm concrete chimneys:
  *                           3x chimney_rim_saddle (60x34x11mm, uniform 11.0mm lid seat — retires old C-skids!)
  *                           + 1x pvc_tripod_hub + 1x pvc_bottom_sensor_head (4-deg tilt + bottom M12x1.5 gland)
- *                           Uses ONE 2m Castorama AKS Zielonka RLM 20 / RL 20 (Ø20mm) PVC-U pipe
+ *                           Uses ONE 2m standard Ø20mm rigid PVC-U electrical conduit pipe
  *                           cut to 2x 27.0 cm plain spokes + 1x 26.0 cm cable spoke + 1x 84.0 cm vertical drop.
  *
  * Calibrated for a 75 cm (750 mm) diameter x 54.1 mm concrete lid over a 61 cm (610 mm) chimney (70 mm brick rim shelf),
@@ -15,12 +15,12 @@
  *
  * Hardware required (37 pieces total):
  *   - Box + Lid + C-Clamp + Sensor Cup (20 pieces):
- *     6x M3 inserts (JUS-22039: 4x lid + 2x diagonal ProtoBoard), 4x M3x10 lid screws, 2x M3x6 (or M3x8) PCB screws,
- *     2x M5x16 pan-head + 2x M5 nuts (keyhole), 2x M5x25 + 2x M5 nuts (sensor cup), 1x IP68 M12x1.5 gland (KAB-08513, enclosure)
+ *     6x M3 heat-set inserts (M3x4/M3x5: 4x lid + 2x diagonal ProtoBoard), 4x M3x10 lid screws, 2x M3x6 (or M3x8) PCB screws,
+ *     2x M5x16 pan-head + 2x M5 nuts (keyhole), 2x M5x25 + 2x M5 nuts (sensor cup), 1x IP68 M12x1.5 gland (3-6.5 mm, enclosure)
  *   - Deep-Chimney 120-deg PVC Tripod (plate3_pvc_tripod, 17 pieces):
  *     6x M5x25 bolts + 6x M5 nuts (split pinch clamps on 3 saddles + 3 hub spokes)
  *     2x M5x35 bolts + 2x M5 nuts (anti-drop vertical through-pins at top & bottom of 84cm PVC pipe)
- *     1x IP68 M12x1.5 cable gland (KAB-08513, 3-6.5 mm; threads directly into bottom of pvc_bottom_sensor_head — no locknut needed!)
+ *     1x IP68 M12x1.5 cable gland (3-6.5 mm; threads directly into bottom of pvc_bottom_sensor_head — no locknut needed!)
  */
 
 /* [Render Selection] */
@@ -37,7 +37,7 @@ lid_seat_height = 11.0; // [10.0:0.5:15.0]
 lid_jaw_clearance = 0.0;
 // Measured chimney inner diameter (61 cm = 610 mm -> 70 mm masonry rim shelf under 75 cm lid)
 chimney_inner_d = 610.0; // [450:5:680]
-// Rigid PVC-U electrical conduit outer diameter (AKS Zielonka RLM 20 = 20.0 mm OD / 17.6 mm ID)
+// Rigid PVC-U electrical conduit outer diameter (standard Ø20.0 mm OD / 17.6 mm ID)
 pvc_pipe_od = 20.0; // [16.0:0.1:26.0]
 // Snug slip-fit socket bore before M5 split pinch clamp tightens (20.0 + 0.4 = 20.4 mm)
 pvc_socket_clearance = 0.4;
@@ -61,13 +61,13 @@ pcb_hole_dy = 52.9;
 pcb_z = 18.0;
 pcb_offset_x = -4.0; // Shifts ProtoBoard slightly away from +X M12 cable gland nut
 
-// M3 heat-set insert hole (JUS-22039: 4x enclosure lid corners + 2x diagonal ProtoBoard corbels)
+// M3 heat-set insert hole (M3x4/M3x5: 4x enclosure lid corners + 2x diagonal ProtoBoard corbels)
 insert_d = 4.1;
 insert_depth = 6.5;
-// true = 2x M3 heat-set inserts (JUS-22039 M3x4/M3x5) on diagonal PCB corbels; false = Ø2.75mm direct M3 self-tapping pilot holes
+// true = 2x M3 heat-set inserts (M3x4/M3x5) on diagonal PCB corbels; false = Ø2.75mm direct M3 self-tapping pilot holes
 pcb_mount_use_inserts = true;
 
-// IP68 M12 cable gland (KAB-08513)
+// IP68 M12x1.5 cable gland (3-6.5 mm)
 m12_d = 12.4;
 m12_wall_t = 3.5;
 
@@ -340,7 +340,7 @@ module main_enclosure() {
             boss_x = ix * (pcb_hole_dx / 2) + pcb_offset_x;
             boss_y = iy * (pcb_hole_dy / 2);
             if (pcb_mount_use_inserts) {
-                // Upper M3 heat-set insert bore (JUS-22039 M3x4 or M3x5) + 0.5mm 45-deg lead-in chamfer
+                // Upper M3 heat-set insert bore (M3x4 or M3x5) + 0.5mm 45-deg lead-in chamfer
                 translate([boss_x, boss_y, bottom_t + pcb_z - 5.5])
                     cylinder(d = insert_d, h = 6.0);
                 translate([boss_x, boss_y, bottom_t + pcb_z - 0.5])
@@ -865,7 +865,7 @@ module printable_tpu_gasket() {
 }
 
 // =============================================================================
-// 9. DEEP-CHIMNEY 3-SPOKE 120-DEG PVC TRIPOD (AKS Zielonka RLM 20, Ø20mm PVC-U)
+// 9. DEEP-CHIMNEY 3-SPOKE 120-DEG PVC TRIPOD (standard Ø20mm rigid PVC-U conduit)
 //    - Calibrated for Ø61 cm chimney (70 mm brick rim shelf under Ø75 cm lid).
 //    - 3x 11.0 mm Rim Saddles (30°, 150°, 270°) support the 57 kg lid directly (retires both old C-skids!).
 //    - 3x 28.0 cm horizontal spokes + 1x 84.0 cm vertical drop = 168 cm (fits ONE 2 m RLM 20 pipe!).
@@ -1087,7 +1087,7 @@ module pvc_tripod_hub() {
 
 // Pure native OpenSCAD 100%-manifold right-handed internal ISO Metric M12x1.5 female thread cutter
 // (12.00mm nominal major dia, 10.376mm nominal minor dia, 1.50mm pitch + 0.25mm Bambu A1 PETG radial clearance)
-// Allows standard IP68 M12x1.5 cable glands (KAB-08513, 3-6.5mm) to screw directly into the flat Z=0 barrel bottom
+// Allows standard IP68 M12x1.5 cable glands (3-6.5mm) to screw directly into the flat Z=0 barrel bottom
 // with a watertight 360-deg O-ring seal and ZERO internal locknut needed!
 module m12x15_thread_cutter(depth = 8.0, clr = 0.25) {
     pitch = 1.50;                          // ISO M12x1.5 fine pitch (7.5 layers/turn @ 0.20mm -> crisp PETG threads!)
@@ -1154,7 +1154,7 @@ module m12x15_thread_cutter(depth = 8.0, clr = 0.25) {
 //     HERMETIC PIPE SEAL + ZERO-KINK DRIP LOOP:
 //       - Vertical Ø20.4 mm PVC barrel is cantilevered behind the SEN0311 rubber boot at socket_y = -52.0 mm.
 //       - A precision printed M12x1.5 female thread opens straight down through a Ø26 mm mirror-flat Z=0 O-ring pad:
-//         screw a standard IP68 M12x1.5 gland (KAB-08513, 3-6.5mm) straight in (no internal locknut needed!) to seal
+//         screw a standard IP68 M12x1.5 gland (3-6.5mm) straight in (no internal locknut needed!) to seal
 //         the entire 84 cm PVC pipe & internal UTP splice dry against 100% RH / H2S septic vapor!
 //       - Original 4.2 mm SEN0311 cable exits straight through the 14.5 mm boot (0-deg bend), forms a relaxed natural
 //         R=16-18 mm drip loop (~22 mm below sensor face, >20 mm outside the 60-deg cone), and enters straight up the M12 gland.
@@ -1221,7 +1221,7 @@ module pvc_bottom_sensor_head() {
             }
 
         // B1. Strictly Vertical Printed M12x1.5 Female Thread at [0, socket_y, 0] (Z = 0..8.0 mm)
-        //     Perpendicular to Z=0 so KAB-08513's rubber O-ring compresses 100% flat & airtight against the Ø26 mm build-plate pad!
+        //     Perpendicular to Z=0 so the M12 gland's rubber O-ring compresses 100% flat & airtight against the Ø26 mm build-plate pad!
         translate([0, socket_y, 0.0])
             m12x15_thread_cutter(depth = 8.0, clr = 0.25);
 

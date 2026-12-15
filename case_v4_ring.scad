@@ -44,7 +44,7 @@ lid_seat_height = 11.0;
 ring_brick_relief = 0.6;
 // Clear tangential gate width for 36 mm c_clamp_arm bottom leg (+-5 mm alignment play!)
 c_arm_gate_w = 46.0;
-// Rigid PVC-U conduit (AKS Zielonka RLM 20 = 20.0 mm OD)
+// Rigid PVC-U conduit (standard 20.0 mm OD electrical conduit)
 pvc_pipe_od = 20.0;
 pvc_socket_clearance = 0.4;
 

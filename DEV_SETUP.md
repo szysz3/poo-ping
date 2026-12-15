@@ -36,7 +36,7 @@ For the deep-chimney `84 cm` PVC tripod drop, extend the factory `SEN0311` lead 
 
 > **UTP Tip:** Clip and individually heat-shrink/insulate all **4 unused white-striped UTP wires** cleanly at both ends so none can short or leak current in humid air, and double-check you use the **solid** colors (not `White/Green`, `White/Orange`, `White/Brown`) at both ends!
 
-### Jumper-by-Jumper Checklist (Exact Breadboard Columns in `IMG_0878`)
+### Jumper-by-Jumper Checklist (Standard Breadboard Layout)
 
 > **Pololu 2810 (`psw04a`) 5-pin layout (`Cols 25–29`):** `Cols 25 & 26` = duplicate `VIN` (top) / `VOUT` (bottom), `Cols 27 & 28` = duplicate `GND` (top & bottom), `Col 29` = `ON` (top).
 
@@ -107,13 +107,13 @@ For the deep-chimney `84 cm` PVC tripod drop, extend the factory `SEN0311` lead 
      {"id":"septic","d":410,"v":4.132,"t":17,"s":0,"q":0,"n":2,"c":1,"rssi":-38.0,"snr":9.5}
      ```
 
-### 4.2 Plug into Your Mac Mini (Ubuntu Server) & Verify `/dev/ttyUSB0`
+### 4.2 Plug into Your Linux Server & Verify `/dev/ttyUSB0`
 1. **Grant serial permissions (one-time, already done if `groups` shows `dialout`):**
    ```bash
    sudo usermod -aG dialout $USER
    newgrp dialout
    ```
-2. **Plug the Heltec V3 into your Mac Mini via USB-C** and find its persistent serial symlink:
+2. **Plug the Heltec V3 into your Linux server via USB-C** and find its persistent serial symlink:
    ```bash
    ls -l /dev/serial/by-id/
    # Usually points to /dev/ttyUSB0 (CP2102 USB-to-UART Bridge)
@@ -140,7 +140,7 @@ docker compose up -d --build
   ```bash
   curl -s http://localhost:8000/api/pooping | python3 -m json.tool
   ```
-* Open **`http://<MAC_MINI_IP>:8000/api/homeassistant/package`** in your browser to copy the auto-generated Home Assistant YAML.
+* Open **`http://<YOUR_SERVER_IP>:8000/api/homeassistant/package`** in your browser to copy the auto-generated Home Assistant YAML.
 
 *(Non-Docker alternative: run `bash backend/install_backend.sh` for native `systemd` + `/opt/pooping/venv`.)*
 
@@ -170,7 +170,7 @@ To make removing the entire waterproof case (with electronics + battery inside) 
 
 ### 7.1 Key Rules Before Soldering
 * **Isolated Pads:** Every hole on `DFR-15088` is an **isolated plated copper pad** — adjacent holes are **NOT** connected like breadboard rows.
-* **Single `1×40` Female Header Strip Cut Formula (`16 + 1 + 12 + 1 + 5 + 1 + 4 = 40`):** Pull & snip sacrificial pins **`#17`**, **`#30`**, and **`#36`** with flush cutters to obtain all four exact sockets (`1×16`, `1×12`, `1×5`, `1×4`) from **one** standard `40-pin` female header strip (`JUS-20029`) so both the Feather 32u4 and Pololu 2810 stay pluggable.
+* **Single `1×40` Female Header Strip Cut Formula (`16 + 1 + 12 + 1 + 5 + 1 + 4 = 40`):** Pull & snip sacrificial pins **`#17`**, **`#30`**, and **`#36`** with flush cutters to obtain all four exact sockets (`1×16`, `1×12`, `1×5`, `1×4`) from **one** standard `40-pin` `2.54 mm` female header strip so both the Feather 32u4 and Pololu 2810 stay pluggable.
 * **Critical 3-Pin `Wago 221-413` Busbar Rule (`1` Separate Wago Block Per Color!):** Inside a 3-pin `Wago 221-413`, **all 3 ports (`Port 1`, `Port 2`, `Port 3`) share ONE internal metal busbar** — **NEVER** plug `Orange`, `Brown`, and `Green` into a single `Wago 221-413`! Use **`3×` separate flat `Wago 221-413` blocks** (one **Orange**, one **Brown**, one **Green**), leaving center **`Port 2` empty** on each block as a finger buffer and live multimeter test socket.
 
 ### 7.2 Exact `1:1` Hole-by-Hole Placement & `5`-Wire Underside Soldering (`Cols A..T` × `Rows 1..27`)
@@ -212,7 +212,7 @@ Hold `DFR-15088` **vertically (portrait)** on your desk with the tiny **`VCC` si
    * Wire permanent jumpers along the `12.8 mm` `Cols K..N` channel from **`K26` (`Orange`) → `Wago #1 Port 1`**, **`G26` (`Brown`) → `Wago #2 Port 1`**, and **`L26` (`Green`) → `Wago #3 Port 1`** (`Port 2` stays empty on all three blocks).
    * On the tank Cat5e cable end: strip `80 mm` of grey jacket, clip the **4 white-striped wires** flush under a `15 mm` heat-shrink cuff (`OD ≤ 5.6 mm`), cap `25 mm` unstripped **Blue** (`SEN0311 RX`, floating = `300 ms` Averaging Mode) with closed heat-shrink, and give **Orange**, **Brown**, and **Green** (`65 mm` insulated + `11 mm` folded bare U-tips).
 3. **30-Second Tank-Side Case Removal (While Sensor Stays in Tank):**
-   * Pop off `solar_shield` (`0` screws) → unscrew `4× M3×10` lid screws → with **one fingertip**, flip straight UP **`Port 3` (right lever)** on `Wago #1 (Orange)`, `Wago #2 (Brown, middle)`, and `Wago #3 (Green)` (`Port 1` stays locked!) → loosen the `KAB-08513` M12 outer dome nut `1–1.5` turns by hand and pull the Cat5e tail smoothly out → slip a small zip-lock bag + rubber band over the outdoor cable tip on `c_clamp_arm` → slide `main_enclosure` `8 mm` off its `2× M5` keyholes and carry the entire box indoors!
+   * Pop off `solar_shield` (`0` screws) → unscrew `4× M3×10` lid screws → with **one fingertip**, flip straight UP **`Port 3` (right lever)** on `Wago #1 (Orange)`, `Wago #2 (Brown, middle)`, and `Wago #3 (Green)` (`Port 1` stays locked!) → loosen the IP68 `M12×1.5` outer dome nut `1–1.5` turns by hand and pull the Cat5e tail smoothly out → slip a small zip-lock bag + rubber band over the outdoor cable tip on `c_clamp_arm` → slide `main_enclosure` `8 mm` off its `2× M5` keyholes and carry the entire box indoors!
 
 ---
 

@@ -1,11 +1,11 @@
 [Unit]
-Description=PooPing Multi-Tank LoRa REST Backend (Ubuntu Server)
+Description=PooPing Multi-Tank LoRa REST Backend
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 # Tip: run `bash backend/install_backend.sh` to auto-fill User and persistent /dev/serial/by-id/... path!
-User=YOUR_UBUNTU_USER
+User=YOUR_LINUX_USER
 SupplementaryGroups=dialout
 WorkingDirectory=/opt/pooping
 Environment="SERIAL_PORT=/dev/ttyUSB0"

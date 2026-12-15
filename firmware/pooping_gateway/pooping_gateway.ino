@@ -4,7 +4,7 @@
  * Receives raw 868.125 MHz LoRa JSON telemetry from the Adafruit Feather 32u4 RFM95
  * septic tank sensor node, appends live RSSI & SNR, shows status on the onboard OLED,
  * and forwards one clean JSON line per packet over USB-C Serial (9600 8N1) directly to
- * `backend/pooping_backend.py` running on Ubuntu Server (Mac Mini).
+ * `backend/pooping_backend.py` running on a Linux host (Docker or systemd).
  *
  * Arduino IDE Setup:
  *   1. Additional Boards Manager URL:

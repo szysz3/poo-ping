@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="PooPing — Autonomous LoRa Septic and Rainwater Tank Level Monitor">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090e14"/>
+      <stop offset="55%" stop-color="#0f1722"/>
+      <stop offset="100%" stop-color="#0c1a24"/>
+    </linearGradient>
+    <radialGradient id="cyanGlow" cx="78%" cy="42%" r="42%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.18"/>
+      <stop offset="55%" stop-color="#10b981" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#090e14" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="emeraldGlow" cx="18%" cy="22%" r="35%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#090e14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pingGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="liquidGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#065f46" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="xpsGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#fbbf24" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.32"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#1e293b" stroke-width="0.7" stroke-opacity="0.45"/>
+    </pattern>
+    <clipPath id="cardClip">
+      <rect x="2" y="2" width="1196" height="356" rx="18"/>
+    </clipPath>
+    <clipPath id="vaultClip">
+      <rect x="858" y="138" width="234" height="190" rx="4"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Background -->
+    <rect width="1200" height="360" fill="url(#bgGrad)"/>
+    <rect width="1200" height="360" fill="url(#grid)"/>
+    <rect width="1200" height="360" fill="url(#cyanGlow)"/>
+    <rect width="1200" height="360" fill="url(#emeraldGlow)"/>
+
+    <!-- Subtle decorative corner ticks -->
+    <path d="M 24 44 L 24 24 L 44 24" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <path d="M 1176 44 L 1176 24 L 1156 24" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <path d="M 24 316 L 24 336 L 44 336" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <path d="M 1176 316 L 1176 336 L 1156 336" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+    <!-- LEFT CONTENT -->
+    <!-- Status Badge -->
+    <rect x="52" y="46" width="462" height="28" rx="14" fill="#0f2320" stroke="#10b981" stroke-opacity="0.45" stroke-width="1"/>
+    <circle cx="70" cy="60" r="4.5" fill="#10b981"/>
+    <circle cx="70" cy="60" r="8" fill="#10b981" fill-opacity="0.22"/>
+    <text x="86" y="64" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600" letter-spacing="0.8" fill="#6ee7b7">868.125 MHz LoRa SF7  ·  100 µA SLEEP  ·  -20°C 4-SEASON</text>
+
+    <!-- Main Title -->
+    <text x="52" y="142" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="72" font-weight="800" letter-spacing="-2.2" fill="#f8fafc">Poo<tspan fill="url(#pingGrad)">Ping</tspan></text>
+
+    <!-- Subtitle -->
+    <text x="54" y="182" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20.5" font-weight="600" fill="#cbd5e1">Autonomous LoRa Septic &amp; Rainwater Tank Monitor</text>
+
+    <!-- Description -->
+    <text x="54" y="215" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" fill="#94a3b8">Stop lifting a 57 kg concrete lid. Ultrasonic telemetry, 4-season v4 CAD,</text>
+    <text x="54" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" fill="#94a3b8">hot-reloading multi-tank Docker API, and 2-minute Home Assistant setup.</text>
+
+    <!-- Metric Chips -->
+    <g transform="translate(52, 268)">
+      <rect x="0" y="0" width="152" height="48" rx="10" fill="#111b26" stroke="#1e293b" stroke-width="1.2"/>
+      <text x="14" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" fill="#34d399">14–42 mos</text>
+      <text x="14" y="38" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Adaptive Li-Po life</text>
+
+      <rect x="164" y="0" width="154" height="48" rx="10" fill="#111b26" stroke="#1e293b" stroke-width="1.2"/>
+      <text x="178" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" fill="#22d3ee">14 PETG STLs</text>
+      <text x="178" y="38" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Zero-support OpenSCAD</text>
+
+      <rect x="330" y="0" width="156" height="48" rx="10" fill="#111b26" stroke="#1e293b" stroke-width="1.2"/>
+      <text x="344" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" fill="#fbbf24">30-sec Swap</text>
+      <text x="344" y="38" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Flat Wago disconnect</text>
+
+      <rect x="498" y="0" width="166" height="48" rx="10" fill="#111b26" stroke="#1e293b" stroke-width="1.2"/>
+      <text x="512" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" fill="#a78bfa">Home Assistant</text>
+      <text x="512" y="38" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Auto-generated YAML</text>
+    </g>
+
+    <!-- RIGHT ENGINEERING CUTAWAY SCHEMATIC -->
+    <g transform="translate(18, 0)">
+      <!-- LoRa RF Arcs above outdoor enclosure -->
+      <path d="M 946 42 A 24 24 0 0 1 1004 42" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-opacity="0.9"/>
+      <path d="M 934 31 A 39 39 0 0 1 1016 31" fill="none" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.55"/>
+      <path d="M 922 20 A 54 54 0 0 1 1028 20" fill="none" stroke="#22d3ee" stroke-width="1.5" stroke-linecap="round" stroke-opacity="0.28"/>
+      <text x="1038" y="34" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#22d3ee">-71 dBm</text>
+      <text x="1038" y="48" font-family="ui-monospace, monospace" font-size="9.5" fill="#64748b">SF7 · 110ms</text>
+
+      <!-- Solar Canopy & Top Enclosure -->
+      <rect x="932" y="54" width="86" height="8" rx="3" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+      <rect x="940" y="62" width="70" height="38" rx="5" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+      <!-- PCB inside enclosure -->
+      <rect x="950" y="72" width="32" height="16" rx="2" fill="#065f46" stroke="#34d399" stroke-width="1"/>
+      <rect x="986" y="74" width="14" height="12" rx="1.5" fill="#ea580c" stroke="#fb923c" stroke-width="0.8"/>
+
+      <!-- Concrete Lid (57 kg) -->
+      <rect x="812" y="100" width="326" height="24" rx="4" fill="#334155" stroke="#64748b" stroke-width="1.5"/>
+      <circle cx="836" cy="112" r="1.5" fill="#94a3b8" opacity="0.6"/>
+      <circle cx="868" cy="108" r="1.2" fill="#94a3b8" opacity="0.5"/>
+      <circle cx="912" cy="116" r="1.5" fill="#94a3b8" opacity="0.6"/>
+      <circle cx="1044" cy="109" r="1.4" fill="#94a3b8" opacity="0.5"/>
+      <circle cx="1096" cy="115" r="1.5" fill="#94a3b8" opacity="0.6"/>
+
+      <!-- Brick Chimney Walls -->
+      <rect x="830" y="138" width="28" height="190" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+      <rect x="1092" y="138" width="28" height="190" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+      <!-- Brick mortar lines -->
+      <line x1="830" y1="168" x2="858" y2="168" stroke="#334155" stroke-width="1"/>
+      <line x1="830" y1="198" x2="858" y2="198" stroke="#334155" stroke-width="1"/>
+      <line x1="830" y1="228" x2="858" y2="228" stroke="#334155" stroke-width="1"/>
+      <line x1="830" y1="258" x2="858" y2="258" stroke="#334155" stroke-width="1"/>
+      <line x1="830" y1="288" x2="858" y2="288" stroke="#334155" stroke-width="1"/>
+      <line x1="1092" y1="168" x2="1120" y2="168" stroke="#334155" stroke-width="1"/>
+      <line x1="1092" y1="198" x2="1120" y2="198" stroke="#334155" stroke-width="1"/>
+      <line x1="1092" y1="228" x2="1120" y2="228" stroke="#334155" stroke-width="1"/>
+      <line x1="1092" y1="258" x2="1120" y2="258" stroke="#334155" stroke-width="1"/>
+      <line x1="1092" y1="288" x2="1120" y2="288" stroke="#334155" stroke-width="1"/>
+
+      <!-- v4.1 Bolted Rim Ring -->
+      <rect x="826" y="124" width="44" height="14" rx="2" fill="#0ea5e9" fill-opacity="0.35" stroke="#38bdf8" stroke-width="1.2"/>
+      <rect x="1080" y="124" width="44" height="14" rx="2" fill="#0ea5e9" fill-opacity="0.35" stroke="#38bdf8" stroke-width="1.2"/>
+
+      <!-- Vault interior -->
+      <g clip-path="url(#vaultClip)">
+        <rect x="858" y="138" width="234" height="190" fill="#0b131d"/>
+        <!-- Liquid body -->
+        <path d="M 858 274 Q 916 268 975 274 T 1092 274 L 1092 328 L 858 328 Z" fill="url(#liquidGrad)"/>
+        <path d="M 858 274 Q 916 268 975 274 T 1092 274" fill="none" stroke="#34d399" stroke-width="2"/>
+
+        <!-- Horizontal PVC Tripod Spokes -->
+        <rect x="858" y="145" width="234" height="7" fill="#64748b"/>
+        <!-- PVC Hub -->
+        <rect x="964" y="140" width="22" height="19" rx="3" fill="#94a3b8" stroke="#cbd5e1" stroke-width="1"/>
+
+        <!-- 50mm XPS Thermal Baffle -->
+        <rect x="866" y="166" width="218" height="22" rx="3" fill="url(#xpsGrad)" stroke="#f59e0b" stroke-width="1.2"/>
+        <text x="876" y="180" font-family="ui-monospace, monospace" font-size="9.5" font-weight="600" fill="#fde68a">50mm XPS BAFFLE</text>
+        <!-- PETG Pipe Flange -->
+        <rect x="954" y="188" width="42" height="7" rx="2" fill="#cbd5e1"/>
+
+        <!-- Vertical PVC Drop Pipe -->
+        <rect x="971" y="159" width="8" height="62" fill="#94a3b8"/>
+
+        <!-- v4 Proud-Horn Sensor Head -->
+        <path d="M 955 218 L 995 218 L 991 229 L 959 229 Z" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1"/>
+        <!-- Proud piezo tips -->
+        <rect x="963" y="229" width="8" height="4" rx="1" fill="#38bdf8"/>
+        <rect x="979" y="229" width="8" height="4" rx="1" fill="#38bdf8"/>
+
+        <!-- 40 kHz Ultrasonic Echo Arcs -->
+        <path d="M 962 242 A 16 10 0 0 0 988 242" fill="none" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M 953 252 A 26 14 0 0 0 997 252" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.7"/>
+        <path d="M 944 263 A 36 18 0 0 0 1006 263" fill="none" stroke="#22d3ee" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.4"/>
+
+        <!-- Live Telemetry Overlay Inside Liquid -->
+        <text x="975" y="302" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="16" font-weight="700" fill="#ecfdf5">74.2%  ·  7,420 L</text>
+        <text x="975" y="318" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" fill="#a7f3d0">q=0 OK  ·  4.092 V  ·  next: 4h</text>
+      </g>
+
+      <!-- Callout label on left of cutaway -->
+      <line x1="812" y1="131" x2="774" y2="131" stroke="#38bdf8" stroke-width="1" stroke-dasharray="3,2"/>
+      <text x="768" y="134" text-anchor="end" font-family="ui-monospace, monospace" font-size="10" fill="#7dd3fc">v4.1 Bolted Ring</text>
+
+      <line x1="866" y1="177" x2="774" y2="177" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3,2"/>
+      <text x="768" y="180" text-anchor="end" font-family="ui-monospace, monospace" font-size="10" fill="#fcd34d">Isothermal Vault</text>
+
+      <line x1="955" y1="224" x2="774" y2="224" stroke="#22d3ee" stroke-width="1" stroke-dasharray="3,2"/>
+      <text x="768" y="227" text-anchor="end" font-family="ui-monospace, monospace" font-size="10" fill="#67e8f9">Proud-Horn v4 Cup</text>
+    </g>
+  </g>
+
+  <!-- Crisp outer border -->
+  <rect x="2" y="2" width="1196" height="356" rx="18" fill="none" stroke="#1e293b" stroke-width="2"/>
+</svg>
