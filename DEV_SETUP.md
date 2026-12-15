@@ -266,6 +266,8 @@ Designed for **irregular `58–60 cm` (`56.5–62 cm`) brick-extended chimneys**
 
 ## Step 10: Installing the Proud-Horn Sensor Cup & `50 mm` XPS Thermal Baffle (`cad/sensor_cup_and_baffle.scad`)
 
+![4-Season Chimney & Thermal Vault Architecture](docs/images/chimney_architecture.jpg)
+
 ![Proud-Horn Sensor Cup Cross-Section](docs/images/sensor_cup_cross_section.jpg)
 
 ![Top-Mounted Drop-Proof XPS Baffle Cutaway & Cutting Template](docs/images/04_xps_baffle_detail.jpg)

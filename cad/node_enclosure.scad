@@ -1,58 +1,35 @@
 /*
- * PooPing v3 — Production 5-Plate Septic Tank Sensor Enclosure, Monolithic C-Clamp,
- *              120-Deg PVC Tripod & Modular Drop-Proof Interlocking Chimney Draft Ring
+ * PooPing — Outdoor Sensor Node Enclosure, Solar Canopy, Monolithic C-Clamp & PVC Tripod
  *
- * Designed for 100% support-free PETG printing on Bambu Lab A1 (256 x 256 mm):
- *   - plate1_box           : main_enclosure + enclosure_lid + sen0311_front_cup
- *   - plate2_canopy_c_arm  : tool-less snap-on solar_shield + streamlined 5mm-UTP c_clamp_arm (11.0mm uniform lid seat)
- *   - plate3_pvc_tripod    : 3-spoke 120-deg standalone chimney-rim PVC tripod for deep 90cm concrete chimneys:
- *                            3x chimney_rim_saddle (60x34x11mm, uniform 11.0mm lid seat)
- *                            + 1x pvc_tripod_hub + 1x pvc_bottom_sensor_head (4-deg tilt + bottom M12x1.5 gland)
- *   - plate4_draft_ring_a  : NEW IN v3 — 4x Standard 37.6-deg interlocking PETG draft-ring segments (Bay 1 + Bay 2)
- *   - plate5_draft_ring_b  : NEW IN v3 — 2x Standard 37.6-deg (Bay 2) + 6x Modular 17.1-deg Bay-3 bricks
- *                            (re-orderable on either side of c_clamp_arm so the 46mm C-arm bay fits at ANY angle!)
- *   - draft_ring_test_joint: 15-minute 2-piece mating dovetail clearance test coupon
- *   - draft_ring_preview   : Full 360-deg assembled visual check around 3x saddles & c_clamp_arm
+ * Support-free PETG parts (strictly 1 model -> 1 STL via ./export_stl.sh):
+ *   - enclosure : Waterproof outdoor electronics & Li-Po housing (2x M3 diagonal PCB mount, 4x M3 lid inserts)
+ *   - lid       : O-ring / TPU-gasketed lid with drip skirt & snap-catch rim for solar_shield
+ *   - shield    : Tool-less snap-on ventilated solar canopy & M12 cable-gland porch
+ *   - c_arm     : Monolithic over-the-edge concrete-lid C-clamp with isolated side snap-in Cat5e conduit
+ *   - pvc_hub   : 120-deg 3-spoke horizontal + vertical Ø20 mm PVC tripod hub
+ *   - pvc_head  : 4.0-deg tilted bottom ultrasonic sensor head with printed M12x1.5 hermetic bottom gland thread
+ *   - gasket    : Optional printable TPU lid gasket (if not using 2.4 mm O-ring cord)
  *
- * Calibrated for a 75 cm (750 mm) diameter x 54.1 mm concrete lid over a 61 cm (610 mm) chimney (70 mm brick rim shelf),
- * resting uniformly on 4x identical 11.0 mm PETG pads (c_clamp_arm + 3x chimney_rim_saddle at 30°, 150°, 270°).
- * The v3 draft ring sits at 10.4 mm (0.6 mm below the 11.0 mm load-bearing pads -> 94.5% wind-gap reduction with ZERO
- * concrete lid drag!), hugs the Ø610 mm inner chimney wall with a 22 mm drop skirt, interlocks with vertical sliding
- * dovetails, and tethers directly to the 3 PVC tripod spokes via 6x standard UV zip ties so nothing can ever fall in!
+ * Companion CAD modules:
+ *   - cad/rim_ring.scad              : 9-segment bolted 360-deg chimney rim ring, 0-deg gate & integrated saddles
+ *   - cad/sensor_cup_and_baffle.scad : Anti-capillary proud-horn SEN0311 cup & Ø96 mm XPS thermal baffle flange
+ *   - cad/gateway_case.scad          : Snap-fit Heltec WiFi LoRa 32 V3 USB-C indoor gateway enclosure
  */
 
 /* [Render Selection] */
-part_to_render = "plate4_draft_ring_a"; // [plate4_draft_ring_a:Plate 4A - Draft Ring (4x Standard 37.6° Arcs), plate5_draft_ring_b:Plate 5B - Draft Ring (2x Standard + 6x Modular Bay-3 Bricks), draft_ring_test_joint:Draft Ring 15-Min Dovetail Test Joint, draft_ring_preview:Draft Ring Full 360° Assembly Preview, plate3_pvc_tripod:Plate 3 - 120-Deg PVC Tripod (3x Saddles + Hub + Bottom Head), plate1_box:Plate 1 - Box + Lid + Sensor Cup, plate2_canopy_c_arm:Plate 2 - Solar Canopy + 5mm-UTP C-Clamp Arm, enclosure:Main Enclosure, lid:Waterproof Lid, shield:Snap-On Solar Canopy, sensor_cup:SEN0311 Front Cup, c_arm:Streamlined 5mm-UTP C-Clamp Arm, rim_saddles:Chimney Rim Saddles (3x), pvc_hub:120-Deg PVC Tripod Hub, pvc_head:PVC Bottom 4-Deg Sensor Head (M12 Gland), gasket:Optional Printable TPU Gasket]
+part_to_render = "enclosure"; // [enclosure:Main Enclosure, lid:Waterproof Lid, shield:Snap-On Solar Canopy, c_arm:Concrete-Lid 5mm-UTP C-Clamp Arm, pvc_hub:120-Deg PVC Tripod Hub, pvc_head:PVC Bottom 4-Deg Sensor Head (M12 Gland), gasket:Optional Printable TPU Gasket]
 
-/* [Concrete Septic Lid & Deep-Chimney PVC Tripod Calibration] */
-// Concrete septic lid outer diameter (75 cm = 750 mm -> 375 mm center reach)
-lid_diameter = 750.0; // [550:10:800]
+/* [Concrete Septic Lid & PVC Tripod Calibration] */
 // Caliper-measured concrete septic lid thickness (54.1 mm)
 lid_thickness = 54.1; // [35:0.1:80]
-// Uniform brick-to-lid seat height shared by c_clamp_arm AND all 3x chimney_rim_saddle (retires separate leveling C-skids!)
+// Uniform brick-to-lid seat height shared by c_clamp_arm and cad/rim_ring.scad integrated saddles
 lid_seat_height = 11.0; // [10.0:0.5:15.0]
 // Root jaw clearance for C-clamp arm at concrete rim (0.0 = exact 54.1mm match; inner top taper adds active spring friction grip!)
 lid_jaw_clearance = 0.0;
-// Measured chimney inner diameter (61 cm = 610 mm -> 70 mm masonry rim shelf under 75 cm lid)
-chimney_inner_d = 610.0; // [450:5:680]
 // Rigid PVC-U electrical conduit outer diameter (standard Ø20.0 mm OD / 17.6 mm ID)
 pvc_pipe_od = 20.0; // [16.0:0.1:26.0]
 // Snug slip-fit socket bore before M5 split pinch clamp tightens (20.0 + 0.4 = 20.4 mm)
 pvc_socket_clearance = 0.4;
-
-/* [Chimney Draft Ring (v3 — Drop-Proof Interlocking Cold-Air Seal)] */
-// Vertical clearance below 11.0mm load-bearing pads (10.4mm ring height -> 0.6mm hairline gap, zero 57kg lid drag!)
-draft_ring_lid_clr = 0.6; // [0.3:0.1:1.5]
-// Radial clearance inside rough Ø610mm concrete/brick chimney wall (skirt outer face at R_in - 2.0 = 303.0mm)
-draft_ring_wall_clr = 2.0; // [1.0:0.5:4.0]
-// Flat brick-shelf bearing flange width outward from Ø610mm rim (24mm on 70mm shelf -> R_out = 329mm)
-draft_ring_shelf_w = 24.0; // [18.0:1.0:34.0]
-// Vertical inner drop skirt depth inside Ø610mm chimney wall (hugs chimney + houses PVC-spoke zip-tie slots)
-draft_ring_skirt_h = 22.0; // [16.0:1.0:30.0]
-// Vertical sliding dovetail radial clearance for Bambu Lab A1 PETG (verify with draft_ring_test_joint first!)
-draft_ring_dovetail_clr = 0.25; // [0.15:0.05:0.40]
-// Clear slot width reserved for 36mm c_clamp_arm bottom leg between modular Bay-3 bricks (+-5mm alignment play!)
-draft_ring_c_arm_slot_mm = 46.0; // [40.0:2.0:56.0]
 
 /* [Enclosure Dimensions] */
 inner_l = 112.0; // [60:1:200]
@@ -100,24 +77,10 @@ shield_gland_overhang = 40.0;
 // Drops 60.0mm below lid top -> stops 1.5mm above C-Arm Top Leg, enclosing 100% of M12 gland & cable loop!
 shield_side_drop = 60.0;
 
-/* [SEN0311 Ultrasonic Sensor Head (Caliper-Calibrated)] */
-horn_d = 18.4;              // 17.55mm transducer cylinder + clearance
-bezel_d = 23.6;             // 22.5mm outer rubber bezel counterbore
-bezel_depth = 4.2;          // Compresses 4.4mm rubber bezel by 0.2mm for H2S/water seal
-horn_spacing = 34.25;       // Center-to-center transducer pitch
-sensor_body_l = 63.9;       // 63.1mm body + 0.8mm clearance
-sensor_body_w = 30.3;       // 29.5mm body + 0.8mm clearance
-sensor_box_h = 13.6;        // 12.6mm body + 1.0mm margin
-sensor_ear_pitch = 72.6;    // Mounting ear hole pitch
-sensor_ear_span = 85.2;     // 84.2mm overall ear span + 1.0mm clearance
-sensor_ear_w = 14.6;
-sensor_ear_step_h = 9.2;    // Supports ears inside enclosed pockets
-cable_boss_w = 11.0;        // 9.9mm strain-relief boss + 1.1mm clearance
-cable_boss_protrusion = 3.7;// 3.2mm boss depth + 0.5mm clearance
-bracket_base_h = 6.4;       // Horn tips sit flush at Z = 0
+/* [PVC Bottom Sensor Head Calibration (Mates with cad/sensor_cup_and_baffle.scad)] */
 plate_l = 126.0;
 plate_w = 42.0;
-standoff_pitch = 110.0;     // 2x M5 sensor clamping bolt pitch
+standoff_pitch = 110.0;     // 2x M5 sensor clamping bolt pitch (matches sensor_cup_and_baffle.scad)
 sensor_tilt_deg = 4.0;      // Built-in condensation-shedding tilt (droplets roll away from cable boot)
 
 /* [Hidden] */
@@ -586,97 +549,7 @@ module solar_shield() {
 }
 
 // =============================================================================
-// 4. SEN0311 FRONT CUP (Caliper-verified bezel seals; 0 M3 inserts, 0 M3 screws!)
-//    Bolts directly onto sensor_arm's integrated 4.0-deg sealed backplate via 2x M5x25mm bolts.
-// =============================================================================
-module sen0311_collar_outer(h_val, expand = 0.0) {
-    collar_outer_l = sensor_body_l + 8.0 + 2 * expand; // 71.9
-    collar_outer_w = sensor_body_w + 8.0 + 2 * expand; // 38.3
-    ear_outer_l = sensor_ear_span + 6.0 + 2 * expand;  // 91.2
-    ear_outer_w = sensor_ear_w + 7.2 + 2 * expand;     // 21.8
-
-    union() {
-        rbox(collar_outer_l, collar_outer_w, h_val, 4.5 + expand);
-        rbox(ear_outer_l, ear_outer_w, h_val, 4.0 + expand);
-    }
-}
-
-module sen0311_front_cup() {
-    cup_h = bracket_base_h + sensor_box_h; // 20.0 mm flush height (no tall standoffs needed!)
-
-    difference() {
-        union() {
-            // 1. Reinforced baseplate (6.4mm thick; +Y far rim acts as clean drip-shedding edge on 4-deg tilt)
-            rbox_chamfer_bottom(plate_l, plate_w, bracket_base_h, 5.0, 0.8);
-
-            // 2. Enclosed sensor body + ear protective collar (Z = 6.4..20.0mm)
-            translate([0, 0, bracket_base_h])
-                sen0311_collar_outer(sensor_box_h, 0.0);
-
-            // 3. Flush 20.0mm M5 clamping lugs at 110.0mm pitch (same height as collar rim -> zero standoffs!)
-            for (x = [-standoff_pitch/2, standoff_pitch/2])
-                translate([x, 0, 0]) {
-                    cylinder(d = 14.0, h = cup_h);
-                    translate([0, 0, bracket_base_h])
-                        cylinder(d1 = 16.5, d2 = 14.0, h = 4.5);
-                }
-
-            // 4. Printed 2.8mm ear-registration pins inside ear pockets (aligns SEN0311 ears with 0 M3 screws!)
-            for (x = [-sensor_ear_pitch/2, sensor_ear_pitch/2])
-                translate([x, 0, bracket_base_h + sensor_ear_step_h - 0.1]) {
-                    cylinder(d = 2.8, h = 2.6);
-                    translate([0, 0, 2.6])
-                        cylinder(d1 = 2.8, d2 = 1.8, h = 1.0);
-                }
-        }
-
-        // A. Sensor rectangular body pocket (63.9 x 30.3mm)
-        translate([0, 0, bracket_base_h])
-            rbox(sensor_body_l, sensor_body_w, sensor_box_h + 2.0, 2.0);
-
-        // B. Enclosed pockets for the 84.2mm mounting ears above Z = 15.6mm
-        translate([0, 0, bracket_base_h + sensor_ear_step_h])
-            rbox(sensor_ear_span, sensor_ear_w, sensor_box_h - sensor_ear_step_h + 2.0, 2.0);
-
-        // C. Calibrated -Y cable strain-relief exit (faces -Y toward sensor_arm neck & integrated boot cradle!)
-        translate([-cable_boss_w/2, -(sensor_body_w/2 + cable_boss_protrusion), bracket_base_h])
-            cube([cable_boss_w, cable_boss_protrusion + 1.0, sensor_box_h + 2.0]);
-        translate([-cable_boss_w/2, -(sensor_body_w/2 + 8.0), bracket_base_h + 1.4])
-            cube([cable_boss_w, 8.0, sensor_box_h + 2.0]);
-
-        // D. Continuous 360-deg perimeter sealant groove on top rim (Z = 18.8..20.0mm)
-        translate([0, 0, cup_h - 1.2])
-            difference() {
-                sen0311_collar_outer(2.0, -1.2);
-                translate([0, 0, -0.5])
-                    sen0311_collar_outer(3.0, -2.6);
-            }
-
-        // E. Stepped ultrasonic transducer holes (18.4mm horn + 23.6x4.2mm bezel compression seal)
-        for (x = [-horn_spacing/2, horn_spacing/2]) {
-            translate([x, 0, -1.0])
-                cylinder(d = horn_d, h = bracket_base_h + 2.0);
-            translate([x, 0, bracket_base_h - bezel_depth])
-                cylinder(d = bezel_d, h = bezel_depth + 1.0);
-        }
-
-        // F. Two counterbored M5 bolt holes at 110.0mm pitch (fits M5x25mm bolts with support-free bridging!)
-        for (x = [-standoff_pitch/2, standoff_pitch/2]) {
-            // 7.0mm-deep counterbore for M5 socket/hex head + washer (remaining clamp grip = 13.0mm + ~11.5mm backplate = 24.5mm)
-            translate([x, 0, -0.1])
-                cylinder(d = 10.6, h = 7.1);
-            translate([x, 0, 7.0])
-                cube([10.6, 5.4, 0.3], center = true);
-            translate([x, 0, 7.25])
-                cube([5.4, 5.4, 0.3], center = true);
-            translate([x, 0, 7.3])
-                cylinder(d = 5.4, h = cup_h);
-        }
-    }
-}
-
-// =============================================================================
-// 5. MONOLITHIC OVER-THE-EDGE C-CLAMP ARM (Replaces Seg 1 + Side Cap + Seg 3 + Seg 4!)
+// 4. MONOLITHIC OVER-THE-EDGE C-CLAMP ARM
 //    Prints flat on its side (Z = 0..36mm) so PETG perimeters wrap unbroken around both C-bends.
 //    100% CONCRETE-ISOLATED SIDE SNAP-IN CONDUIT (Adapted for 5.0-5.4 mm Cat5e UTP cable!):
 //      - 2.2mm of solid unbroken PETG separates the cable from the concrete lid EVERYWHERE,
@@ -688,7 +561,7 @@ module sen0311_front_cup() {
 module c_clamp_arm() {
     arm_w = 36.0;                                // Printed Z height (36mm wide structural spine)
     jaw_gap = lid_thickness + lid_jaw_clearance; // 54.1mm exact root opening for 54.1mm concrete lid (zero rattle!)
-    wall_t = lid_seat_height;                    // Uniform 11.0mm brick-to-lid seat height (exact match with 3x chimney_rim_saddle!)
+    wall_t = lid_seat_height;                    // Uniform 11.0mm brick-to-lid seat height (exact match with cad/rim_ring.scad saddles!)
     top_leg_l = 226.0;                           // Top reach onto lid (holds main_enclosure keyhole pins at Y = 71 & 217 mm)
     bot_leg_l = 115.0;                           // Streamlined bottom leg: covers full 70mm brick shelf + 45mm inward; clears all PVC spokes!
 
@@ -861,7 +734,7 @@ module c_clamp_arm() {
 }
 
 // =============================================================================
-// 6. OPTIONAL PRINTABLE TPU GASKET (if not using standard 2.4mm O-ring cord)
+// 5. OPTIONAL PRINTABLE TPU GASKET (if not using standard 2.4mm O-ring cord)
 // =============================================================================
 module printable_tpu_gasket() {
     oring_center_l = inner_l + wall;
@@ -877,11 +750,10 @@ module printable_tpu_gasket() {
 }
 
 // =============================================================================
-// 9. DEEP-CHIMNEY 3-SPOKE 120-DEG PVC TRIPOD (standard Ø20mm rigid PVC-U conduit)
-//    - Calibrated for Ø61 cm chimney (70 mm brick rim shelf under Ø75 cm lid).
-//    - 3x 11.0 mm Rim Saddles (30°, 150°, 270°) support the 57 kg lid directly (retires both old C-skids!).
-//    - 3x 28.0 cm horizontal spokes + 1x 84.0 cm vertical drop = 168 cm (fits ONE 2 m RLM 20 pipe!).
-//    - 100% support-free PETG prints (45-deg teardrop bores + upward-opening split slots, <=45 deg everywhere).
+// 6 & 7. DEEP-CHIMNEY 120-DEG PVC TRIPOD HUB & BOTTOM SENSOR HEAD (Ø20 mm PVC-U)
+//        - Pairs with the 3x integrated saddles on the bolted 360-deg ring (cad/rim_ring.scad)
+//          and the proud-horn sensor cup & XPS flange (cad/sensor_cup_and_baffle.scad).
+//        - 100% support-free PETG prints (45-deg teardrop bores + upward-opening split slots).
 // =============================================================================
 
 // Support-free horizontal cylindrical bore along +Y with exact 45-deg tangent teardrop crown toward +Z
@@ -895,106 +767,10 @@ module pvc_teardrop_bore_y(bore_d, length) {
     }
 }
 
-// 7A. CHIMNEY RIM SADDLE (3x: Saddle A with_cable_exit=true at 30°, Saddles B & C plain at 150° & 270°)
-//     Prints flat on its side (Z = 0..34.0 mm) so PETG perimeters wrap unbroken around the 90-deg L-bend!
-//     Installed coordinates: X = vertical (-lid_seat_height..0 lid seat, 0..+36 inner chimney wall), Y = radial (-60..0 brick shelf, 0..+40 inward).
-module chimney_rim_saddle(with_cable_exit = false) {
-    saddle_w = 34.0;                              // Tangential width (printed Z = 0..34.0 mm; sagitta on R=305mm = 0.47mm!)
-    rim_pad_t = lid_seat_height;                  // Shared uniform 11.0 mm height with c_clamp_arm bottom leg!
-    shelf_avail = (lid_diameter - chimney_inner_d) / 2; // 70.0 mm shelf
-    rim_pad_l = min(60.0, max(44.0, shelf_avail - 10.0)); // 60.0 mm foot (10 mm inside 75 cm lid rim!)
-    cheek_drop = 36.0;                            // Drops 36 mm down inside Ø61 cm concrete chimney wall
-    cheek_t = 8.0;                                // Solid vertical wall thickness against masonry
-    socket_stop_y = 17.0;                         // Internal spoke stop shoulder (9.0 mm open cable turn chamber behind it!)
-    socket_depth = 32.0;                          // Overall barrel Y = +8..+40 (23 mm clamped PVC engagement -> 3x 27.0 cm spokes!)
-    bore_d = pvc_pipe_od + pvc_socket_clearance;  // 20.4 mm snug bore
-    pipe_x = 21.0;                                // Pipe center 21 mm below rim = 32 mm below lid (11 mm clear below c_clamp_arm!)
-    pipe_z = 16.0;                                // Bore center in printed Z (5.8 mm solid floor below, 18 mm pinch ears above)
-    slot_w = 2.6;                                 // Split pinch clamp gap
-    ear_span_x = 18.0;                            // 7.7 mm ear + 2.6 mm gap + 7.7 mm ear -> M5x25 bolt + captive M5 nut!
-
-    difference() {
-        union() {
-            // 1. Flat 11.0 mm Masonry Rim Rest Pad (X = -11..0, Y = -60..+8) + 36 mm Vertical Inner Cheek (X = 0..36, Y = 0..8)
-            hull() {
-                // Main pad body (X = -11..0, Y = -rim_pad_l..+8)
-                translate([-rim_pad_t / 2, (-rim_pad_l + cheek_t) / 2, saddle_w / 2])
-                    cube([rim_pad_t, rim_pad_l + cheek_t, saddle_w], center = true);
-            }
-            // Vertical drop cheek hugging inner chimney wall (X = 0..cheek_drop, Y = 0..cheek_t)
-            translate([cheek_drop / 2, cheek_t / 2, saddle_w / 2])
-                cube([cheek_drop, cheek_t, saddle_w], center = true);
-
-            // 2. Lower Solid PVC Socket Block (X = 6..36 -> 30 mm wide, Y = 6..36, Z = 0..23 -> sits 100% flat on Z=0 bed!)
-            translate([pipe_x, cheek_t + socket_depth / 2 - 1.0, 11.5])
-                cube([30.0, socket_depth + 2.0, 23.0], center = true);
-
-            // 3. Smooth Upward-Narrowing Transition + 18.0 mm Split Pinch-Clamp Ears (Z = 22..34 -> 0 deg overhang!)
-            hull() {
-                translate([pipe_x, cheek_t + socket_depth / 2 - 1.0, 22.0])
-                    cube([30.0, socket_depth + 2.0, 2.0], center = true);
-                translate([pipe_x, cheek_t + socket_depth / 2 - 1.0, 26.0])
-                    cube([ear_span_x, socket_depth + 2.0, 2.0], center = true);
-            }
-            translate([pipe_x, cheek_t + socket_depth / 2 - 1.0, 30.0])
-                cube([ear_span_x, socket_depth + 2.0, 8.0], center = true);
-        }
-
-        // A. Smooth 30-deg Beveled Top Slide Ramps on Lid-Facing Surface (X = -11.0 mm) so 57 kg lid glides cleanly!
-        //    Outer radial ramp at Y = -rim_pad_l (vertical face -> 0 overhang!)
-        translate([-rim_pad_t, -rim_pad_l, saddle_w / 2])
-            rotate([0, 0, -30])
-                cube([7.0, 12.0, saddle_w + 2.0], center = true);
-        //    Inner radial edge bevel at Y = +cheek_t
-        translate([-rim_pad_t, cheek_t, saddle_w / 2])
-            rotate([0, 0, 30])
-                cube([5.0, 8.0, saddle_w + 2.0], center = true);
-        //    Upper tangential bevel along Z = saddle_w (45-deg upward -> 0 overhang!)
-        translate([-rim_pad_t, (-rim_pad_l + cheek_t) / 2, saddle_w])
-            rotate([0, 45, 0])
-                cube([5.0, rim_pad_l + cheek_t + 4.0, 5.0], center = true);
-
-        // B. 6.0 mm Chipped-Brick Inner Corner Relief Chamfer at (X = 0, Y = 0)
-        translate([0, 0, saddle_w / 2])
-            rotate([0, 0, 45])
-                cube([8.5, 8.5, saddle_w + 2.0], center = true);
-
-        // C. Horizontal Ø20.4 mm Teardrop PVC Spoke Bore (Y = socket_stop_y..40 -> 23 mm engagement; stops cleanly at Y = 17.0!)
-        //    Built-in stop shoulder prevents Spoke A from ever sliding past and pinching/blocking the Saddle A cable exit!
-        translate([pipe_x, socket_stop_y, pipe_z])
-            pvc_teardrop_bore_y(bore_d, cheek_t + socket_depth - socket_stop_y + 4.0);
-        //    Open Ø16.0 mm teardrop inner cable turn chamber behind the stop shoulder on Saddle A (Y = 8..18 mm)
-        if (with_cable_exit) {
-            translate([pipe_x, cheek_t, pipe_z])
-                pvc_teardrop_bore_y(16.0, socket_stop_y - cheek_t + 1.0);
-        }
-
-        // D. Upward-Opening 2.6 mm Split Pinch Slot (Y = 19.5..42 -> leaves solid closed back ring Y = 8..19.5 around cable chamber!)
-        translate([pipe_x, 31.0, pipe_z + 11.0])
-            cube([slot_w, 23.0, 22.0], center = true);
-
-        // E. M5x25 Split Pinch Bolt + Anti-Spin Captive M5 Hex Nut along X at (Y = 29.0, Z = 29.8)
-        translate([pipe_x, 29.0, 29.8])
-            rotate([0, 90, 0]) {
-                cylinder(d = 5.4, h = ear_span_x + 4.0, center = true);
-                // 2.5 mm recessed captive M5 hex nut (0-deg orientation -> 60-deg pointed roof at +Z, 0 overhang!)
-                translate([0, 0, ear_span_x / 2 - 2.4])
-                    cylinder(d = m5_nut_d, h = 4.0, $fn = 6);
-            }
-
-        // F. Optional Tangential Ø9.0 mm Cable Exit Port on Saddle A (prints vertically straight up out Z = 34.0 -> 0 supports!)
-        //    Fits flush inside the unobstructed Y = 8.0..17.0 mm cable chamber behind the spoke stop (12.5 mm clear of concrete wall!)
-        if (with_cable_exit) {
-            translate([pipe_x, 12.5, pipe_z])
-                cylinder(d = 9.0, h = saddle_w - pipe_z + 2.0);
-        }
-    }
-}
-
-// 9B. 120-DEG 3-WAY HORIZONTAL + VERTICAL PVC TRIPOD HUB (1x — prints UPSIDE-DOWN flat on Z = 0, 0 supports!)
-//     Z = 0 = flat top roof closest to lid (installed -16 mm below lid -> 5 mm clear below c_clamp_arm!).
-//     3x horizontal Ø20.4 mm spoke sockets at Z = 16 mm (installed -32 mm -> exact 0.00 mm level with all 3 saddles!).
-//     Vertical Ø20.4 mm drop barrel rises straight UP (+Z = 30..76 mm) with 3x 45-deg gussets + offset M5x35 anti-drop pin!
+// 6. 120-DEG 3-WAY HORIZONTAL + VERTICAL PVC TRIPOD HUB (1x — prints UPSIDE-DOWN flat on Z = 0, 0 supports!)
+//    Z = 0 = flat top roof closest to lid (installed -16 mm below lid -> 5 mm clear below c_clamp_arm!).
+//    3x horizontal Ø20.4 mm spoke sockets at Z = 16 mm (installed -32 mm -> exact 0.00 mm level with all 3 ring saddles!).
+//    Vertical Ø20.4 mm drop barrel rises straight UP (+Z = 30..76 mm) with 3x 45-deg gussets + offset M5x35 anti-drop pin!
 module pvc_tripod_hub() {
     bore_d = pvc_pipe_od + pvc_socket_clearance; // 20.4 mm
     arm_len = 52.0;                              // r = 16..52 -> 36 mm deep spoke sockets
@@ -1161,8 +937,8 @@ module m12x15_thread_cutter(depth = 8.0, clr = 0.25) {
     }
 }
 
-// 9C. PVC BOTTOM 4.0-DEG TILTED SENSOR HEAD WITH IP68 M12x1.5 BOTTOM GLAND (1x — prints FLAT on Z = 0, 0 supports!)
-//     100% drop-in compatible with your ALREADY-PRINTED sen0311_front_cup (110.0 mm M5 pitch, M5x25 bolts!).
+// 7. PVC BOTTOM 4.0-DEG TILTED SENSOR HEAD WITH IP68 M12x1.5 BOTTOM GLAND (1x — prints FLAT on Z = 0, 0 supports!)
+//    100% drop-in compatible with cad/sensor_cup_and_baffle.scad (110.0 mm M5 pitch, M5x25 bolts!).
 //     HERMETIC PIPE SEAL + ZERO-KINK DRIP LOOP:
 //       - Vertical Ø20.4 mm PVC barrel is cantilevered behind the SEN0311 rubber boot at socket_y = -52.0 mm.
 //       - A precision printed M12x1.5 female thread opens straight down through a Ø26 mm mirror-flat Z=0 O-ring pad:
@@ -1172,7 +948,7 @@ module m12x15_thread_cutter(depth = 8.0, clr = 0.25) {
 //         R=16-18 mm drip loop (~22 mm below sensor face, >20 mm outside the 60-deg cone), and enters straight up the M12 gland.
 module pvc_bottom_sensor_head() {
     bore_d = pvc_pipe_od + pvc_socket_clearance; // 20.4 mm
-    base_h = 11.5;                               // Matches sen0311_front_cup 13.0mm grip + 7.0mm base + 4.0mm nut = 24.0mm (M5x25 exact!)
+    base_h = 11.5;                               // Matches sensor_cup 13.0mm grip + 7.0mm base + 4.0mm nut = 24.0mm (M5x25 exact!)
     barrel_od = 29.6;
     barrel_h = 48.0;                             // 38.2 mm deep PVC socket (local Z = 9.8..48.0 -> world Z = 11.8..50.0 mm!)
     socket_y = -52.0;                            // Offset behind 14.5 mm boot -> Ø26mm flat M12 O-ring pad + smooth drip loop!
@@ -1187,7 +963,7 @@ module pvc_bottom_sensor_head() {
 
     difference() {
         union() {
-            // 1. Flat 126 x 42 mm Unbroken Sealed Sensor Backplate (Z = 0 = flat mating face against sen0311_front_cup silicone groove!)
+            // 1. Flat 126 x 42 mm Unbroken Sealed Sensor Backplate (Z = 0 = flat mating face against sensor_cup silicone groove!)
             rbox_chamfer_bottom(plate_l, plate_w, base_h, 5.0, 0.8);
 
             // 2. Full-Height Flared Cantilevered Bridge Neck + Ø32 mm Flat M12 O-Ring Sealing Base (100% flat on Z = 0 -> ZERO overhang!)
@@ -1270,261 +1046,15 @@ module pvc_bottom_sensor_head() {
     }
 }
 
-// =============================================================================
-// 10. MODULAR DROP-PROOF CHIMNEY DRAFT RING (v3 — 12 Interlocking Pieces, 2 A1 Plates, 0 Supports!)
-//     - Prints UPSIDE-DOWN flat on Z = 0 (mirror-flat 10.4 mm lid-facing top surface -> zero warping!).
-//     - 6x Standard 37.62-deg arcs fill Bay 1 (30°..150°) and Bay 2 (150°..270°) seamlessly between saddles.
-//     - 6x Modular 17.09-deg bricks fill Bay 3 (270°..30°) with an exact 46 mm clear slot for c_clamp_arm
-//       at ANY of 7 positions (~17° steps) — just snap k bricks on Saddle C's side and (6-k) on Saddle A's side!
-//     - Built-in 6.0 x 3.2 mm zip-tie tether slots on every saddle-facing inner skirt lock directly to Spokes A/B/C.
-// =============================================================================
-
-draft_r_in        = chimney_inner_d / 2.0;                                // 305.0 mm
-draft_r_skirt_out = draft_r_in - draft_ring_wall_clr;                     // 303.0 mm (2.0 mm rough-brick clearance)
-draft_skirt_t     = 5.0;                                                  // 5.0 mm thick vertical inner drop skirt
-draft_r_skirt_in  = draft_r_skirt_out - draft_skirt_t;                    // 298.0 mm
-draft_r_out       = draft_r_in + draft_ring_shelf_w;                      // 329.0 mm (24 mm brick shelf seat)
-draft_h_flange    = lid_seat_height - draft_ring_lid_clr;                 // 10.4 mm (0.6 mm clear under 57 kg lid!)
-draft_dt_len      = 9.0;                                                  // Male dovetail tangential projection
-draft_dt_neck     = 8.4;                                                  // Dovetail neck width (radial)
-draft_dt_head     = 13.4;                                                 // Dovetail flared head width (radial)
-draft_dt_r_mid    = (draft_r_skirt_out + draft_r_out) / 2.0;              // 316.0 mm (centered on 26 mm shelf)
-
-draft_saddle_half_deg = atan(19.0 / draft_r_in);                          // 3.57 deg (1.53mm clear/side at inner skirt for 34mm saddle!)
-draft_bay_full_deg    = 120.0 - 2.0 * draft_saddle_half_deg;              // 112.87 deg clear between two saddles
-draft_c_arm_gap_deg   = ((draft_ring_c_arm_slot_mm + draft_dt_len) / draft_r_in) * (180.0 / PI); // 10.33 deg
-draft_std_seg_deg     = draft_bay_full_deg / 3.0;                         // 37.62 deg (Bay 1 & Bay 2: 3x per bay)
-draft_mod_seg_deg     = (draft_bay_full_deg - draft_c_arm_gap_deg) / 6.0; // 17.09 deg (Bay 3: 6x modular bricks)
-
-// 2D dovetail polygon in local radial-tangential plane (x = radial around draft_dt_r_mid, y = 0..+draft_dt_len)
-module draft_dovetail_2d(clr = 0.0, root_back = 1.0) {
-    offset(delta = -clr)
-        polygon(points = [
-            [draft_dt_r_mid - draft_dt_neck / 2.0, -root_back],
-            [draft_dt_r_mid + draft_dt_neck / 2.0, -root_back],
-            [draft_dt_r_mid + draft_dt_neck / 2.0,  0.4],
-            [draft_dt_r_mid + draft_dt_head / 2.0,  draft_dt_len],
-            [draft_dt_r_mid - draft_dt_head / 2.0,  draft_dt_len],
-            [draft_dt_r_mid - draft_dt_neck / 2.0,  0.4]
-        ]);
-}
-
-// Single curved draft-ring segment spanning θ ∈ [0, arc_deg] (prints UPSIDE-DOWN flat on Z = 0, 0 supports!)
-//   end_0   (at θ = 0)      : "female", "saddle", or "plain"
-//   end_arc (at θ = arc_deg): "male",   "saddle", or "plain"
-module draft_ring_segment(arc_deg, end_0 = "female", end_arc = "male") {
-    total_h = draft_h_flange + draft_ring_skirt_h;
-    tether_deg = (14.0 / draft_r_skirt_in) * (180.0 / PI); // Zip-tie slot ~14 mm inward from saddle-facing end
-
-    // 11-point 100%-manifold, 0-overhang 2D cross-section (Z = 0 flat on PEI build plate!)
-    // Includes a stress-relieved 1.0mm flat + 45-deg brick-corner clearance bevel (r = 303..306, z = 8.4..10.4)
-    prof = [
-        [draft_r_skirt_in + 1.0,  0.0],
-        [draft_r_out - 1.0,       0.0],
-        [draft_r_out,             1.0],
-        [draft_r_out,             draft_h_flange],
-        [draft_r_skirt_out + 3.0, draft_h_flange],
-        [draft_r_skirt_out + 1.0, draft_h_flange - 2.0],
-        [draft_r_skirt_out,       draft_h_flange - 2.0],
-        [draft_r_skirt_out,       total_h - 1.5],
-        [draft_r_skirt_out - 1.5, total_h],
-        [draft_r_skirt_in,        total_h],
-        [draft_r_skirt_in,        1.0]
-    ];
-
-    difference() {
-        union() {
-            // 1. Main curved L-section arc body (θ = 0 .. arc_deg)
-            rotate_extrude(angle = arc_deg, convexity = 6, $fn = 180)
-                polygon(points = prof);
-
-            // 2. Vertical sliding male dovetail tongue at θ = arc_deg (protrudes cleanly in local +Y!)
-            if (end_arc == "male") {
-                rotate([0, 0, arc_deg])
-                    linear_extrude(height = draft_h_flange)
-                        draft_dovetail_2d(clr = draft_ring_dovetail_clr, root_back = 1.5);
-            }
-        }
-
-        // A. Matching vertical sliding female dovetail socket at θ = 0 (cuts into local +Y inside segment!)
-        if (end_0 == "female") {
-            translate([0, 0, -1.0])
-                linear_extrude(height = draft_h_flange + 2.0)
-                    draft_dovetail_2d(clr = 0.0, root_back = 1.5);
-            // 0.8 mm entry lead-in chamfer on brick-side opening (Z = draft_h_flange) for effortless winter assembly
-            translate([0, 0, draft_h_flange - 0.8])
-                linear_extrude(height = 1.2, scale = 1.0)
-                    offset(delta = 0.5)
-                        draft_dovetail_2d(clr = 0.0, root_back = 1.5);
-        }
-
-        // B. Self-supporting pointed-roof zip-tie tether slot(s) (6.0 x 3.4 mm -> fits 4.8 mm UV zip tie around PVC spoke!)
-        if (end_0 == "saddle") {
-            rotate([0, 0, tether_deg])
-                translate([draft_r_skirt_in + draft_skirt_t / 2.0, 0, draft_h_flange + 10.5])
-                    hull() {
-                        cube([draft_skirt_t + 6.0, 3.4, 6.0], center = true);
-                        translate([0, 0, 4.7])
-                            cube([draft_skirt_t + 6.0, 0.4, 0.2], center = true);
-                    }
-        }
-        if (end_arc == "saddle") {
-            rotate([0, 0, arc_deg - tether_deg])
-                translate([draft_r_skirt_in + draft_skirt_t / 2.0, 0, draft_h_flange + 10.5])
-                    hull() {
-                        cube([draft_skirt_t + 6.0, 3.4, 6.0], center = true);
-                        translate([0, 0, 4.7])
-                            cube([draft_skirt_t + 6.0, 0.4, 0.2], center = true);
-                    }
-        }
-    }
-}
-
-// Helper: centers any draft_ring_segment horizontally on X = 0 with bottom tips seated cleanly at Y = 0
-module draft_ring_segment_flat(arc_deg, end_0 = "female", end_arc = "male") {
-    y_min = draft_r_skirt_in * cos(arc_deg / 2.0);
-    translate([0, -y_min, 0])
-        rotate([0, 0, 90.0 - arc_deg / 2.0])
-            draft_ring_segment(arc_deg, end_0, end_arc);
-}
-
-// Plate 4A (Bambu Lab A1: ~218 x 185 mm, 0 supports, >= 13 mm clear gaps so 5mm brims never fuse!)
-// Contains 4x Standard 37.62-deg arcs: complete Bay 1 (Saddle + Center + Saddle) + Bay 2 starter
-module plate4_draft_ring_a() {
-    translate([0, -91.0, 0]) draft_ring_segment_flat(draft_std_seg_deg, "saddle", "male");   // Bay 1 Right (Saddle B)
-    translate([0, -45.0, 0]) draft_ring_segment_flat(draft_std_seg_deg, "female", "male");   // Bay 1 Center
-    translate([0,   1.0, 0]) draft_ring_segment_flat(draft_std_seg_deg, "female", "saddle"); // Bay 1 Left (Saddle A)
-    translate([0,  47.0, 0]) draft_ring_segment_flat(draft_std_seg_deg, "saddle", "male");   // Bay 2 Right (Saddle C)
-}
-
-// Plate 5B (Bambu Lab A1: ~225 x 227 mm, 0 supports, >= 12 mm clear gaps everywhere!)
-// Contains remaining 2x Standard 37.62-deg arcs (Bay 2) + ALL 6x Modular 17.09-deg Bay-3 bricks!
-module plate5_draft_ring_b() {
-    // Bottom 2x Standard arcs (Bay 2 Center + Left)
-    translate([0, -107.0, 0]) draft_ring_segment_flat(draft_std_seg_deg, "female", "male");   // Bay 2 Center
-    translate([0,  -61.0, 0]) draft_ring_segment_flat(draft_std_seg_deg, "female", "saddle"); // Bay 2 Left (Saddle B)
-
-    // Top 6x Modular 17.09-deg Bay-3 bricks (2 cols x 3 nested rows -> re-orderable on either side of c_clamp_arm!)
-    translate([-58.0,  -2.0, 0]) draft_ring_segment_flat(draft_mod_seg_deg, "female", "saddle"); // Bay 3 Starter (Saddle C)
-    translate([ 62.0,  -2.0, 0]) draft_ring_segment_flat(draft_mod_seg_deg, "female", "male");   // Bay 3 Modular #1
-    translate([-58.0,  42.0, 0]) draft_ring_segment_flat(draft_mod_seg_deg, "female", "male");   // Bay 3 Modular #2
-    translate([ 62.0,  42.0, 0]) draft_ring_segment_flat(draft_mod_seg_deg, "female", "male");   // Bay 3 Modular #3
-    translate([-58.0,  86.0, 0]) draft_ring_segment_flat(draft_mod_seg_deg, "female", "male");   // Bay 3 Modular #4
-    translate([ 62.0,  86.0, 0]) draft_ring_segment_flat(draft_mod_seg_deg, "saddle", "male");   // Bay 3 Ender (Saddle A)
-}
-
-// 15-minute 2-piece dovetail clearance test coupon (print first in PETG to verify draft_ring_dovetail_clr = 0.25mm!)
-module draft_ring_test_joint() {
-    translate([0, -24.0, 0]) draft_ring_segment_flat(11.0, "plain",  "male");
-    translate([0,  18.0, 0]) draft_ring_segment_flat(11.0, "female", "plain");
-}
-
-// Full 360-deg visual assembly preview (true rigid-body 180-deg flip: Z = 0 = brick rim, Z = +10.4 = ring top, Z = -22 = skirt)
-// Shows example Bay-3 configuration with k = 4 modular bricks on Saddle C side and 2 bricks on Saddle A side
-module draft_ring_preview() {
-    // True rigid-body flip (no mirror!): local end_arc sits at world start_deg, local end_0 sits at start_deg + arc_deg
-    module placed_seg(start_deg, arc_deg, end_0, end_arc) {
-        rotate([0, 0, start_deg + arc_deg])
-            translate([0, 0, draft_h_flange])
-                rotate([180, 0, 0])
-                    draft_ring_segment(arc_deg, end_0, end_arc);
-    }
-
-    // Bay 1 (Saddle A @ 30° -> Saddle B @ 150°)
-    b1 = 30.0 + draft_saddle_half_deg;
-    color("LightSkyBlue") {
-        placed_seg(b1,                         draft_std_seg_deg, "female", "saddle");
-        placed_seg(b1 + draft_std_seg_deg,     draft_std_seg_deg, "female", "male");
-        placed_seg(b1 + 2 * draft_std_seg_deg, draft_std_seg_deg, "saddle", "male");
-    }
-
-    // Bay 2 (Saddle B @ 150° -> Saddle C @ 270°)
-    b2 = 150.0 + draft_saddle_half_deg;
-    color("SteelBlue") {
-        placed_seg(b2,                         draft_std_seg_deg, "female", "saddle");
-        placed_seg(b2 + draft_std_seg_deg,     draft_std_seg_deg, "female", "male");
-        placed_seg(b2 + 2 * draft_std_seg_deg, draft_std_seg_deg, "saddle", "male");
-    }
-
-    // Bay 3 Modular (Saddle C @ 270° -> Saddle A @ 390°; example k = 4 on C-side + 46mm C-clamp slot + 2 on A-side)
-    b3 = 270.0 + draft_saddle_half_deg;
-    k_left = 4;
-    dt_deg = (draft_dt_len / draft_r_in) * (180.0 / PI);
-    color("MediumSeaGreen") {
-        for (i = [0 : k_left - 1])
-            placed_seg(b3 + i * draft_mod_seg_deg, draft_mod_seg_deg, "female", i == 0 ? "saddle" : "male");
-        b3_r = b3 + k_left * draft_mod_seg_deg + draft_c_arm_gap_deg;
-        for (j = [0 : 6 - k_left - 1])
-            placed_seg(b3_r + j * draft_mod_seg_deg, draft_mod_seg_deg, j == (6 - k_left - 1) ? "saddle" : "female", "male");
-    }
-
-    // Translucent reference ghosts of the 3x 11.0 mm Rim Saddles (30°, 150°, 270°) & 36mm c_clamp_arm bottom leg
-    %for (ang = [30, 150, 270])
-        rotate([0, 0, ang])
-            translate([draft_r_in + 30.0, 0, lid_seat_height / 2.0])
-                cube([60.0, 34.0, lid_seat_height], center = true);
-    // Centered inside the clear 48mm window (offset -dt_deg/2 away from the right chain's exposed male tongue!)
-    %rotate([0, 0, b3 + k_left * draft_mod_seg_deg + (draft_c_arm_gap_deg - dt_deg) / 2.0])
-        translate([draft_r_in + 12.5, 0, lid_seat_height / 2.0])
-            cube([115.0, 36.0, lid_seat_height], center = true);
-}
-
-// =============================================================================
-// PRODUCTION PRINT PLATE LAYOUTS (Bambu Lab A1 — 5 Clean Plates, 256 x 256 mm, >= 11mm gaps)
-// =============================================================================
-module plate1_box() {
-    translate([-32.0, -64.0, 0]) main_enclosure();
-    translate([-32.0, 48.0, 0])  enclosure_lid();
-    translate([92.0, 0.0, 0])    rotate([0, 0, 90]) sen0311_front_cup();
-}
-
-module plate2_canopy_c_arm() {
-    // Solar canopy at top (X ∈ [-87, +87], Y ∈ [+5, +107]) + streamlined 5mm-UTP c_clamp_arm below (X ∈ [-118.5, +118.5], Y ∈ [-100.1, -24.0])
-    // Total bbox: 237 x 207 mm, 29.0 mm gap between parts!
-    translate([-16.0,  56.0, 0]) solar_shield();
-    translate([107.5, -62.0, 0]) rotate([0, 0, 90]) c_clamp_arm();
-}
-
-module plate3_pvc_tripod() {
-    // 3x Rim Saddles (Saddle A on left with tangential cable exit; Saddles B & C plain) — Y ∈ [-120, -20]
-    translate([-72.0, -60.0, 0]) chimney_rim_saddle(with_cable_exit = true);
-    translate([  0.0, -60.0, 0]) chimney_rim_saddle(with_cable_exit = false);
-    translate([ 72.0, -60.0, 0]) chimney_rim_saddle(with_cable_exit = false);
-    // 1x 120-Deg PVC Tripod Hub (upside-down flat on Z=0) — X ∈ [-111, -5], Y ∈ [+19, +110]
-    translate([-58.0,  58.0, 0]) pvc_tripod_hub();
-    // 1x Bottom 4.0-Deg Sensor Head + Bottom M12x1.5 Gland Thread (rotated 90 deg) — X ∈ [+24, +113], Y ∈ [-5, +121]
-    translate([ 45.0,  58.0, 0]) rotate([0, 0, 90]) pvc_bottom_sensor_head();
-}
-
-// Render controller
-if (part_to_render == "plate4_draft_ring_a") {
-    plate4_draft_ring_a();
-} else if (part_to_render == "plate5_draft_ring_b") {
-    plate5_draft_ring_b();
-} else if (part_to_render == "draft_ring_test_joint") {
-    draft_ring_test_joint();
-} else if (part_to_render == "draft_ring_preview") {
-    draft_ring_preview();
-} else if (part_to_render == "plate1_box") {
-    plate1_box();
-} else if (part_to_render == "plate2_canopy_c_arm") {
-    plate2_canopy_c_arm();
-} else if (part_to_render == "plate3_pvc_tripod" || part_to_render == "plate4_pvc_tripod") {
-    plate3_pvc_tripod();
-} else if (part_to_render == "enclosure") {
+// Render controller (strictly 1 model -> 1 STL, matching export_stl.sh)
+if (part_to_render == "enclosure") {
     main_enclosure();
 } else if (part_to_render == "lid") {
     enclosure_lid();
 } else if (part_to_render == "shield") {
     solar_shield();
-} else if (part_to_render == "sensor_cup") {
-    sen0311_front_cup();
 } else if (part_to_render == "c_arm") {
     c_clamp_arm();
-} else if (part_to_render == "rim_saddles") {
-    translate([-64.0, 12.0, 0]) chimney_rim_saddle(with_cable_exit = true);
-    translate([  0.0, 12.0, 0]) chimney_rim_saddle(with_cable_exit = false);
-    translate([ 64.0, 12.0, 0]) chimney_rim_saddle(with_cable_exit = false);
 } else if (part_to_render == "pvc_hub") {
     pvc_tripod_hub();
 } else if (part_to_render == "pvc_head") {

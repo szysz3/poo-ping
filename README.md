@@ -67,7 +67,7 @@ flowchart LR
 
 ## Engineering Schematics
 
-> See [`DEV_SETUP.md`](DEV_SETUP.md) for all 9 schematics and the 10-step bring-up procedure, or the concise overview on the [Project Page](https://szysz3.github.io/poo-ping/).
+> See [`DEV_SETUP.md`](DEV_SETUP.md) for all 8 schematics and the 10-step bring-up procedure, or the concise overview on the [Project Page](https://szysz3.github.io/poo-ping/).
 
 <table>
   <tr>
@@ -288,7 +288,7 @@ All parts are parametric OpenSCAD and print in **PETG with zero supports** (`0.2
 
 | Path | Purpose |
 | :--- | :--- |
-| [`docs/index.html`](docs/index.html) & `docs/images/` | Minimalist technical GitHub Pages overview, real hardware build photos, and 9 engineering schematics |
+| [`docs/index.html`](docs/index.html) & `docs/images/` | Minimalist technical GitHub Pages overview, real hardware build photos, and 8 engineering schematics |
 | [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) | Feather 32u4 RFM95 node firmware (`SF7`, 3-frame median, `q = 5 acoustic_blind`, `8 s` WDT, cold-aware `3.32 V` hibernate, adaptive `8h/4h/2h` sleep) |
 | [`firmware/pooping_gateway/pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) | Heltec WiFi LoRa 32 V3 USB-C gateway firmware (`SF7`, RadioLib v8 + OLED + boot/RX auto-recovery) |
 | [`backend/pooping_backend.py`](backend/pooping_backend.py) | FastAPI multi-tank REST API (hot-reloading `tanks.json`, `q = 5 acoustic_blind`, dynamic staleness, 1S Li-Po OCV, HA YAML generator) |
