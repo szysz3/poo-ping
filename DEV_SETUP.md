@@ -160,50 +160,59 @@ docker compose up -d --build
 
 ## Step 7: Soldering the Permanent `DFR-15088` ProtoBoard & `Plastik 70` Conformal Coating
 
-![Top-Box -20°C Electronics & Firmware Resilience](docs/images/03_top_box_electronics_and_firmware.jpg)
+![DFR-15088 1:1 Top Component View and Mirrored Bottom Solder View](docs/images/07_dfr15088_soldering_map.png)
 
-Solderless breadboards develop spring-contact oxidation and micro-dropouts in sub-zero / `100% RH` outdoor weather. Once your node is verified on the breadboard, move it permanently onto the **`DFR-15088` (`78 × 58 mm`)** ProtoBoard (snaps directly into `case_v2.scad` / `case_v3.scad` with zero custom PCB fabrication needed).
+![True 1:1 Enclosure Layout with 3 Flat-Mounted Side-by-Side 3-Pin Wago 221-413 Blocks](docs/images/08_wago_enclosure_wiring.png)
 
-### 7.1 How `DFR-15088` Differs from a Breadboard
-* Every hole on `DFR-15088` is an **isolated plated copper pad** — adjacent holes are **NOT** internally connected like breadboard rows!
-* Mount **female pin headers (`JUS-20029`)** for both the **Feather 32u4** and the **Pololu 2810**, plus the **4-pin ARK screw terminal (`KAB-09443`)** for the Cat5e UTP sensor cable. That way the Feather and Pololu remain pluggable and easy to replace/service.
+Solderless breadboards develop spring-contact oxidation and micro-dropouts in sub-zero / `100% RH` outdoor weather. Once your node is verified on the breadboard, move it permanently onto the black **`DFR-15088` (`78 × 58 mm`, `20 × 27` grid)** ProtoBoard (rests flat on the 4 wall corbels inside `case_v2.scad` / `case_v3.scad` and bolts down with `2× M3×6` or `M3×8` screws on the diagonal `(-1,-1)` / `(+1,+1)` corners).
 
-### 7.2 Step-by-Step ProtoBoard Soldering
-1. **Dry-fit layout on top side:** Place the female headers (use the Feather and Pololu plugged into them as an alignment jig while tacking the corner pins!) and the 4-pin ARK facing the `+X` M12 cable gland side. Verify the `78 × 58 mm` board drops cleanly into `main_enclosure` with `82 mm` antenna clearance.
-2. **Solder headers & ARK:** Set iron to **`320–350 °C`** (`60/40` or `63/37` leaded rosin-core solder is easiest; `360 °C` for lead-free). Heat both the pin and the copper pad for `1–2 s`, feed solder into the joint (not onto the iron tip), and lift smoothly to leave a shiny concave cone (Hershey's kiss).
-3. **Wire the 6 connections + `-20 °C` `X7R` buffer caps point-to-point on the underside:**
-   * Use insulated **`22–24 AWG` solid-core wire** (e.g., stripped Cat5e strands).
-   * Strip `3–4 mm` on each end, poke the wire through an **adjacent free hole** next to the target header pin, bend the bare tip flat over against the header pin on the underside, and solder the wire tip directly to the pin + pad (or bridge two neighboring pads cleanly with a short bent leg).
-   * Connections:
-     1. Feather `3V` → Pololu `VIN`
-     2. Feather `GND` → Pololu `GND` → ARK Pin `2` (UTP **Brown** / `SEN0311` Black)
-     3. Feather `D5` → Pololu `ON` *(verify Pololu slide switch is permanently **`Off`**!)*
-     4. Pololu `VOUT` → ARK Pin `1` (UTP **Orange** / `SEN0311` Red)
-     5. Feather `RX` (`Pin 0`) → ARK Pin `4` (UTP **Green** / `SEN0311` White)
-     6. ARK Pin `3` (UTP **Blue** / `SEN0311` Yellow) → **isolated pad (unconnected)**
-   * **Sub-zero `-20 °C` MLCC buffer capacitors (recommended, `< 0.1 µA` leakage — never electrolytic/tantalum!):**
-     * **`C1` (`47–100 µF`, `10–16 V` `X7R`/`X5R` MLCC)** across Feather **`BAT`** and **`GND`** (buffers cold Li-Po ESR sag during `SF7` LoRa TX).
-     * **`C2` (`22 µF`, `10–16 V` `X7R` MLCC)** across Feather **`3V` (`Pololu VIN`)** and **`GND`** (buffers sensor turn-on inrush).
-   * *(Optional future-proofing)* Leave the copper pads next to Feather **`D2 (SDA)`** and **`D3 (SCL)`** unblocked.
-4. **Continuity & short check (modules UNPLUGGED!):** With a multimeter in continuity/beep mode, confirm every single connection beeps end-to-end and verify **NO short** between `3V`, `VOUT`, `D5`, `RX`, and `GND`.
-5. **Flux scrub (critical for microamp sleep!):** Scrub the entire soldered underside with **`99%` Isopropyl Alcohol (IPA)** and an old toothbrush, rinse with fresh IPA, and let dry `15–20 min`. Leftover flux absorbs humidity and creates sneaky `0.5–5 mA` leakage paths!
+To make removing the entire waterproof case (with electronics + battery inside) effortless while the `SEN0311` sensor and Cat5e cable remain in the septic tank, this layout places the **Pololu 2810 upright inline below the Feather 32u4** (`50.8 + 3.8 + 15.2 = 69.8 mm ≤ 78.0 mm`, matching the breadboard arrangement) — freeing the entire `78 mm` right/`+Y` deck so **`3×` 3-pin horizontal `Wago 221-413` (`18.7 × 18.6 × 8.3 mm`) lever blocks mount `100%` flat side-by-side (`59.1 mm` total)** with **all 9 orange levers facing straight UP** for 1-finger quick-disconnect access.
 
-### 7.3 Safe `Plastik 70` Conformal Coating (Masking Rules!)
-`Plastik 70` is an insulating acrylic spray. If it gets inside a connector, switch, or header socket, it will insulate the contacts and break the circuit!
+### 7.1 Key Rules Before Soldering
+* **Isolated Pads:** Every hole on `DFR-15088` is an **isolated plated copper pad** — adjacent holes are **NOT** connected like breadboard rows.
+* **Single `1×40` Female Header Strip Cut Formula (`16 + 1 + 12 + 1 + 5 + 1 + 4 = 40`):** Pull & snip sacrificial pins **`#17`**, **`#30`**, and **`#36`** with flush cutters to obtain all four exact sockets (`1×16`, `1×12`, `1×5`, `1×4`) from **one** standard `40-pin` female header strip (`JUS-20029`) so both the Feather 32u4 and Pololu 2810 stay pluggable.
+* **Critical 3-Pin `Wago 221-413` Busbar Rule (`1` Separate Wago Block Per Color!):** Inside a 3-pin `Wago 221-413`, **all 3 ports (`Port 1`, `Port 2`, `Port 3`) share ONE internal metal busbar** — **NEVER** plug `Orange`, `Brown`, and `Green` into a single `Wago 221-413`! Use **`3×` separate flat `Wago 221-413` blocks** (one **Orange**, one **Brown**, one **Green**), leaving center **`Port 2` empty** on each block as a finger buffer and live multimeter test socket.
 
-1. **Unplug Feather, Pololu, and Li-Po battery** from the `DFR-15088` female headers before spraying.
-2. **Coat `DFR-15088` first:**
-   * Mask the **top openings** of the female headers and the **wire-entry & screw tops** of the 4-pin ARK terminal with Kapton or painter's tape.
-   * Spray **2 light even coats** (`15–20 cm` distance, `15–20 min` dry time between coats) across the entire soldered underside and exposed top copper.
-3. **Coat the Feather 32u4 & Pololu 2810 separately (optional extra humidity protection):**
-   * **MUST mask tightly with tape before spraying:**
-     * Micro-USB port (front opening + side slots)
-     * White **`JST BAT`** battery socket (both the front plug opening and top slot)
-     * **`RST`** tactile pushbutton (acrylic seeping inside freezes the button!)
-     * All **male header pins** sticking out the bottom (plug into sacrificial foam or tape them off)
-     * Green **Pololu 2810 mechanical slide switch** (must stay permanently **`Off`** and taped over!)
-     * Keep `U.FL` antenna pads masked if you ever plan to add an external antenna.
-   * Spray 2 thin coats on the exposed SMD components (ATmega32u4, RFM95 edges, resistors, Pololu MOSFET) — avoid pooling — let cure **`≥ 2 hours`** (`24 h` full cure) before peeling tape and re-inserting modules into the `DFR-15088` sockets.
+### 7.2 Exact `1:1` Hole-by-Hole Placement & `5`-Wire Underside Soldering (`Cols A..T` × `Rows 1..27`)
+
+Hold `DFR-15088` **vertically (portrait)** on your desk with the tiny **`VCC` silkscreen at Bottom-Left (`A26–A27`)**:
+
+| Component | Cut / Size | Exact `DFR-15088` Coordinates | Orientation & Alignment Notes |
+| :--- | :---: | :--- | :--- |
+| **Feather Left Socket** | `1×16` female | **`B3` .. `B18`** | Plug Feather into both sockets while tacking `B3, B18, J7, J18` (`0.8"` = 8 pitches apart). |
+| **Feather Right Socket** | `1×12` female | **`J7` .. `J18`** | `J7 = BAT` opposite `B7 = A0`; `J18 = SDA` opposite `B18 = IO1`. Micro-USB & `JST` face **Top (`Row 1`)**. |
+| **Pololu Left Socket** | `1×4` female | **`C21` .. `C24`** | **Upright `0°`**: `C21/C22 = VOUT`, `C23/C24 = GND`. Leave **`C25` empty** under mechanical slide switch (**set switch to `Off`!**). |
+| **Pololu Right Socket** | `1×5` female | **`H21` .. `H25`** | `H21/H22 = VIN`, `H23/H24 = GND`, **`H25 = ON`** (`0.5"` = 5 pitches right of `Col C`). |
+| **ARK #1 (`2.54 mm`)** | `1×2` mini-ARK | **`F26` (`NC`), `G26` (`Brown / GND`)** | Wire entry mouths facing **Down (`Row 27` / `+X` M12 gland)**. |
+| **ARK #2 (`2.54 mm`)** | `1×2` mini-ARK | **`K26` (`Orange / VOUT`), `L26` (`Green / RX`)** | `3` empty holes (`H26..J26`) separate ARK #1 and ARK #2. |
+| **3× Flat `Wago 221-413`** | `18.7 × 18.6 × 8.3 mm` | **Stick flat onto `Cols O..T` (`Rows 3..24`)** | Attach **after** `Plastik 70` cures using `3M VHB` foam or Velcro tape (`+2.4 mm` right overhang, wire mouths facing left toward `Col N`, **all 9 levers facing UP**). |
+
+1. **Solder Female Headers & `2× 2-Pin 2.54 mm` ARK (`320–350 °C`):** Tack corner pins with modules plugged in as alignment jigs, verify flush seating, solder all remaining pins, then **unplug Feather & Pololu** before wiring the underside nets.
+2. **Wire the `5` Planar Point-to-Point Nets on the Underside (`0` Wire Crossings!):**
+   *(Flip board left-to-right so **`Col T` is on the Left and `Col A` is on the Right** — see Right Panel of diagram `07` above. Use `24 AWG` insulated solid Cat5e strands; poke each stripped `3–4 mm` end into the adjacent empty hole, bend flat onto the target pin, and solder together.)*
+   1. **`+3.3V` (`Red`):** Poke into **`C4`** (bend & solder onto Feather `3V` at **`B4`**) → route via `H4` → poke into **`H20`** (solder onto Pololu `VIN` at **`H21`**).
+   2. **`Common GND` (`Black/Brown`):** Poke into **`C6`** (solder onto Feather `GND` at **`B6`**) → route `E6 → E24` (bridge `C24–D24–E24` onto Pololu `GND` at **`C24`**) → route `G24 → G25` (solder onto ARK #1 **`G26`**).
+   3. **`SENSOR_PWR` (`Yellow`):** Poke into **`I16`** (solder onto Feather `D5` at **`J16`**) → route straight down `Col I` to **`I25`** (solder onto Pololu `ON` at **`H25`**). *(Verify Pololu slide switch at `C25` is **`Off`**!)*
+   4. **`Switched VOUT` (`Orange`):** Poke into **`B21`** (solder onto Pololu `VOUT` at **`C21`**) → route `B21 → B27 → K27` (solder onto ARK #2 **`K26`**).
+   5. **`UART RX` (`Green`):** Poke into **`A16`** (solder onto Feather `RX / Pin 0` at **`B16`**) → outer loop `A16 → A2 → L2 → L25` (solder onto ARK #2 **`L26`**).
+   * *(Optional `-20 °C` `X7R` MLCC buffer capacitors — `< 0.1 µA` leakage, never electrolytic/tantalum; can be added anytime since `Plastik 70` is solder-through):* **`C2` (`22 µF`, `10–16 V` `X7R`)** drops directly into **`F4` (`3V`)** & **`F6` (`GND`)** (`5.08 mm` spacing); **`C1` (`47–100 µF`, `10–16 V` `X7R`)** connects across Feather **`BAT` (`J7`)** & **`GND`**. Pads **`K17 (SCL)`** and **`K18 (SDA)`** stay open for future I²C expansion.
+3. **Continuity & Short Check (Modules UNPLUGGED!):** Confirm continuity (`beep`) on `B4↔H21`, `B6↔C24↔G26`, `J16↔H25`, `C21↔K26`, and `B16↔L26`, and confirm **`∞ Ω` (no shorts)** between any pair of `{B4 (3V), C21 (VOUT), J16 (D5), B16 (RX), B6 (GND), J7 (BAT)}`.
+4. **Flux Scrub (Mandatory for Microamp Sleep!):** Scrub the soldered underside thoroughly with **`99%` Isopropyl Alcohol (IPA)** and a toothbrush, rinse with clean `99% IPA`, and air-dry `20 min`. Leftover rosin flux absorbs moisture and leaks `0.5–5 mA`!
+
+### 7.3 Safe `Plastik 70` Conformal Coating, Flat Wago Mounting & Field Disconnect
+
+![Plastik 70 Conformal Coating Masking Map and 1-Finger Flat Wago Field Disconnect](docs/images/09_plastik70_and_disconnect.png)
+
+1. **Mask & Spray `Plastik 70` (Before Sticking Wagos, Modules Unplugged!):**
+   * **On `DFR-15088`:** Tape tightly over all **4 female header top slot rows** and both **`2-pin 2.54 mm` ARK wire mouths & screws** (`F26–G26`, `K26–L26`). Spray **2 light mist coats** (`15–20 cm`, `20 min` apart) across the soldered underside and top pads.
+   * **On Feather 32u4 & Pololu 2810 (optional extra humidity protection):** Press male bottom pins into sacrificial foam/breadboard, tape tightly over **`Micro-USB`**, **`JST BAT`**, **`RST`** button, **`U.FL`** pads, and the **Pololu slide switch** (locked in **`Off`**!), cap the bare tip of your `82 mm` blue antenna wire with `5 mm` heat-shrink, spray 2 thin mist coats, and cure **`≥ 2 hours`** (`24 h` full cure) before peeling tape.
+2. **Flat-Mount the `3×` 3-Pin `Wago 221-413` Blocks & Prepare `22 mm → 11 mm` Folded U-Tips:**
+   * Stick **`Wago #1` (Orange)**, **`Wago #2` (Brown, middle)**, and **`Wago #3` (Green)** **flat side-by-side** onto `Cols O..T` (`Rows 3..24`, `~1.5 mm` gap between blocks, wire mouths facing left toward `Col N`, **all 9 levers facing straight UP**) using **`3M VHB` double-sided foam** or **low-profile Velcro** tape.
+   * **The `22 mm → 11 mm` `24 AWG` Cat5e "Hairpin Fold" *(Never Solder-Tin Wago Tips!)*:** Because `24 AWG` solid Cat5e (`0.205 mm²`) sits right at Wago 221's `0.20 mm²` minimum, strip **`22 mm`** of bare copper and fold it **`180°` flat in half** to **`11 mm × 0.41 mm²`**. This matches Wago's `11 mm` strip gauge, doubles spring grip, and creates a smooth rounded U-nose that slides effortlessly out of the `Ø6.8 mm` M12 rubber seal without snagging. *(Never coat Wago wire tips with solder — solder creeps under spring tension!)*
+   * Wire permanent jumpers along the `12.8 mm` `Cols K..N` channel from **`K26` (`Orange`) → `Wago #1 Port 1`**, **`G26` (`Brown`) → `Wago #2 Port 1`**, and **`L26` (`Green`) → `Wago #3 Port 1`** (`Port 2` stays empty on all three blocks).
+   * On the tank Cat5e cable end: strip `80 mm` of grey jacket, clip the **4 white-striped wires** flush under a `15 mm` heat-shrink cuff (`OD ≤ 5.6 mm`), cap `25 mm` unstripped **Blue** (`SEN0311 RX`, floating = `300 ms` Averaging Mode) with closed heat-shrink, and give **Orange**, **Brown**, and **Green** (`65 mm` insulated + `11 mm` folded bare U-tips).
+3. **30-Second Tank-Side Case Removal (While Sensor Stays in Tank):**
+   * Pop off `solar_shield` (`0` screws) → unscrew `4× M3×10` lid screws → with **one fingertip**, flip straight UP **`Port 3` (right lever)** on `Wago #1 (Orange)`, `Wago #2 (Brown, middle)`, and `Wago #3 (Green)` (`Port 1` stays locked!) → loosen the `KAB-08513` M12 outer dome nut `1–1.5` turns by hand and pull the Cat5e tail smoothly out → slip a small zip-lock bag + rubber band over the outdoor cable tip on `c_clamp_arm` → slide `main_enclosure` `8 mm` off its `2× M5` keyholes and carry the entire box indoors!
 
 ---
 
@@ -231,24 +240,27 @@ If your battery drops faster than expected (`> 5 mV/day` at steady outdoor tempe
 
 ---
 
-## Step 9: Printing & Bolting the v4 One-Piece `360°` Rim Ring + Integrated Saddles (`case_v4_ring.scad`)
+## Step 9: Printing & Bolting the v4.1 Universal Regulated `360°` Rim Ring + Integrated Saddles (`case_v4_ring.scad`)
 
 ![1-Piece Bolted 360° Ring & 0° C-Clamp Gate Detail](docs/images/05_bolted_ring_assembly.jpg)
 
-Replaces the legacy loose 12-piece dovetail ring + 3 standalone rim saddles + 6 zip-ties with **ONE rigid, drop-proof `Ø658 mm` bolted wheel** (`9× 40°` PETG arcs, `9× M5×16` stainless bolts & nuts, `0` zip-ties, `0` supports).
+![v4.1 Ring Centering & Irregular-Brick Alignment Mechanics](docs/images/06_ring_centering_mechanics.jpg)
+
+Designed for **irregular `58–60 cm` (`56.5–62 cm`) brick-extended chimneys**: an undersized **`Ø560 mm` inner drop skirt** clears tight `58 cm` brick pinch points by `10 mm/side`, a full-height closed **`10.4 mm` sandwich `Ø680 mm` outer flange** overlaps `40–50 mm` onto the brick rim all `360°` (`0.6 mm` relief below the `11.0 mm` saddle feet, `0` zip-ties, `0` supports), and **`3×` radial `M5×35` brick-centering jacking bolts** (1 per Saddle-Arc at exact `120°`) lock the ring dead-center against uneven bricks.
 
 1. **Print the 4 Individual Ring Arc STLs (`./export_stl.sh ring` — 1 model per STL, arrange/clone in Bambu Studio):**
-   * **`stl/case_v4_ring_saddle_arc_a.stl` — print `1×`** (`226 × 100 × 52 mm`, `40°` Saddle-Arc A with tangential cable exit facing `0°`).
-   * **`stl/case_v4_ring_saddle_arc_plain.stl` — print `2×`** (`226 × 100 × 52 mm`, `160°` Saddle-Arc B & `280°` Saddle-Arc C).
-   * **`stl/case_v4_ring_gate_arc.stl` — print `1×`** (`226 × 62 × 42 mm`, `0°` C-Clamp Gate Arc with `46 mm` clear notch bridged underneath by a `45°` arch).
-   * **`stl/case_v4_ring_plain_arc.stl` — print `5×`** (`226 × 63 × 33 mm`, fills the remaining `5× 40°` sectors).
-   * **Slicer settings:** PETG, `0.20 mm` layers, `4–5` walls, `25%` Gyroid, **`0` supports**, `5 mm` outer brim (`~800–900 g` PETG total).
-2. **Bolt Into ONE Solid Wheel on the Lawn (`9× M5×16` Bolts + `9× M5` Hex Nuts):**
-   * Arrange all 9 arcs face-down on flat ground: `[Gate 0°] → [Saddle A 40°] → 2× Plain → [Saddle B 160°] → 2× Plain → [Saddle C 280°] → 1× Plain`.
-   * Seat each `Z = 0` shear key into the mating arc's pocket, drop an `M5` hex nut into each inner-skirt captive hex pocket, and bolt all 9 radial flanges tight with `M5×16` bolts.
-3. **Transfer Your Existing `3×` PVC Spokes (`0` Re-Cutting):**
-   * Unbolt your existing `2× 27.0 cm` + `1× 26.0 cm` PVC spokes from the old loose saddles and clamp them into the 3 integrated Saddle-Arcs using the same `3× M5×25` bolts & nuts.
-   * **Do NOT screw `c_clamp_arm` to the ring:** `c_clamp_arm` slides with the `57 kg` concrete lid; simply rotate the unified `Ø658 mm` wheel so its `0°` gate aligns with `c_clamp_arm`, and slide the lid closed cleanly.
+   * **`stl/case_v4_ring_saddle_arc_a.stl` — print `1×`** (`233 × 113 × 55 mm`, `40°` Saddle-Arc A with tangential cable exit facing `0°` + radial `M5` centering boss).
+   * **`stl/case_v4_ring_saddle_arc_plain.stl` — print `2×`** (`233 × 113 × 55 mm`, `160°` Saddle-Arc B & `280°` Saddle-Arc C + radial `M5` centering bosses).
+   * **`stl/case_v4_ring_gate_arc.stl` — print `1×`** (`233 × 95 × 42 mm`, `0°` C-Clamp Gate Arc with `46 mm` clear notch bridged underneath by a `45°` arch).
+   * **`stl/case_v4_ring_plain_arc.stl` — print `5×`** (`233 × 96 × 28 mm`, full-height closed `10.4 mm` sandwich plain arcs).
+   * **Slicer settings:** PETG, `0.20 mm` layers, `5` walls, `6` top/bottom, `25–30%` **Gyroid** *(do not use `100%` infill — causes warping on long arcs)*, **`0` supports**, `5 mm` outer brim (`~880–940 g` PETG total).
+2. **Bolt Into ONE Solid Wheel on the Lawn (`9× M5×16` Bolts + `9× M5` Nuts + `3× M5×35` Centering Bolts & Nuts):**
+   * Arrange all 9 arcs face-down clockwise: `[Gate 0°] → [Saddle A 40° (cable exit pointing at Gate)] → 2× Plain → [Saddle B 160°] → 2× Plain → [Saddle C 280°] → 1× Plain`.
+   * Seat each `Z = 0` shear key into the mating arc's pocket, drop an `M5` hex nut into each lug's captive hex pocket, and bolt all 9 flanges tight with `M5×16` bolts.
+   * Drop `1× M5` hex nut straight down into the vertical trapped nut slot on each of the `3` Saddle-Arc radial bosses (`θ = 8°`) and thread `1× M5×35` (or `M5×40`) bolt through from the inside (retracted flush for now).
+3. **Fit the `3×` Horizontal PVC Spokes (`24.7 cm` / `24.5 cm`) & Lock Against Bricks:**
+   * Trim your horizontal PVC spokes to **`2× 24.7 cm`** (Saddles B & C) and **`1× 24.0–24.5 cm`** (Saddle A) — stop-to-stop is `249.0 mm` exact (`265 mm` saddle stop − `16 mm` hub stop) — and clamp into the 3 Saddle-Arcs using `3× M5×25` bolts & nuts.
+   * Lower the unified ring into the irregular `58–60 cm` chimney, align the `0°` Gate Arc with `c_clamp_arm` (do **NOT** screw `c_clamp_arm` to the ring), then turn the **`3×` radial `M5×35` bolts** outward from inside the chimney (`~10 mm` out on `58 cm` bricks, `~20 mm` out on `60 cm` bricks) until each bolt tip gently kisses the brick wall — locking the ring dead-center so sliding the `57 kg` lid cannot shift it.
 
 ---
 
@@ -262,9 +274,9 @@ Replaces the legacy loose 12-piece dovetail ring + 3 standalone rim saddles + 6 
    * **`stl/case_v4_upgrades_sensor_cup_v4.stl` — print `1×`** (`124 × 45 × 19 mm`, anti-capillary proud-horn `SEN0311` front cup).
    * **`stl/case_v4_upgrades_xps_flange.stl` — print `1×`** (`96 × 96 × 28 mm`, `Ø96 mm` pipe collar supporting the `50 mm` XPS disc).
    * **Slicer settings:** PETG, `0.20 mm` layers, `4–5` walls, `25%` Gyroid, **`0` supports**, `5 mm` outer brim (`~75 g` PETG total).
-2. **Cut the `Ø590 × 50 mm` Closed-Cell XPS Disc (`~5 min`):**
-   * From a `50 mm` closed-cell XPS (*Styrodur*) board, cut a **`Ø590 mm`** circle (`R = 295 mm`, leaving `~10 mm` easy clearance inside the `Ø610 mm` chimney) and core a centered **`Ø21 mm`** pipe hole (`Ø20 mm` PVC scrap twisted by hand).
+2. **Cut the `Ø555–560 × 50 mm` Closed-Cell XPS Disc (`~5 min`):**
+   * From a `50 mm` closed-cell XPS (*Styrodur*) board, cut a **`Ø555–560 mm`** circle (`R = 278–280 mm`, matching the `Ø560 mm` ring opening so it clears the narrowest `58 cm` brick pinch point by `~10 mm/side`) and core a centered **`Ø21 mm`** pipe hole (`Ø20 mm` PVC scrap twisted by hand).
 3. **Assemble on the Existing `84 cm` PVC Tripod (Zero Re-Wiring):**
    * Unbolt `2× M5×25` on `pvc_bottom_sensor_head`, transfer `SEN0311` (with both factory rubber rings) into `sen0311_front_cup_v4` with neutral-cure silicone in the top-rim groove & `-Y` boot slot *(keep off piezo faces)*, and bolt back on (`~1.2 mm` proud aluminum tips).
-   * Undo the top `M5×35` pin on `pvc_tripod_hub`, slide on `xps_baffle_clamp_flange` (`Z = -14 cm`, `1× M5×25`), then the `Ø590 × 50 mm` XPS disc (`Z = -9..-14 cm`).
+   * Undo the top `M5×35` pin on `pvc_tripod_hub`, slide on `xps_baffle_clamp_flange` (`Z = -14 cm`, `1× M5×25`), then the `Ø555–560 × 50 mm` XPS disc (`Z = -9..-14 cm`).
    * Re-insert the vertical pipe into `pvc_tripod_hub`, replace the top `M5×35` pin, press `xps_baffle_clamp_flange` snugly up against the XPS underside (`~1 cm` below hub), tighten its `M5×25` bolt, and lower the tripod into the chimney.

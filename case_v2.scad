@@ -13,10 +13,10 @@
  * Calibrated for a 75 cm (750 mm) diameter x 54.1 mm concrete lid over a 61 cm (610 mm) chimney (70 mm brick rim shelf),
  * resting uniformly on 4x identical 11.0 mm PETG pads (c_clamp_arm at 0° + 3x chimney_rim_saddle at 30°, 150°, 270°).
  *
- * Hardware required (33 pieces total):
- *   - Box + Lid + C-Clamp + Sensor Cup (16 pieces):
- *     4x M3 inserts (JUS-22039), 4x M3x10 screws, 2x M5x16 pan-head + 2x M5 nuts (keyhole),
- *     2x M5x25 + 2x M5 nuts (sensor cup), 1x IP68 M12x1.5 gland (KAB-08513, enclosure)
+ * Hardware required (37 pieces total):
+ *   - Box + Lid + C-Clamp + Sensor Cup (20 pieces):
+ *     6x M3 inserts (JUS-22039: 4x lid + 2x diagonal ProtoBoard), 4x M3x10 lid screws, 2x M3x6 (or M3x8) PCB screws,
+ *     2x M5x16 pan-head + 2x M5 nuts (keyhole), 2x M5x25 + 2x M5 nuts (sensor cup), 1x IP68 M12x1.5 gland (KAB-08513, enclosure)
  *   - Deep-Chimney 120-deg PVC Tripod (plate3_pvc_tripod, 17 pieces):
  *     6x M5x25 bolts + 6x M5 nuts (split pinch clamps on 3 saddles + 3 hub spokes)
  *     2x M5x35 bolts + 2x M5 nuts (anti-drop vertical through-pins at top & bottom of 84cm PVC pipe)
@@ -53,6 +53,7 @@ inner_r = 3.0;   // [1.5:0.5:10.0]
 
 /* [PCB & Hardware Mounts] */
 // DFR-15088 (78x58mm ProtoBoard) mounting hole center-to-center spacing
+// (Caliper-measured on DFR-15088: 76.7mm outer span - 3.5mm hole = 73.2mm; 56.4mm - 3.5mm = 52.9mm)
 pcb_l = 78.0;
 pcb_w = 58.0;
 pcb_hole_dx = 73.2;
@@ -60,9 +61,11 @@ pcb_hole_dy = 52.9;
 pcb_z = 18.0;
 pcb_offset_x = -4.0; // Shifts ProtoBoard slightly away from +X M12 cable gland nut
 
-// M3 heat-set insert hole (JUS-22039, used ONLY in the 4 enclosure lid corners)
+// M3 heat-set insert hole (JUS-22039: 4x enclosure lid corners + 2x diagonal ProtoBoard corbels)
 insert_d = 4.1;
 insert_depth = 6.5;
+// true = 2x M3 heat-set inserts (JUS-22039 M3x4/M3x5) on diagonal PCB corbels; false = Ø2.75mm direct M3 self-tapping pilot holes
+pcb_mount_use_inserts = true;
 
 // IP68 M12 cable gland (KAB-08513)
 m12_d = 12.4;
@@ -152,7 +155,7 @@ module rbox_chamfer_bottom(l, w, h, r, ch) {
 }
 
 // =============================================================================
-// 1. MAIN ENCLOSURE (Sleek ear-less walls, screwless PCB cradle, antenna clips)
+// 1. MAIN ENCLOSURE (Sleek ear-less walls, 2x M3 diagonal PCB mount, antenna clips)
 // =============================================================================
 module main_enclosure() {
     oring_center_l = inner_l + wall;
@@ -169,7 +172,7 @@ module main_enclosure() {
                     rbox(inner_l, inner_w, inner_h + 1.0, inner_r);
             }
 
-            // 2. Corner lid-mounting posts (the ONLY 4 heat-set inserts in the entire project)
+            // 2. Corner lid-mounting posts (4x M3 heat-set inserts)
             intersection() {
                 translate([0, 0, bottom_t])
                     rbox(inner_l + 2.0, inner_w + 2.0, inner_h, inner_r + 1.0);
@@ -193,51 +196,31 @@ module main_enclosure() {
                 }
             }
 
-            // 4. Screwless Drop-In DFR-15088 ProtoBoard Cradle (0 inserts, 0 screws!)
-            //    - 4x 45-deg wall corbels leave entire floor open for Akyga AKY0156 (87.5x51x5.2mm) Li-Po + foam
-            //    - 2x diagonal tapered alignment pins enter DFR-15088 3.5mm corner holes
-            //    - 2x opposite compliant snap-retention tabs click gently over the 1.6mm PCB edges
+            // 4. DFR-15088 ProtoBoard Support Corbels (2x diagonal M3 screw bosses + 2x flat support shelves)
+            //    - 4x 45-deg self-supporting wall corbels leave floor bay open for Akyga AKY0156 (87.5x51x5.2mm) Li-Po + foam
+            //    - Diagonal pair (-1,-1) & (+1,+1): reinforced Ø9.0x7.6mm bosses for M3x6/M3x8 screws (heat-set or self-tapping)
+            //    - Opposite pair (-1,+1) & (+1,-1): clean flat support pads (no unbendable clips; 100% clear of +Y Wago overhang!)
             for (ix = [-1, 1])
                 for (iy = [-1, 1]) {
                     boss_x = ix * (pcb_hole_dx / 2) + pcb_offset_x;
                     boss_y = iy * (pcb_hole_dy / 2);
                     wall_y = iy * (inner_w / 2 - 2.2);
+                    is_screw_boss = (ix * iy > 0);
+                    boss_h = is_screw_boss ? 7.6 : 6.0;
+                    anchor_z = is_screw_boss ? 1.9 : 3.5;
 
-                    // Lower wall anchor strip (outside 60mm battery bay)
-                    translate([boss_x, wall_y, bottom_t + 1.5])
-                        cube([9.0, 5.6, 3.0], center = true);
+                    // Lower wall anchor strip (outside 60mm battery bay; embeds 0.6mm into +-Y wall)
+                    translate([boss_x, wall_y, bottom_t + anchor_z / 2])
+                        cube([9.0, 5.6, anchor_z], center = true);
 
                     // 45-deg self-supporting corbel shelf up to Z = bottom_t + pcb_z
                     hull() {
-                        translate([boss_x, wall_y, bottom_t + 3.0])
+                        translate([boss_x, wall_y, bottom_t + anchor_z])
                             cube([9.0, 5.6, 0.1], center = true);
-                        translate([boss_x, boss_y, bottom_t + pcb_z - 6.5])
-                            cylinder(d = 9.0, h = 6.5);
-                        translate([boss_x, wall_y, bottom_t + pcb_z - 3.25])
-                            cube([9.0, 5.6, 6.5], center = true);
-                    }
-
-                    // Diagonal pair (+1,+1) and (-1,-1): tapered registration pins for 3.5mm PCB corner holes
-                    if (ix * iy > 0) {
-                        translate([boss_x, boss_y, bottom_t + pcb_z - 0.01]) {
-                            cylinder(d = 3.1, h = 2.6);
-                            translate([0, 0, 2.6])
-                                cylinder(d1 = 3.1, d2 = 2.0, h = 1.6);
-                        }
-                    } else {
-                        // Opposite pair (+1,-1) and (-1,+1): compliant snap-retention clips hugging outer PCB edge (Y = +-29.35mm)
-                        edge_y = iy * (pcb_w / 2 + 0.35);
-                        translate([boss_x, edge_y + iy * 0.9, bottom_t + pcb_z + 3.0])
-                            cube([5.0, 1.8, 6.0], center = true);
-                        // 45-deg support-free inward retention nub overlapping 1.1mm over 1.6mm PCB edge (Z = pcb_z + 1.8..4.8mm)
-                        hull() {
-                            translate([boss_x, edge_y + iy * 0.4, bottom_t + pcb_z + 1.8])
-                                cube([5.0, 0.4, 0.2], center = true);
-                            translate([boss_x, edge_y - iy * 1.45, bottom_t + pcb_z + 3.3])
-                                cube([5.0, 0.4, 0.5], center = true);
-                            translate([boss_x, edge_y + iy * 0.4, bottom_t + pcb_z + 4.8])
-                                cube([5.0, 0.4, 0.2], center = true);
-                        }
+                        translate([boss_x, boss_y, bottom_t + pcb_z - boss_h])
+                            cylinder(d = 9.0, h = boss_h);
+                        translate([boss_x, wall_y, bottom_t + pcb_z - boss_h / 2])
+                            cube([9.0, 5.6, boss_h], center = true);
                     }
                 }
 
@@ -349,6 +332,29 @@ module main_enclosure() {
                     cylinder(d = sma_d, h = wall + 4.0);
                     cylinder(d = 14.5, h = 2.0 + max(0, wall - sma_wall_t));
                 }
+        }
+
+        // F. Two diagonal M3 ProtoBoard mounting holes at (-1,-1) & (+1,+1) (unobstructed screwdriver access; clear of Wagos & antenna)
+        for (ix = [-1, 1]) {
+            iy = ix; // Diagonal pair (-1,-1) and (+1,+1)
+            boss_x = ix * (pcb_hole_dx / 2) + pcb_offset_x;
+            boss_y = iy * (pcb_hole_dy / 2);
+            if (pcb_mount_use_inserts) {
+                // Upper M3 heat-set insert bore (JUS-22039 M3x4 or M3x5) + 0.5mm 45-deg lead-in chamfer
+                translate([boss_x, boss_y, bottom_t + pcb_z - 5.5])
+                    cylinder(d = insert_d, h = 6.0);
+                translate([boss_x, boss_y, bottom_t + pcb_z - 0.5])
+                    cylinder(d1 = insert_d, d2 = insert_d + 1.0, h = 0.52);
+                // Lower Ø3.4mm screw-tip relief pocket down to 6.6mm total depth (fits M3x6 & M3x8; leaves 1.0mm solid floor)
+                translate([boss_x, boss_y, bottom_t + pcb_z - 6.6])
+                    cylinder(d = 3.4, h = 6.9);
+            } else {
+                // Direct M3 self-tapping pilot hole (fits M3x6 & M3x8)
+                translate([boss_x, boss_y, bottom_t + pcb_z - 6.6])
+                    cylinder(d = 2.75, h = 7.1);
+                translate([boss_x, boss_y, bottom_t + pcb_z - 0.5])
+                    cylinder(d1 = 2.75, d2 = 3.75, h = 0.52);
+            }
         }
     }
 }

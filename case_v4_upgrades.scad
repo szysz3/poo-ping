@@ -188,7 +188,8 @@ module sen0311_front_cup_v4() {
 // 2. Ø96 mm XPS BAFFLE PIPE SUPPORT FLANGE (1x M5x25, 0 Supports)
 //    - Prints flat on Z = 0 (Z = 0 = wide flat bearing face pressing against underside of 50 mm XPS disc!).
 //    - Clamps onto Ø20 mm vertical PVC drop pipe at Z = -14 cm underneath the simple Ø590 x 50 mm XPS disc
-//      (>10 kg grip for ~200 g disc; 4x 45-deg stiffening gussets keep disc dead-level).
+//      (>10 kg grip for ~200 g disc; 3x 45-deg stiffening gussets at 0°/180°/270° keep disc dead-level
+//       while leaving the entire +Y M5x25 bolt & nut insertion corridor 100% unobstructed!).
 // =============================================================================
 module xps_baffle_clamp_flange() {
     bore_d = pvc_pipe_od + pvc_socket_clearance; // 20.4 mm
@@ -215,8 +216,10 @@ module xps_baffle_clamp_flange() {
             translate([0, ear_proj_y / 2.0 + 4.0, (disc_t + collar_h) / 2.0 - 1.0])
                 cube([ear_span_x, ear_proj_y - 4.0, collar_h - disc_t + 2.0], center = true);
 
-            // 4. Four 45-deg radial stiffening gussets at 45°, 135°, 225°, 315° (clear of +Y split slot & wrench!)
-            for (ang = [45, 135, 225, 315])
+            // 4. Three 45-deg radial stiffening gussets at 0° (+X), 180° (-X), and 270° (-Y).
+            //    (+Y / 90° is already braced by the split pinch boss, and omitting 45°/135° keeps the entire
+            //     Y = +20.5 mm M5x25 bolt & nut insertion path 100% open for screw/Allen-key/wrench access!)
+            for (ang = [0, 180, 270])
                 rotate([0, 0, ang])
                     hull() {
                         translate([disc_d / 2.0 - 4.0, 0, disc_t - 0.5])
