@@ -1,52 +1,40 @@
-<div align="center">
+# PooPing — Autonomous LoRa Ultrasonic Tank Level Monitor
 
-<a href="https://szysz3.github.io/poo-ping/">
-  <img src="docs/assets/hero-banner.svg" alt="PooPing — Autonomous LoRa Septic & Rainwater Tank Level Monitor" width="100%" />
-</a>
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
+[![LoRa](https://img.shields.io/badge/LoRa-868.125_MHz_SF7-informational.svg)](#system-architecture)
+[![Project Page](https://img.shields.io/badge/Docs-Project_Page-lightgrey.svg)](https://szysz3.github.io/poo-ping/)
 
-<br />
+Battery-powered ultrasonic tank level sensor (`868.125 MHz` LoRa `SF7`) for septic and rainwater tanks. Designed for sub-zero outdoor operation, condensing chimneys, multi-year Li-Po runtime (`~100 µA` sleep floor), and local Home Assistant integration via a **Heltec WiFi LoRa 32 V3** USB-C gateway and Docker FastAPI backend.
 
-<p>
-  <a href="https://szysz3.github.io/poo-ping/"><img src="https://img.shields.io/badge/Interactive_Landing_Page-Live_Simulator-10b981?style=for-the-badge&logo=githubpages&logoColor=white" alt="Interactive Project Page" /></a>
-  <img src="https://img.shields.io/badge/LoRa-868.125_MHz_SF7-22d3ee?style=for-the-badge&logo=radio&logoColor=0b1118" alt="868.125 MHz LoRa SF7" />
-  <img src="https://img.shields.io/badge/Deep_Sleep-~100_µA_(14–42_mo)-34d399?style=for-the-badge" alt="100 uA Deep Sleep" />
-  <img src="https://img.shields.io/badge/Home_Assistant-Auto_YAML-18bcf2?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant Ready" />
-  <img src="https://img.shields.io/badge/OpenSCAD-14_Zero--Support_STLs-f59e0b?style=for-the-badge&logo=openscad&logoColor=0b1118" alt="14 Zero-Support OpenSCAD STLs" />
-  <img src="https://img.shields.io/badge/Docker-1--Click_Deploy-2496ed?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Compose Ready" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0_Copyleft-a78bfa?style=for-the-badge" alt="GNU GPL-3.0 License" /></a>
-</p>
-
-<h3>Stop lifting a 57 kg concrete lid to check your septic or rainwater tank.</h3>
-
-<p>
-  <strong>Battery-powered ultrasonic telemetry</strong> engineered for <code>-20 °C</code> winters and <code>100% RH</code> condensing vaults — streaming over <code>868.125 MHz</code> LoRa to a USB-C <strong>Heltec V3</strong> gateway, a hot-reloading multi-tank <strong>FastAPI Docker</strong> backend, and <strong>auto-generated Home Assistant</strong> dashboards.
-</p>
-
-<p>
-  <a href="#quick-start--1-click-backend-install"><strong>Quick Start</strong></a> ·
-  <a href="#2-minute-home-assistant-setup"><strong>Home Assistant</strong></a> ·
-  <a href="#4-season-engineering-showcase"><strong>Blueprints</strong></a> ·
-  <a href="#power-management--battery-life-2500-mah-li-po"><strong>Power Budget</strong></a> ·
-  <a href="#3d-printing--hardware-bom-bambu-lab-a1-0-supports"><strong>3D CAD &amp; BOM</strong></a> ·
-  <a href="DEV_SETUP.md"><strong>10-Step Bring-Up Guide</strong></a>
-</p>
-
-</div>
+<table>
+  <tr>
+    <td width="44%" valign="top">
+      <a href="docs/images/build_enclosure_electronics.jpg"><img src="docs/images/build_enclosure_electronics.jpg" alt="Node electronics inside PETG enclosure" /></a>
+      <br /><strong>Node Electronics:</strong> Feather 32u4 RFM95 (<code>82 mm</code> wire antenna), Pololu 2810 MOSFET switch, <code>DFR-15088</code> ProtoBoard, <code>3×</code> flat Wago 221-413 disconnects, and IP68 <code>M12</code> gland.
+    </td>
+    <td width="30%" valign="top">
+      <a href="docs/images/build_full_assembly.jpg"><img src="docs/images/build_full_assembly.jpg" alt="Complete bolted ring, PVC tripod, sensor head, and lid C-clamp assembly" /></a>
+      <br /><strong>Mechanical Assembly:</strong> Bolted <code>360°</code> PETG rim ring, <code>120°</code> <code>Ø20 mm</code> PVC tripod, <code>84 cm</code> drop pipe, bottom <code>SEN0311</code> head, and lid C-clamp.
+    </td>
+    <td width="26%" valign="top">
+      <a href="docs/images/ha_dashboard_card.jpg"><img src="docs/images/ha_dashboard_card.jpg" alt="Live Home Assistant Lovelace card showing 51.1 percent tank level and telemetry" /></a>
+      <br /><strong>Home Assistant Card:</strong> Live gauge, volumes, distance, battery OCV, LoRa RSSI, box temp (<code>-2.0 °C</code>), and alert states.
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Why PooPing?
+## Core Engineering Highlights
 
-Most DIY tank sensors die in their first winter from breadboard oxidation, concrete-lid condensation dripping onto the ultrasonic eyes, or unexpected multi-milliamp sleep leaks. **PooPing v4.1** solves every one of them:
-
-| Highlight | Real-World Engineering |
+| Area | Implementation |
 | :--- | :--- |
-| **~100 µA Silicon Deep Sleep** | `VBUS`-gated USB/PLL/regulator shutdown, `<12 ms` 16× oversampled OCV, adaptive `8h → 4h → 2h` sleep + cold-aware `3.32 V` hibernation (**`14–22 mos`** stock; **`2.3–4+ yrs`** with drop-in battery or diode mod). |
-| **Zero-False-Alarm Acoustic Filtering** | 3-frame median + spread check, `<120 mm` droplet rejection (`q=2`), **wet-eye fault isolation (`q=5 acoustic_blind`)** that proves cable/MCU health separately from `q=3 timeout`, and 2-wake spike confirmation. |
-| **4-Season Isothermal Vault (`-20 °C`)** | `50 mm` closed-cell XPS thermal baffle held on a single PETG pipe flange cuts concrete-lid heat loss by ~90%, paired with the anti-capillary **v4 proud-horn cup** (`1.2 mm` proud tips + `+3.2 mm` drip eave). |
-| **Fits Irregular Brick Chimneys** | **v4.1 1-piece bolted `360°` rim ring** (`9× 40°` PETG arcs, `0` supports, `0` zip-ties) with `3×` radial `M5×35` brick-centering jacking bolts fits uneven `56.5–62 cm` chimneys while the `57 kg` lid slides off freely. |
-| **30-Second Tank-Side Service** | `Plastik 70`-coated `DFR-15088` ProtoBoard with **`3×` flat-mounted `Wago 221-413`** quick-disconnects — flip 3 levers with one finger and carry the electronics box indoors to charge while the sensor stays in the tank. |
-| **Multi-Tank & 2-Min Home Assistant** | One Heltec V3 USB-C gateway serves multiple tanks (e.g. `septic` + `rainwater`). Edit `tanks.json` live with zero restart and fetch `/api/homeassistant/package` for instant entities & alerts. |
+| **Low-Quiescent Deep Sleep** | `VBUS`-gated USB/PLL/regulator shutdown, `<12 ms` 16× oversampled OCV, adaptive `8h → 4h → 2h` WDT sleep + cold-aware `3.32 V` hibernation (**`14–22 mos`** stock on `2500 mAh`; **`2.3–3.3 yrs`** on drop-in `5000 mAh`). |
+| **Acoustic Fault Isolation** | 3-frame median + spread filter, `<120 mm` droplet rejection (`q=2`), **wet-eye isolation (`q=5 acoustic_blind`)** separating damped piezo eyes from wiring/power faults (`q=3`), and 2-wake spike confirmation. |
+| **Condensation Control (`-20 °C`)** | `50 mm` closed-cell XPS thermal baffle held by a single PETG pipe collar + anti-capillary **v4 proud-horn cup** (`1.2 mm` proud tips, `45°` bevels, `+3.2 mm` drip eave). |
+| **Irregular-Chimney Rig (`v4.1`)** | Bolted `360°` rim ring (`9× 40°` PETG arcs, `0` supports, `0` zip-ties) with `3×` radial `M5×35` brick-centering bolts fitting `56.5–62 cm` chimneys while the concrete lid slides off freely. |
+| **Field Serviceability** | `Plastik 70`-coated `DFR-15088` ProtoBoard with **`3×` flat `Wago 221-413`** quick-disconnects — flip 3 levers and slide the box off its keyholes while the sensor stays sealed in the tank. |
+| **Multi-Tank API & HA** | Single USB-C gateway serves multiple nodes (`septic`, `rainwater`). `tanks.json` hot-reloads without restart; `/api/homeassistant/package` outputs ready-to-use Home Assistant YAML. |
 
 ---
 
@@ -54,8 +42,8 @@ Most DIY tank sensors die in their first winter from breadboard oxidation, concr
 
 ```mermaid
 flowchart LR
-    subgraph TANK["Outdoor Tank Node(s) — -20 °C Rated"]
-        N["Feather 32u4 RFM95<br/>Pololu 2810 + SEN0311<br/>2500–5000 mAh Li-Po"]
+    subgraph TANK["Outdoor Tank Node(s)"]
+        N["Feather 32u4 RFM95<br/>Pololu 2810 + SEN0311<br/>1S Li-Po"]
     end
 
     subgraph GW["Indoor USB-C Gateway"]
@@ -67,7 +55,7 @@ flowchart LR
     end
 
     subgraph HA["Home Assistant"]
-        D["Gauge, 7-Day Graphs,<br/>OLS mV/day Diagnostics,<br/>Push Alerts"]
+        D["Fill %, Volumes,<br/>OLS mV/day, Alerts"]
     end
 
     N -- "868.125 MHz LoRa SF7<br/>110 ms ToA · 14 dBm (-71 dBm RSSI)<br/>Adaptive 8h → 4h → 2h sleep" --> H
@@ -77,9 +65,9 @@ flowchart LR
 
 ---
 
-## 4-Season Engineering Showcase
+## Engineering Schematics
 
-> Explore all 9 interactive high-res blueprints and the live tank telemetry simulator on the **[Interactive PooPing Landing Page](https://szysz3.github.io/poo-ping/)**.
+> See [`DEV_SETUP.md`](DEV_SETUP.md) for all 9 schematics and the 10-step bring-up procedure, or the concise overview on the [Project Page](https://szysz3.github.io/poo-ping/).
 
 <table>
   <tr>
@@ -360,7 +348,7 @@ Print in **white or light-grey PETG** (**1 model → 1 STL file**, arrange/dupli
 
 | Path | Purpose |
 | :--- | :--- |
-| [`docs/index.html`](docs/index.html) & `docs/assets/` | Interactive GitHub Pages landing page (live telemetry simulator, blueprint lightbox, power budget calculator) & custom README hero banner |
+| [`docs/index.html`](docs/index.html) & `docs/images/` | Minimalist technical GitHub Pages overview, real hardware build photos, and 9 engineering schematics |
 | [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) | Feather 32u4 RFM95 node firmware (`SF7`, 3-frame median, `q = 5 acoustic_blind`, `8 s` WDT, cold-aware `3.32 V` hibernate, adaptive `8h/4h/2h` sleep) |
 | [`firmware/pooping_gateway/pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) | Heltec WiFi LoRa 32 V3 USB-C gateway firmware (`SF7`, RadioLib v8 + OLED + boot/RX auto-recovery) |
 | [`backend/pooping_backend.py`](backend/pooping_backend.py) | FastAPI multi-tank REST API (hot-reloading `tanks.json`, `q = 5 acoustic_blind`, dynamic staleness, 1S Li-Po OCV, HA YAML generator) |

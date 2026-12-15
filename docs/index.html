@@ -3,40 +3,44 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PooPing — Autonomous LoRa Septic &amp; Rainwater Tank Level Monitor</title>
-  <meta name="description" content="Open-source battery-powered 868 MHz LoRa ultrasonic tank level monitor with 4-season anti-condensation 3D-printed hardware, Docker FastAPI backend, and 2-minute Home Assistant integration." />
-  <meta property="og:title" content="PooPing — Autonomous LoRa Tank Level Monitor" />
-  <meta property="og:description" content="Stop lifting a 57 kg concrete lid. 100 µA deep sleep, 4-season anti-condensation v4 CAD, hot-reloading multi-tank API, and Home Assistant auto-config." />
-  <meta property="og:image" content="images/01_chimney_before_after.jpg" />
-  <meta name="theme-color" content="#090e14" />
+  <title>PooPing — LoRa Ultrasonic Tank Level Monitor</title>
+  <meta name="description" content="Open-source 868.125 MHz LoRa ultrasonic septic and rainwater tank level monitor with parametric OpenSCAD hardware, FastAPI Docker backend, and Home Assistant integration." />
+  <meta property="og:title" content="PooPing — LoRa Ultrasonic Tank Level Monitor" />
+  <meta property="og:description" content="Battery-powered 868.125 MHz LoRa ultrasonic tank level monitor (~100 uA deep sleep), 4-season 3D-printed hardware, FastAPI backend, and Home Assistant integration." />
+  <meta property="og:image" content="images/build_enclosure_electronics.jpg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <style>
     :root {
-      --bg: #080d13;
-      --bg-elev: #0e1620;
-      --bg-card: #111b27;
-      --bg-card-hover: #152231;
-      --border: #1e2d3d;
-      --border-strong: #2c4157;
-      --text: #f1f5f9;
-      --text-muted: #94a3b8;
-      --text-dim: #64748b;
-      --emerald: #10b981;
-      --emerald-bright: #34d399;
-      --cyan: #22d3ee;
-      --amber: #f59e0b;
-      --amber-bright: #fbbf24;
-      --rose: #f43f5e;
-      --violet: #a78bfa;
-      --radius: 16px;
-      --radius-sm: 10px;
-      --font-sans: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --bg: #ffffff;
+      --bg-subtle: #f6f8fa;
+      --border: #d0d7de;
+      --border-muted: #e5e9ef;
+      --text: #1f2328;
+      --text-muted: #59636e;
+      --accent: #0969da;
+      --code-bg: #f6f8fa;
+      --code-text: #1f2328;
+      --radius: 8px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --bg-subtle: #161b22;
+        --border: #30363d;
+        --border-muted: #21262d;
+        --text: #e6edf3;
+        --text-muted: #8b949e;
+        --accent: #58a6ff;
+        --code-bg: #161b22;
+        --code-text: #e6edf3;
+      }
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -44,1929 +48,611 @@
 
     body {
       font-family: var(--font-sans);
-      background-color: var(--bg);
+      background: var(--bg);
       color: var(--text);
       line-height: 1.6;
-      overflow-x: hidden;
-      background-image:
-        radial-gradient(circle at 15% 10%, rgba(16, 185, 129, 0.08), transparent 36%),
-        radial-gradient(circle at 85% 15%, rgba(34, 211, 238, 0.08), transparent 38%),
-        linear-gradient(rgba(30, 45, 61, 0.22) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(30, 45, 61, 0.22) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
     }
 
-    a { color: inherit; text-decoration: none; }
-    img { max-width: 100%; display: block; }
-    button { font-family: inherit; cursor: pointer; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    img { display: block; max-width: 100%; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: var(--code-bg);
+      padding: 0.12em 0.36em;
+      border-radius: 4px;
+      border: 1px solid var(--border-muted);
+    }
 
-    .container {
-      width: 100%;
-      max-width: 1220px;
+    .wrap {
+      max-width: 980px;
       margin: 0 auto;
       padding: 0 24px;
     }
 
-    /* NAV */
-    .nav {
+    /* HEADER / NAV */
+    header {
+      border-bottom: 1px solid var(--border-muted);
+      background: var(--bg);
       position: sticky;
       top: 0;
-      z-index: 100;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      background: rgba(8, 13, 19, 0.82);
-      border-bottom: 1px solid rgba(30, 45, 61, 0.8);
+      z-index: 20;
     }
-    .nav-inner {
+    .nav {
+      height: 56px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 68px;
-      gap: 20px;
+      gap: 16px;
     }
-    .brand {
+    .nav-left {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
+    }
+    .brand {
       font-weight: 700;
-      font-size: 1.2rem;
-      letter-spacing: -0.03em;
+      font-size: 1rem;
+      color: var(--text);
+      letter-spacing: -0.02em;
     }
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(34,211,238,0.18));
-      border: 1px solid rgba(52, 211, 153, 0.45);
-      display: grid;
-      place-items: center;
-    }
-    .brand span.accent {
-      background: linear-gradient(90deg, var(--emerald-bright), var(--cyan));
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
+    .brand:hover { text-decoration: none; }
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 1px 7px;
+      border-radius: 999px;
     }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 26px;
-      font-size: 0.92rem;
-      color: var(--text-muted);
+      gap: 20px;
+      font-size: 0.88rem;
     }
-    .nav-links a:hover { color: var(--text); }
-    .nav-actions { display: flex; align-items: center; gap: 10px; }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 11px 18px;
-      border-radius: 11px;
-      font-weight: 600;
-      font-size: 0.94rem;
-      border: 1px solid transparent;
-      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-    }
-    .btn:active { transform: translateY(1px); }
-    .btn-primary {
-      background: linear-gradient(135deg, #10b981, #06b6d4);
-      color: #041310;
-      box-shadow: 0 8px 28px rgba(16, 185, 129, 0.25);
-    }
-    .btn-primary:hover {
-      box-shadow: 0 12px 34px rgba(34, 211, 238, 0.34);
-      transform: translateY(-1px);
-    }
-    .btn-ghost {
-      background: rgba(17, 27, 39, 0.85);
-      border-color: var(--border-strong);
+    .nav-links a { color: var(--text-muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .nav-links a.repo-link {
       color: var(--text);
-    }
-    .btn-ghost:hover {
-      background: var(--bg-card-hover);
-      border-color: #47637f;
-    }
-    .btn-sm { padding: 8px 14px; font-size: 0.86rem; border-radius: 9px; }
-
-    /* HERO */
-    .hero {
-      padding: 64px 0 72px;
-      position: relative;
-    }
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 44px;
-      align-items: center;
-    }
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      font-family: var(--font-mono);
-      font-size: 0.76rem;
       font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--emerald-bright);
-      background: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.32);
-      padding: 6px 13px;
-      border-radius: 999px;
-      margin-bottom: 22px;
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 6px;
     }
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--emerald-bright);
-      box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
-      animation: pulse 2.2s infinite;
-    }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65); }
-      70% { box-shadow: 0 0 0 9px rgba(52, 211, 153, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
-    }
+    .nav-links a.repo-link:hover { background: var(--bg-subtle); }
 
+    /* INTRO & PHOTOS */
+    .intro {
+      padding: 48px 0 36px;
+    }
     h1 {
-      font-size: clamp(2.45rem, 4.4vw, 3.85rem);
-      line-height: 1.06;
-      letter-spacing: -0.035em;
+      font-size: clamp(1.85rem, 3vw, 2.35rem);
       font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      margin-bottom: 12px;
+    }
+    .lead {
+      font-size: 1.04rem;
+      color: var(--text-muted);
+      max-width: 740px;
       margin-bottom: 20px;
     }
-    .grad-text {
-      background: linear-gradient(95deg, #34d399 0%, #22d3ee 55%, #38bdf8 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-    .hero-sub {
-      font-size: 1.12rem;
-      color: var(--text-muted);
-      max-width: 560px;
-      margin-bottom: 28px;
-    }
-    .hero-cta {
+    .meta-links {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 34px;
-    }
-
-    .kpi-strip {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-    }
-    .kpi {
-      background: rgba(17, 27, 39, 0.76);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px 14px;
-    }
-    .kpi-val {
-      font-family: var(--font-mono);
-      font-size: 1.18rem;
-      font-weight: 700;
-      color: var(--text);
-    }
-    .kpi-label {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    /* INTERACTIVE SIMULATOR CARD */
-    .sim-card {
-      background: linear-gradient(180deg, #101925 0%, #0b121b 100%);
-      border: 1px solid var(--border-strong);
-      border-radius: 20px;
-      padding: 20px;
-      box-shadow: var(--shadow-lg), 0 0 0 1px rgba(34, 211, 238, 0.06);
-      position: relative;
-      overflow: hidden;
-    }
-    .sim-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-      gap: 12px;
-    }
-    .sim-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-    .sim-badge {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid;
-      transition: all 0.2s ease;
-    }
-    .sim-badge.ok { color: #34d399; background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.4); }
-    .sim-badge.warn { color: #fbbf24; background: rgba(245,158,11,0.13); border-color: rgba(245,158,11,0.45); }
-    .sim-badge.danger { color: #fb7185; background: rgba(244,63,94,0.14); border-color: rgba(244,63,94,0.5); }
-
-    .sim-stage {
-      display: grid;
-      grid-template-columns: 1.08fr 0.92fr;
-      gap: 16px;
-      align-items: stretch;
-    }
-    .vault-box {
-      background: #070c12;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .vault-svg { width: 100%; height: auto; max-height: 295px; }
-
-    .sonar-wave {
-      animation: sonar 1.9s ease-out infinite;
-      transform-origin: center;
-    }
-    .sonar-wave.w2 { animation-delay: 0.45s; }
-    .sonar-wave.w3 { animation-delay: 0.9s; }
-    @keyframes sonar {
-      0% { opacity: 0.9; }
-      75% { opacity: 0.15; }
-      100% { opacity: 0; }
-    }
-    .rf-arc {
-      animation: rfPulse 2.4s ease-out infinite;
-    }
-    .rf-arc.r2 { animation-delay: 0.35s; }
-    .rf-arc.r3 { animation-delay: 0.7s; }
-    @keyframes rfPulse {
-      0%, 100% { opacity: 0.25; }
-      40% { opacity: 0.95; }
-    }
-
-    .sim-telemetry {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      justify-content: space-between;
-    }
-    .ha-mini-gauge {
-      background: #0b131e;
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 14px;
-      text-align: center;
-    }
-    .gauge-val {
-      font-family: var(--font-mono);
-      font-size: 2rem;
-      font-weight: 700;
-      line-height: 1.1;
-      transition: color 0.2s ease;
-    }
-    .gauge-sub {
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      margin-top: 4px;
-    }
-    .gauge-bar-track {
-      height: 8px;
-      border-radius: 999px;
-      background: #172333;
-      overflow: hidden;
-      margin-top: 12px;
-    }
-    .gauge-bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.25s ease, background 0.25s ease;
-    }
-
-    .sim-metrics {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .sm-box {
-      background: #0b131e;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 11px;
-    }
-    .sm-k { font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
-    .sm-v { font-family: var(--font-mono); font-size: 0.88rem; font-weight: 600; margin-top: 2px; }
-
-    .sim-controls {
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border);
-    }
-    .slider-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 10px;
-    }
-    .slider-row label {
-      font-size: 0.82rem;
-      color: var(--text-muted);
+      gap: 10px 18px;
+      font-size: 0.9rem;
       font-weight: 500;
-    }
-    input[type="range"] {
-      flex: 1;
-      accent-color: var(--emerald);
-      cursor: pointer;
-    }
-    .mode-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 12px;
-    }
-    .mode-pill {
-      font-family: var(--font-mono);
-      font-size: 0.73rem;
-      padding: 5px 10px;
-      border-radius: 8px;
-      background: #0d1622;
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      transition: all 0.15s ease;
-    }
-    .mode-pill:hover { border-color: var(--border-strong); color: var(--text); }
-    .mode-pill.active {
-      background: rgba(34, 211, 238, 0.14);
-      border-color: var(--cyan);
-      color: #cffafe;
+      margin-bottom: 32px;
     }
 
-    .json-console {
-      background: #060a10;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-family: var(--font-mono);
-      font-size: 0.73rem;
-      color: #a7f3d0;
-      overflow-x: auto;
-      white-space: nowrap;
-    }
-    .json-console .dim { color: #64748b; }
-    .json-console .note {
-      display: block;
-      margin-top: 5px;
-      color: #94a3b8;
-      white-space: normal;
-      font-size: 0.72rem;
-    }
-
-    /* SECTIONS */
-    section { padding: 76px 0; }
-    .section-head {
-      max-width: 720px;
-      margin-bottom: 40px;
-    }
-    .section-kicker {
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--cyan);
-      font-weight: 600;
-      margin-bottom: 10px;
-    }
-    h2 {
-      font-size: clamp(1.8rem, 3.1vw, 2.55rem);
-      line-height: 1.15;
-      letter-spacing: -0.03em;
-      margin-bottom: 12px;
-    }
-    .section-desc {
-      color: var(--text-muted);
-      font-size: 1.03rem;
-    }
-
-    /* ARCHITECTURE PIPELINE */
-    .pipeline {
+    .photo-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-      position: relative;
+      grid-template-columns: 1.35fr 0.9fr 0.75fr;
+      gap: 14px;
     }
-    .pipe-step {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px 20px;
-      position: relative;
-      transition: border-color 0.2s ease, transform 0.2s ease;
-    }
-    .pipe-step:hover {
-      border-color: var(--border-strong);
-      transform: translateY(-2px);
-    }
-    .pipe-num {
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--emerald-bright);
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 6px;
-      margin-bottom: 14px;
-    }
-    .pipe-step h3 { font-size: 1.12rem; margin-bottom: 8px; }
-    .pipe-step p { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 14px; }
-    .pipe-spec {
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      color: var(--cyan);
-      padding-top: 12px;
-      border-top: 1px dashed var(--border);
-    }
-
-    /* BENTO GRID */
-    .bento {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
-    }
-    .bento-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
-    }
-    .bento-card:hover {
-      background: var(--bg-card-hover);
-      border-color: var(--border-strong);
-      transform: translateY(-2px);
-    }
-    .bento-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 11px;
-      display: grid;
-      place-items: center;
-      margin-bottom: 16px;
-      border: 1px solid;
-    }
-    .bento-icon.em { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.35); color: var(--emerald-bright); }
-    .bento-icon.cy { background: rgba(34,211,238,0.12); border-color: rgba(34,211,238,0.35); color: var(--cyan); }
-    .bento-icon.am { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.35); color: var(--amber-bright); }
-    .bento-icon.vi { background: rgba(167,139,250,0.12); border-color: rgba(167,139,250,0.35); color: var(--violet); }
-    .bento-card h3 { font-size: 1.15rem; margin-bottom: 9px; letter-spacing: -0.015em; }
-    .bento-card p { font-size: 0.92rem; color: var(--text-muted); }
-    .bento-tag {
-      margin-top: 16px;
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      color: var(--text-dim);
-      padding-top: 12px;
-      border-top: 1px solid rgba(30,45,61,0.7);
-    }
-    .bento-tag strong { color: var(--text); }
-
-    /* GALLERY */
-    .filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 24px;
-    }
-    .filter-btn {
-      padding: 8px 14px;
-      border-radius: 10px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      font-size: 0.86rem;
-      font-weight: 500;
-      transition: all 0.16s ease;
-    }
-    .filter-btn:hover { color: var(--text); border-color: var(--border-strong); }
-    .filter-btn.active {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: var(--emerald);
-      color: var(--emerald-bright);
-    }
-    .gallery-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
-    }
-    .gallery-item {
-      background: var(--bg-card);
+    figure {
+      margin: 0;
       border: 1px solid var(--border);
       border-radius: var(--radius);
       overflow: hidden;
-      cursor: pointer;
-      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      background: var(--bg-subtle);
       display: flex;
       flex-direction: column;
     }
-    .gallery-item:hover {
-      transform: translateY(-3px);
-      border-color: var(--cyan);
-      box-shadow: 0 14px 36px rgba(0,0,0,0.45);
-    }
-    .gallery-item.hidden { display: none; }
-    .gallery-thumb {
-      aspect-ratio: 16 / 9;
-      background: #091018;
+    .photo-frame {
+      height: 360px;
+      background: #141414;
       overflow: hidden;
-      position: relative;
-      border-bottom: 1px solid var(--border);
+      cursor: zoom-in;
     }
-    .gallery-thumb img {
+    .photo-frame img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transition: transform 0.35s ease;
+      transition: transform 0.25s ease;
     }
-    .gallery-item:hover .gallery-thumb img { transform: scale(1.03); }
-    .zoom-hint {
-      position: absolute;
-      right: 10px;
-      bottom: 10px;
-      background: rgba(8, 13, 19, 0.85);
-      border: 1px solid var(--border-strong);
-      color: var(--text);
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      padding: 4px 8px;
-      border-radius: 7px;
-      backdrop-filter: blur(6px);
+    .photo-frame.contain img {
+      object-fit: contain;
     }
-    .gallery-meta { padding: 15px 16px; }
-    .gallery-cat {
+    .photo-frame:hover img { transform: scale(1.02); }
+    figcaption {
+      padding: 11px 14px;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border-muted);
+      line-height: 1.45;
+    }
+    figcaption strong { color: var(--text); font-weight: 600; }
+
+    /* SECTIONS */
+    section {
+      padding: 36px 0;
+      border-top: 1px solid var(--border-muted);
+    }
+    h2 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      margin-bottom: 16px;
+    }
+    .section-note {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      margin-top: -8px;
+      margin-bottom: 18px;
+    }
+
+    /* ARCHITECTURE */
+    .arch-flow {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .arch-node {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 15px;
+      background: var(--bg-subtle);
+    }
+    .arch-step {
       font-family: var(--font-mono);
-      font-size: 0.7rem;
+      font-size: 0.72rem;
+      color: var(--text-muted);
       text-transform: uppercase;
-      letter-spacing: 0.07em;
-      color: var(--cyan);
+      letter-spacing: 0.04em;
       margin-bottom: 5px;
     }
-    .gallery-meta h3 { font-size: 1rem; margin-bottom: 5px; }
-    .gallery-meta p { font-size: 0.85rem; color: var(--text-muted); }
-
-    /* POWER CALCULATOR */
-    .power-panel {
-      background: linear-gradient(160deg, #101a26 0%, #0c141d 100%);
-      border: 1px solid var(--border-strong);
-      border-radius: 20px;
-      padding: 28px;
-      display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 28px;
-      align-items: center;
+    .arch-node h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 5px;
     }
-    .bat-options {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 18px;
-    }
-    .bat-btn {
-      text-align: left;
-      padding: 14px;
-      border-radius: 12px;
-      background: #0a111a;
-      border: 1px solid var(--border);
-      color: var(--text);
-      transition: all 0.16s ease;
-    }
-    .bat-btn:hover { border-color: var(--border-strong); }
-    .bat-btn.active {
-      background: rgba(16, 185, 129, 0.12);
-      border-color: var(--emerald);
-      box-shadow: inset 0 0 0 1px rgba(16,185,129,0.25);
-    }
-    .bat-btn .b-name { font-weight: 700; font-size: 0.94rem; }
-    .bat-btn .b-spec { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); margin-top: 3px; }
-
-    .mod-toggle {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      background: #0a111a;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px 15px;
-    }
-    .mod-toggle label { font-size: 0.88rem; color: var(--text-muted); }
-    .mod-toggle strong { color: var(--text); display: block; font-size: 0.92rem; }
-    .switch {
-      position: relative;
-      width: 48px;
-      height: 26px;
-      flex-shrink: 0;
-    }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .slider-sw {
-      position: absolute;
-      inset: 0;
-      background: #1e2d3d;
-      border-radius: 999px;
-      transition: 0.2s;
-      cursor: pointer;
-    }
-    .slider-sw:before {
-      content: "";
-      position: absolute;
-      width: 20px;
-      height: 20px;
-      left: 3px;
-      top: 3px;
-      border-radius: 50%;
-      background: #f8fafc;
-      transition: 0.2s;
-    }
-    .switch input:checked + .slider-sw { background: var(--emerald); }
-    .switch input:checked + .slider-sw:before { transform: translateX(22px); }
-
-    .power-readout {
-      background: #070d14;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-    }
-    .autonomy-big {
-      font-family: var(--font-mono);
-      font-size: clamp(2rem, 3.2vw, 2.7rem);
-      font-weight: 700;
-      color: var(--emerald-bright);
-      line-height: 1.1;
-    }
-    .autonomy-sub {
-      font-size: 0.9rem;
+    .arch-node p {
+      font-size: 0.83rem;
       color: var(--text-muted);
-      margin-top: 6px;
-      margin-bottom: 18px;
+      line-height: 1.45;
     }
-    .power-bars { display: flex; flex-direction: column; gap: 11px; }
-    .p-row-head {
+
+    /* FUNDAMENTALS GRID */
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px 24px;
+    }
+    .feat {
+      padding: 2px 0;
+    }
+    .feat h3 {
+      font-size: 0.96rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .feat p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    /* SPECS TABLE */
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.89rem;
+    }
+    .spec-table th,
+    .spec-table td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-muted);
+      vertical-align: top;
+    }
+    .spec-table th {
+      width: 240px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--bg-subtle);
+    }
+    .spec-table td { color: var(--text-muted); }
+    .spec-table td strong { color: var(--text); font-weight: 600; }
+
+    /* CODE BLOCK */
+    .code-wrap {
+      position: relative;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .code-bar {
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border-muted);
       font-family: var(--font-mono);
       font-size: 0.76rem;
       color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-    .p-track {
-      height: 7px;
-      background: #152130;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .p-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.35s ease;
-    }
-    .power-note {
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px dashed var(--border);
-      font-size: 0.84rem;
-      color: var(--text-muted);
-    }
-
-    /* QUICK START CODE TABS */
-    .code-shell {
-      background: #0a1018;
-      border: 1px solid var(--border-strong);
-      border-radius: 18px;
-      overflow: hidden;
-      box-shadow: var(--shadow-lg);
-    }
-    .code-tabs {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 12px 16px;
-      background: #0f1824;
-      border-bottom: 1px solid var(--border);
-    }
-    .tab-group { display: flex; flex-wrap: wrap; gap: 6px; }
-    .code-tab {
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      padding: 7px 13px;
-      border-radius: 8px;
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--text-muted);
-    }
-    .code-tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
-    .code-tab.active {
-      background: rgba(34, 211, 238, 0.12);
-      border-color: rgba(34, 211, 238, 0.4);
-      color: var(--cyan);
     }
     .copy-btn {
       font-family: var(--font-mono);
-      font-size: 0.78rem;
-      padding: 7px 13px;
-      border-radius: 8px;
-      background: #172434;
-      border: 1px solid var(--border-strong);
+      font-size: 0.74rem;
       color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 9px;
+      cursor: pointer;
     }
-    .copy-btn:hover { background: #1e2f44; }
-    .code-pane { display: none; padding: 22px; overflow-x: auto; }
-    .code-pane.active { display: block; }
-    .code-pane pre {
+    .copy-btn:hover { background: var(--bg-subtle); }
+    pre {
+      padding: 14px 16px;
+      overflow-x: auto;
       font-family: var(--font-mono);
-      font-size: 0.86rem;
-      line-height: 1.65;
-      color: #e2e8f0;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--code-text);
     }
-    .tok-c { color: #64748b; }
-    .tok-k { color: #38bdf8; }
-    .tok-s { color: #6ee7b7; }
-    .tok-n { color: #fbbf24; }
+    .c-dim { color: var(--text-muted); }
 
-    /* HARDWARE / 3D PRINT STACK */
-    .hw-grid {
+    /* SCHEMATICS STRIP */
+    .diag-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 18px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
     }
-    .hw-card {
-      background: var(--bg-card);
+    .diag-card {
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 24px;
-    }
-    .hw-card h3 { font-size: 1.18rem; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
-    .hw-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
-    .hw-list li {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 14px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid rgba(30,45,61,0.65);
-      font-size: 0.9rem;
-    }
-    .hw-list li:last-child { border-bottom: none; padding-bottom: 0; }
-    .hw-list .hw-item { color: var(--text); font-weight: 500; }
-    .hw-list .hw-spec { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); text-align: right; }
-
-    /* CTA BANNER */
-    .cta-banner {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(34, 211, 238, 0.1));
-      border: 1px solid rgba(52, 211, 153, 0.35);
-      border-radius: 22px;
-      padding: 44px 36px;
-      text-align: center;
-      position: relative;
       overflow: hidden;
+      background: var(--bg-subtle);
+      cursor: zoom-in;
     }
-    .cta-banner h2 { margin-bottom: 12px; }
-    .cta-banner p { color: var(--text-muted); max-width: 620px; margin: 0 auto 26px; font-size: 1.04rem; }
-    .cta-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+    .diag-card img {
+      aspect-ratio: 16 / 10;
+      width: 100%;
+      object-fit: cover;
+      border-bottom: 1px solid var(--border-muted);
+    }
+    .diag-card p {
+      padding: 8px 10px;
+      font-size: 0.79rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
 
     /* FOOTER */
     footer {
-      border-top: 1px solid var(--border);
-      padding: 36px 0 48px;
-      margin-top: 40px;
-      color: var(--text-dim);
-      font-size: 0.88rem;
+      border-top: 1px solid var(--border-muted);
+      padding: 28px 0 40px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
     }
-    .footer-inner {
+    .footer-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
       gap: 16px;
     }
-    .footer-links { display: flex; flex-wrap: wrap; gap: 20px; }
+    .footer-links a { color: var(--text-muted); }
     .footer-links a:hover { color: var(--text); }
 
-    /* LIGHTBOX */
-    .lightbox {
+    /* SIMPLE LIGHTBOX */
+    .lb {
       position: fixed;
       inset: 0;
-      z-index: 999;
-      background: rgba(4, 8, 13, 0.92);
-      backdrop-filter: blur(10px);
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.86);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 24px;
+      cursor: zoom-out;
     }
-    .lightbox.open { display: flex; }
-    .lb-inner {
-      max-width: 1120px;
-      width: 100%;
-      background: #0c141e;
-      border: 1px solid var(--border-strong);
-      border-radius: 18px;
-      overflow: hidden;
-      box-shadow: var(--shadow-lg);
-    }
-    .lb-top {
+    .lb.open { display: flex; }
+    .lb-box {
+      max-width: 1100px;
+      max-height: 90vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border);
-      gap: 12px;
+      gap: 10px;
+      cursor: default;
     }
-    .lb-title { font-weight: 600; font-size: 0.98rem; }
-    .lb-controls { display: flex; gap: 8px; }
-    .lb-btn {
-      background: #152232;
-      border: 1px solid var(--border-strong);
-      color: var(--text);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-family: var(--font-mono);
-      font-size: 0.82rem;
+    .lb-box img {
+      max-height: 82vh;
+      max-width: 100%;
+      border-radius: 6px;
+      background: #000;
     }
-    .lb-btn:hover { background: #1e3147; }
-    .lb-img-wrap {
-      background: #060a0f;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      max-height: 76vh;
-      overflow: auto;
-    }
-    .lb-img-wrap img { max-height: 76vh; width: auto; object-fit: contain; }
     .lb-cap {
-      padding: 12px 18px;
-      font-size: 0.88rem;
-      color: var(--text-muted);
-      border-top: 1px solid var(--border);
+      color: #d0d7de;
+      font-size: 0.86rem;
+      text-align: center;
     }
 
-    /* RESPONSIVE */
-    @media (max-width: 1024px) {
-      .hero-grid, .power-panel { grid-template-columns: 1fr; }
-      .pipeline { grid-template-columns: repeat(2, 1fr); }
-      .bento, .gallery-grid { grid-template-columns: repeat(2, 1fr); }
+    @media (max-width: 820px) {
+      .photo-grid, .feat-grid { grid-template-columns: 1fr; }
+      .photo-frame { height: 300px; }
+      .arch-flow, .diag-grid { grid-template-columns: repeat(2, 1fr); }
+      .spec-table th { width: 150px; }
     }
-    @media (max-width: 720px) {
-      .nav-links { display: none; }
-      .kpi-strip { grid-template-columns: repeat(2, 1fr); }
-      .sim-stage, .pipeline, .bento, .gallery-grid, .hw-grid, .bat-options { grid-template-columns: 1fr; }
-      .hero { padding: 38px 0 48px; }
-      section { padding: 54px 0; }
-      .cta-banner { padding: 32px 20px; }
+    @media (max-width: 560px) {
+      .nav-links a:not(.repo-link) { display: none; }
+      .arch-flow, .diag-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
 
-  <!-- NAVIGATION -->
-  <header class="nav">
-    <div class="container nav-inner">
-      <a href="#" class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M5 12.55a11 11 0 0 1 14.08 0" />
-            <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
-            <circle cx="12" cy="19.5" r="1.5" fill="#22d3ee" stroke="none" />
-            <path d="M2 8.82a15 15 0 0 1 20 0" opacity="0.45" />
-          </svg>
-        </span>
-        <span>Poo<span class="accent">Ping</span></span>
-      </a>
-
+  <header>
+    <div class="wrap nav">
+      <div class="nav-left">
+        <a href="#" class="brand">PooPing</a>
+        <span class="tag">GPL-3.0</span>
+      </div>
       <nav class="nav-links" aria-label="Primary">
         <a href="#architecture">Architecture</a>
-        <a href="#engineering">Engineering</a>
-        <a href="#blueprints">Blueprints</a>
-        <a href="#power">Power Budget</a>
-        <a href="#quickstart">Quick Start</a>
-        <a href="#hardware">3D &amp; BOM</a>
+        <a href="#fundamentals">Design</a>
+        <a href="#specs">Specs</a>
+        <a href="#deploy">Deploy</a>
+        <a class="repo-link" href="https://github.com/szysz3/poo-ping" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
-
-      <div class="nav-actions">
-        <a class="btn btn-ghost btn-sm" href="https://github.com/szysz3/poo-ping" target="_blank" rel="noopener">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
-          GitHub
-        </a>
-      </div>
     </div>
   </header>
 
-  <main>
-    <!-- HERO -->
-    <section class="hero" id="simulator">
-      <div class="container hero-grid">
-        <div>
-          <div class="eyebrow">
-            <span class="pulse-dot"></span>
-            868.125 MHz LoRa SF7 · 100 µA Sleep · -20 °C Rated
-          </div>
-          <h1>Stop lifting a <span class="grad-text">57 kg concrete lid</span> to check your tank.</h1>
-          <p class="hero-sub">
-            <strong>PooPing</strong> is a battle-tested, open-source ultrasonic septic &amp; rainwater tank telemetry system. Built with silicon-level AVR deep sleep, 4-season anti-condensation 3D-printed hardware, a hot-reloading multi-tank Docker API, and auto-generated Home Assistant dashboards.
-          </p>
-          <div class="hero-cta">
-            <a href="#quickstart" class="btn btn-primary">Deploy in 2 Minutes →</a>
-            <a href="#blueprints" class="btn btn-ghost">Inspect Blueprints</a>
-            <a href="https://github.com/szysz3/poo-ping" target="_blank" rel="noopener" class="btn btn-ghost">Source &amp; CAD ↗</a>
-          </div>
-          <div class="kpi-strip">
-            <div class="kpi">
-              <div class="kpi-val" style="color:var(--emerald-bright)">14–42 mo</div>
-              <div class="kpi-label">Single Li-Po autonomy</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-val" style="color:var(--cyan)">&gt;50 dB</div>
-              <div class="kpi-label">Verified LoRa margin</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-val" style="color:var(--amber-bright)">14 STLs</div>
-              <div class="kpi-label">0-support PETG CAD</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-val" style="color:var(--violet)">30 sec</div>
-              <div class="kpi-label">1-finger Wago swap</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- INTERACTIVE TANK & TELEMETRY SIMULATOR -->
-        <div class="sim-card" aria-label="Interactive Tank Telemetry Simulator">
-          <div class="sim-header">
-            <div class="sim-title">
-              <span class="pulse-dot"></span>
-              Interactive Telemetry Simulator
-            </div>
-            <span id="simStatusBadge" class="sim-badge ok">STATUS: OK (q=0)</span>
-          </div>
-
-          <div class="sim-stage">
-            <!-- Dynamic SVG Tank Cutaway -->
-            <div class="vault-box">
-              <svg class="vault-svg" viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive septic tank cross-section">
-                <defs>
-                  <linearGradient id="simLiquid" x1="0" y1="0" x2="0" y2="1">
-                    <stop id="liqStopTop" offset="0%" stop-color="#10b981" stop-opacity="0.7" />
-                    <stop id="liqStopBot" offset="100%" stop-color="#065f46" stop-opacity="0.95" />
-                  </linearGradient>
-                  <clipPath id="simVaultClip">
-                    <rect x="44" y="88" width="192" height="182" rx="4" />
-                  </clipPath>
-                </defs>
-
-                <!-- LoRa RF waves -->
-                <path class="rf-arc" d="M 122 24 A 22 22 0 0 1 158 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"/>
-                <path class="rf-arc r2" d="M 112 15 A 34 34 0 0 1 168 15" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/>
-                <path class="rf-arc r3" d="M 102 7 A 46 46 0 0 1 178 7" fill="none" stroke="#22d3ee" stroke-width="1.3" stroke-linecap="round"/>
-
-                <!-- Outdoor Box + Solar Shield -->
-                <rect x="108" y="30" width="64" height="6" rx="2" fill="#64748b"/>
-                <rect x="114" y="36" width="52" height="24" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
-                <rect x="122" y="43" width="22" height="10" rx="1.5" fill="#065f46" stroke="#34d399" stroke-width="0.9"/>
-                <rect x="148" y="44" width="11" height="8" rx="1.5" fill="#ea580c"/>
-
-                <!-- Concrete Lid -->
-                <rect x="16" y="60" width="248" height="18" rx="3" fill="#334155" stroke="#64748b" stroke-width="1.3"/>
-                <text x="140" y="72" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#cbd5e1">57 kg CONCRETE LID</text>
-
-                <!-- v4.1 Bolted Ring -->
-                <rect x="26" y="78" width="28" height="10" rx="2" fill="#0ea5e9" fill-opacity="0.4" stroke="#38bdf8"/>
-                <rect x="226" y="78" width="28" height="10" rx="2" fill="#0ea5e9" fill-opacity="0.4" stroke="#38bdf8"/>
-
-                <!-- Brick Walls -->
-                <rect x="24" y="88" width="20" height="182" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-                <rect x="236" y="88" width="20" height="182" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-
-                <!-- Vault Interior -->
-                <g clip-path="url(#simVaultClip)">
-                  <rect x="44" y="88" width="192" height="182" fill="#0a121b"/>
-
-                  <!-- Dynamic Liquid -->
-                  <rect id="simLiquidRect" x="44" y="190" width="192" height="90" fill="url(#simLiquid)" />
-                  <line id="simLiquidLine" x1="44" y1="190" x2="236" y2="190" stroke="#34d399" stroke-width="2.2" />
-
-                  <!-- PVC Tripod Spokes + Hub -->
-                  <rect x="44" y="94" width="192" height="5" fill="#64748b"/>
-                  <rect x="131" y="90" width="18" height="14" rx="2" fill="#94a3b8"/>
-
-                  <!-- 50mm XPS Baffle -->
-                  <rect x="50" y="109" width="180" height="16" rx="2" fill="rgba(245,158,11,0.34)" stroke="#f59e0b" stroke-width="1"/>
-                  <text x="140" y="120" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" font-weight="600" fill="#fde68a">50mm XPS THERMAL BAFFLE</text>
-                  <rect x="124" y="125" width="32" height="5" rx="1.5" fill="#cbd5e1"/>
-
-                  <!-- Vertical PVC Drop -->
-                  <rect x="137" y="104" width="6" height="40" fill="#94a3b8"/>
-
-                  <!-- v4 Proud-Horn Sensor -->
-                  <path d="M 124 142 L 156 142 L 153 151 L 127 151 Z" fill="#cbd5e1"/>
-                  <rect x="130" y="151" width="6" height="3.5" rx="1" fill="#38bdf8"/>
-                  <rect x="144" y="151" width="6" height="3.5" rx="1" fill="#38bdf8"/>
-
-                  <!-- Droplet indicator (shown in fault modes) -->
-                  <g id="simDroplet" style="display:none">
-                    <circle cx="133" cy="157" r="4" fill="#38bdf8" opacity="0.9"/>
-                    <circle cx="147" cy="157" r="4" fill="#38bdf8" opacity="0.9"/>
-                  </g>
-
-                  <!-- 40 kHz Ultrasonic Echo Waves -->
-                  <g id="simSonar">
-                    <path class="sonar-wave w1" d="M 129 160 A 14 8 0 0 0 151 160" fill="none" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round"/>
-                    <path class="sonar-wave w2" d="M 122 169 A 22 11 0 0 0 158 169" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/>
-                    <path class="sonar-wave w3" d="M 115 178 A 30 14 0 0 0 165 178" fill="none" stroke="#22d3ee" stroke-width="1.3" stroke-linecap="round"/>
-                  </g>
-
-                  <!-- Distance dimension label -->
-                  <text id="simDistText" x="140" y="258" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#ecfdf5">dist: 607 mm</text>
-                </g>
-              </svg>
-            </div>
-
-            <!-- Live Home Assistant Telemetry Panel -->
-            <div class="sim-telemetry">
-              <div class="ha-mini-gauge">
-                <div class="sm-k" style="margin-bottom:4px">Home Assistant Fill Level</div>
-                <div id="simFillPct" class="gauge-val" style="color:var(--emerald-bright)">74.2%</div>
-                <div id="simVolText" class="gauge-sub">7,420 L · 2,580 L free</div>
-                <div class="gauge-bar-track">
-                  <div id="simFillBar" class="gauge-bar-fill" style="width:74.2%; background:var(--amber)"></div>
-                </div>
-              </div>
-
-              <div class="sim-metrics">
-                <div class="sm-box">
-                  <div class="sm-k">Next Sleep</div>
-                  <div id="simSleepVal" class="sm-v" style="color:var(--cyan)">4h adaptive</div>
-                </div>
-                <div class="sm-box">
-                  <div class="sm-k">Stale Window</div>
-                  <div id="simStaleVal" class="sm-v">9.6h (2.4×)</div>
-                </div>
-                <div class="sm-box">
-                  <div class="sm-k">Battery OCV</div>
-                  <div id="simBatVal" class="sm-v" style="color:var(--emerald-bright)">4.092 V (89%)</div>
-                </div>
-                <div class="sm-box">
-                  <div class="sm-k">Sensor Health</div>
-                  <div id="simHealthVal" class="sm-v" style="color:var(--emerald-bright)">healthy</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="sim-controls">
-            <div class="slider-row">
-              <label for="fillSlider">Tank Level: <strong id="sliderLabel">74%</strong></label>
-              <input id="fillSlider" type="range" min="0" max="100" value="74" aria-label="Simulate tank fill percentage" />
-            </div>
-
-            <div class="mode-pills" role="group" aria-label="Simulate telemetry condition">
-              <button type="button" class="mode-pill active" data-mode="ok">Clean Echo (q=0)</button>
-              <button type="button" class="mode-pill" data-mode="blind">Wet Eyes (q=5)</button>
-              <button type="button" class="mode-pill" data-mode="fouling">Cobweb &lt;120mm (q=2)</button>
-              <button type="button" class="mode-pill" data-mode="lowbat">Low Battery (q=4)</button>
-            </div>
-
-            <div class="json-console" id="simJson">
-              <span class="dim">RX ←</span> {"id":"septic","d":610,"v":4.092,"t":14,"s":3,"q":0,"n":4,"c":412,"rssi":-71.0,"snr":9.5}
-              <span class="note" id="simNote">70–83% fill escalates sleep from 8h → 4h automatically while keeping sleep current ~100 µA.</span>
-            </div>
-          </div>
-        </div>
+  <main class="wrap">
+    <!-- INTRO + REAL HARDWARE PHOTOS -->
+    <div class="intro">
+      <h1>PooPing</h1>
+      <p class="lead">
+        Autonomous <code>868.125 MHz</code> LoRa ultrasonic tank level monitor for septic and rainwater tanks. Designed for sub-zero outdoor operation, condensing chimneys, multi-year Li-Po runtime, and local Home Assistant integration via Docker.
+      </p>
+      <div class="meta-links">
+        <a href="https://github.com/szysz3/poo-ping" target="_blank" rel="noopener">Source Repository ↗</a>
+        <a href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md" target="_blank" rel="noopener">Hardware Bring-Up Guide (DEV_SETUP.md) ↗</a>
+        <a href="https://github.com/szysz3/poo-ping/blob/main/README.md" target="_blank" rel="noopener">Full Technical Reference ↗</a>
+        <a href="https://github.com/szysz3/poo-ping/blob/main/LICENSE" target="_blank" rel="noopener">GNU GPL-3.0 ↗</a>
       </div>
-    </section>
 
-    <!-- ARCHITECTURE PIPELINE -->
+      <div class="photo-grid">
+        <figure>
+          <div class="photo-frame zoomable" data-src="images/build_enclosure_electronics.jpg" data-cap="Outdoor node electronics: Adafruit Feather 32u4 RFM95 (82 mm λ/4 wire antenna), Pololu 2810 MOSFET load switch, 3× flat Wago 221-413 quick-disconnects, M3 heat-set inserts, and IP68 M12 cable gland.">
+            <img src="images/build_enclosure_electronics.jpg" alt="Inside view of the 3D-printed PETG node enclosure showing Feather 32u4, Pololu 2810, and three Wago 221-413 blocks" />
+          </div>
+          <figcaption><strong>Node Electronics.</strong> Feather 32u4 RFM95, Pololu 2810 MOSFET switch, <code>DFR-15088</code> ProtoBoard, <code>3×</code> flat Wago 221-413 disconnect blocks, and IP68 M12 gland inside PETG housing.</figcaption>
+        </figure>
+
+        <figure>
+          <div class="photo-frame zoomable" data-src="images/build_full_assembly.jpg" data-cap="Complete mechanical assembly: 9-segment bolted 360° PETG rim ring, 120° Ø20 mm PVC tripod, 84 cm vertical drop pipe, bottom 4° proud-horn SEN0311 sensor head, and concrete-lid C-clamp enclosure mount.">
+            <img src="images/build_full_assembly.jpg" alt="Full assembled PooPing mechanical rig with bolted 360 degree PETG rim ring, PVC tripod, vertical drop pipe, sensor head, and lid C-clamp box" style="object-position: center 42%;" />
+          </div>
+          <figcaption><strong>Mechanical Assembly.</strong> Bolted <code>360°</code> PETG rim ring, <code>120°</code> Ø20 mm PVC tripod, <code>84 cm</code> drop pipe, bottom <code>SEN0311</code> head, and lid C-clamp.</figcaption>
+        </figure>
+
+        <figure>
+          <div class="photo-frame contain zoomable" data-src="images/ha_dashboard_card.jpg" data-cap="Live Home Assistant Lovelace card showing fill percentage gauge, volumes, distance, battery OCV, LoRa RSSI, sub-zero box temperature (-2.0 °C), and health alerts.">
+            <img src="images/ha_dashboard_card.jpg" alt="Live Home Assistant dashboard card showing 51.1 percent septic tank level, volume, battery voltage, LoRa RSSI, and health status" />
+          </div>
+          <figcaption><strong>Home Assistant Card.</strong> Auto-generated REST entities: gauge, volumes, distance, battery OCV, RSSI, box temp (<code>-2.0 °C</code>), and alert states.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <!-- ARCHITECTURE -->
     <section id="architecture">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">End-to-End Architecture</div>
-          <h2>From subterranean ultrasonic echo to Home Assistant push alert.</h2>
-          <p class="section-desc">No cloud lock-in, no Wi-Fi range struggles in concrete vaults, and no Raspberry Pi needed. One indoor USB-C gateway serves an entire yard of tanks.</p>
+      <h2>System Architecture</h2>
+      <div class="arch-flow">
+        <div class="arch-node">
+          <div class="arch-step">1. Tank Node</div>
+          <h3>Feather 32u4 + SEN0311</h3>
+          <p>Reads 16× oversampled OCV, powers IP67 ultrasonic sensor via Pololu 2810 MOSFET, computes 3-frame median, shuts down peripherals.</p>
         </div>
-
-        <div class="pipeline">
-          <article class="pipe-step">
-            <span class="pipe-num">01 · TANK NODE</span>
-            <h3>Feather 32u4 + SEN0311</h3>
-            <p>Wakes on AVR WDT, takes 16× oversampled OCV before load, powers the IP67 ultrasonic sensor via a Pololu 2810 MOSFET switch, computes a 3-frame median, and cuts power cleanly.</p>
-            <div class="pipe-spec">~100 µA sleep · 8h → 4h → 2h</div>
-          </article>
-
-          <article class="pipe-step">
-            <span class="pipe-num">02 · RF LINK</span>
-            <h3>868.125 MHz LoRa SF7</h3>
-            <p>110 ms air-time cuts winter Li-Po TX voltage sag 3× vs SF9 while retaining &gt;50 dB link margin through brick walls and concrete lids.</p>
-            <div class="pipe-spec">14 dBm · -71 dBm verified RSSI</div>
-          </article>
-
-          <article class="pipe-step">
-            <span class="pipe-num">03 · USB GATEWAY</span>
-            <h3>Heltec WiFi LoRa 32 V3</h3>
-            <p>SX1262 receiver with auto-dimming 0.96" OLED status display, defensive RX watchdog, and clean 9600-baud JSON streaming over USB-C.</p>
-            <div class="pipe-spec">RadioLib v8 · Hot-plug resilient</div>
-          </article>
-
-          <article class="pipe-step">
-            <span class="pipe-num">04 · API &amp; HA</span>
-            <h3>FastAPI + Home Assistant</h3>
-            <p>Docker Compose backend with hot-reloading <code>tanks.json</code>, spike filtering, OLS <code>mV/day</code> battery diagnostics, and 1-URL auto-generated Home Assistant YAML.</p>
-            <div class="pipe-spec">11 sensors · 4 binary alerts</div>
-          </article>
+        <div class="arch-node">
+          <div class="arch-step">2. RF Link</div>
+          <h3>868.125 MHz LoRa SF7</h3>
+          <p>BW 125 kHz, CR 4/5, SyncWord <code>0x12</code>, <code>14 dBm</code> TX (~110 ms ToA). Verified <code>-71 dBm</code> RSSI (&gt;50 dB margin).</p>
+        </div>
+        <div class="arch-node">
+          <div class="arch-step">3. USB-C Gateway</div>
+          <h3>Heltec WiFi LoRa 32 V3</h3>
+          <p>ESP32-S3 + SX1262 receiver with auto-dimming OLED and RX watchdog. Streams newline-delimited JSON at <code>9600 8N1</code>.</p>
+        </div>
+        <div class="arch-node">
+          <div class="arch-step">4. Host &amp; HA</div>
+          <h3>FastAPI → Home Assistant</h3>
+          <p>Hot-reloading multi-tank <code>tanks.json</code>, spike filter, OLS <code>mV/day</code> battery slope, and auto-generated HA REST YAML.</p>
         </div>
       </div>
     </section>
 
-    <!-- ENGINEERING HIGHLIGHTS -->
-    <section id="engineering">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Field-Hardened Engineering</div>
-          <h2>Solved every failure mode real winter septic vaults throw at DIY sensors.</h2>
-          <p class="section-desc">Every iteration from v1 through v4.1 came from real sub-zero deployments, multimeter fault hunts, and condensation diagnostics.</p>
+    <!-- CORE FUNDAMENTALS -->
+    <section id="fundamentals">
+      <h2>Core Engineering Fundamentals</h2>
+      <div class="feat-grid">
+        <div class="feat">
+          <h3>Low-Quiescent AVR Deep Sleep (~100 µA)</h3>
+          <p><code>VBUS</code>-gated USB/PLL/regulator shutdown on battery boot, disabled Schmitt triggers on mid-rail <code>A9</code>, clamped <code>RFM95_RST</code>, and adaptive <code>8h → 4h → 2h</code> WDT sleep with cold-aware <code>3.32 V</code> hibernation below 0 °C.</p>
         </div>
-
-        <div class="bento">
-          <article class="bento-card">
-            <div>
-              <div class="bento-icon em" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-              </div>
-              <h3>Silicon-Level 100 µA Deep Sleep</h3>
-              <p><code>VBUS</code>-gated USB/PLL/regulator shutdown, <code>DIDR</code> Schmitt trigger disables on mid-rail <code>A9/VBAT</code>, clamped <code>RFM95_RST</code>, and cold-aware <code>3.32 V</code> hibernation below 0 °C to avoid false winter ESR cutoffs.</p>
-            </div>
-            <div class="bento-tag"><strong>Verified:</strong> 0.000 V overnight drop at -4 °C · OLS <code>mV/day</code> leak detector</div>
-          </article>
-
-          <article class="bento-card">
-            <div>
-              <div class="bento-icon cy" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/></svg>
-              </div>
-              <h3>Smart Fault Isolation (<code>q=5 acoustic_blind</code>)</h3>
-              <p>Valid-checksum <code>0x0000</code> UART frames prove power, cable, and sensor MCU are alive—isolating wet/frosted piezo eyes from broken wiring (<code>q=3</code>) while preserving the last good fill level.</p>
-            </div>
-            <div class="bento-tag"><strong>Zero false 100% alarms:</strong> rejects &lt;120 mm droplets &amp; confirms spikes across 2 wakes</div>
-          </article>
-
-          <article class="bento-card">
-            <div>
-              <div class="bento-icon am" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-              </div>
-              <h3>Anti-Capillary v4 Proud-Horn Cup</h3>
-              <p>Dropping the base to <code>5.2 mm</code> pushes the aluminum transducers <code>1.2 mm</code> proud with <code>45°</code> bevels and a <code>+3.2 mm</code> drip-breaker eave—eliminating the capillary ring that pinned condensation droplets.</p>
-            </div>
-            <div class="bento-tag"><strong>15-min swap:</strong> ~25 g PETG, 0 supports, reuses <code>2× M5×25</code> bolts</div>
-          </article>
-
-          <article class="bento-card">
-            <div>
-              <div class="bento-icon am" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
-              </div>
-              <h3>Isothermal 50 mm XPS Thermal Baffle</h3>
-              <p>A two-cut <code>Ø560 × 50 mm</code> closed-cell XPS disc held by a single <code>Ø96 mm</code> PETG pipe collar cuts concrete-lid heat loss by ~90%, keeping the sensor vault warm (+10 to +16 °C) year-round.</p>
-            </div>
-            <div class="bento-tag"><strong>Drop-proof:</strong> physically trapped on the vertical PVC drop pipe</div>
-          </article>
-
-          <article class="bento-card">
-            <div>
-              <div class="bento-icon cy" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
-              </div>
-              <h3>v4.1 Regulated 360° Bolted Rim Ring</h3>
-              <p>Nine <code>40°</code> PETG arcs bolt into one rigid <code>Ø680 mm</code> wheel with an undersized <code>Ø560 mm</code> skirt and <code>3× M5×35</code> radial brick-centering bolts—locking effortlessly into lumpy <code>56.5–62 cm</code> chimneys.</p>
-            </div>
-            <div class="bento-tag"><strong>Lid slides freely:</strong> unbroken <code>0°</code> C-clamp gate · zero zip-ties</div>
-          </article>
-
-          <article class="bento-card">
-            <div>
-              <div class="bento-icon vi" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
-              </div>
-              <h3>30-Second Flat Wago Field Disconnect</h3>
-              <p>Inline Feather + Pololu on a <code>Plastik 70</code>-coated <code>DFR-15088</code> ProtoBoard frees the deck for <code>3×</code> flat <code>Wago 221-413</code> blocks with all levers facing up. Flip 3 levers and take the box indoors to charge.</p>
-            </div>
-            <div class="bento-tag"><strong>Zero re-wiring:</strong> sensor &amp; Cat5e cable stay sealed in the chimney</div>
-          </article>
+        <div class="feat">
+          <h3>Acoustic Fault Isolation (<code>q=0..5</code>)</h3>
+          <p>3-frame median and spread check reject <code>&lt;120 mm</code> close fouling (<code>q=2</code>) and distinguish wet/frosted piezo eyes (<code>q=5</code> valid <code>0x0000</code> UART frames) from cable or power failures (<code>q=3</code> timeout) without faking 100% full readings.</p>
+        </div>
+        <div class="feat">
+          <h3>Condensation-Resistant v4 Hardware</h3>
+          <p>A <code>50 mm</code> closed-cell XPS disc held by a single pipe collar thermally isolates the chimney vault from the cold concrete lid, paired with a v4 proud-horn cup (<code>1.2 mm</code> protruding piezo tips, <code>45°</code> bevels, <code>+3.2 mm</code> drip eave).</p>
+        </div>
+        <div class="feat">
+          <h3>Multi-Tank API &amp; Zero-Restart Calibration</h3>
+          <p>One gateway serves multiple nodes (e.g. <code>septic</code>, <code>rainwater</code>). Editing <code>tanks.json</code> hot-reloads calibration immediately, and <code>GET /api/homeassistant/package</code> outputs ready-to-use YAML for all configured tanks.</p>
         </div>
       </div>
     </section>
 
-    <!-- ENGINEERING BLUEPRINTS GALLERY -->
-    <section id="blueprints">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Engineering Blueprints &amp; Cutaways</div>
-          <h2>Inspect every millimeter before you print or solder.</h2>
-          <p class="section-desc">Click any diagram for full-resolution inspection. Every clearance, wire coordinate, and print orientation is documented to 1:1 scale.</p>
-        </div>
-
-        <div class="filter-bar" role="tablist" aria-label="Filter blueprints">
-          <button type="button" class="filter-btn active" data-filter="all">All Diagrams (9)</button>
-          <button type="button" class="filter-btn" data-filter="thermal">4-Season Chimney &amp; Cup</button>
-          <button type="button" class="filter-btn" data-filter="ring">Bolted Ring v4.1</button>
-          <button type="button" class="filter-btn" data-filter="electronics">PCB, Wago &amp; Firmware</button>
-        </div>
-
-        <div class="gallery-grid" id="galleryGrid">
-          <article class="gallery-item" data-cat="thermal" data-src="images/01_chimney_before_after.jpg" data-title="Before vs. After: 4-Season Chimney Hardening" data-desc="Eliminates cold concrete-lid rainout with the v4 bolted wind-seal ring, 50 mm XPS isothermal baffle, proud-horn sensor cup, and conformal-coated ProtoBoard.">
-            <div class="gallery-thumb">
-              <img src="images/01_chimney_before_after.jpg" alt="4-Season Chimney Architecture Before and After" loading="lazy" />
-              <span class="zoom-hint">Inspect ↗</span>
-            </div>
-            <div class="gallery-meta">
-              <div class="gallery-cat">4-Season Thermal</div>
-              <h3>Chimney Hardening: Before &amp; After</h3>
-              <p>How ~90% lid heat-loss reduction creates a dry top pocket and warm isothermal vault.</p>
-            </div>
-          </article>
-
-          <article class="gallery-item" data-cat="thermal" data-src="images/02_sensor_cup_v4.jpg" data-title="v3 Capillary Trap vs. v4 Proud-Horn Sensor Cup" data-desc="5.2 mm base pushes aluminum transducers 1.2 mm proud with 45° self-draining chamfers and a +3.2 mm drip-breaker eave—zero capillary ring.">
-            <div class="gallery-thumb">
-              <img src="images/02_sensor_cup_v4.jpg" alt="Old v3 vs New v4 Sensor Cup Cross-Section" loading="lazy" />
-              <span class="zoom-hint">Inspect ↗</span>
-            </div>
-            <div class="gallery-meta">
-              <div class="gallery-cat">Acoustics &amp; CAD</div>
-              <h3>Anti-Capillary v4 Proud-Horn Cup</h3>
-              <p>Eliminates the 0.425 mm trench that trapped droplets across the 40 kHz piezo face.</p>
-            </div>
-          </article>
-
-          <article class="gallery-item" data-cat="electronics" data-src="images/03_top_box_electronics_and_firmware.jpg" data-title="-20 °C Top-Box Hardening &amp; Firmware State Machine" data-desc="Cold-aware 3.32 V hibernate cutoff, 8 s hardware WDT, q=5 acoustic_blind isolation, and optional X7R MLCC buffer caps.">
-            <div class="gallery-thumb">
-              <img src="images/03_top_box_electronics_and_firmware.jpg" alt="Top-Box Electronics and Firmware Resilience Flowchart" loading="lazy" />
-              <span class="zoom-hint">Inspect ↗</span>
-            </div>
-            <div class="gallery-meta">
-              <div class="gallery-cat">Firmware &amp; Power</div>
-              <h3>-20 °C Hardware &amp; Firmware Flow</h3>
-              <p>Watchdog protection, cold-aware Li-Po cutoff, and automatic 2h misty-night retry logic.</p>
-            </div>
-          </article>
-
-          <article class="gallery-item" data-cat="thermal" data-src="images/04_xps_baffle_detail.jpg" data-title="Pipe-Held 50 mm XPS Baffle &amp; Cutting Template" data-desc="Simple 5-minute utility-knife Ø555–560 mm closed-cell XPS disc supported by one Ø96 mm PETG flange—no glue, no zip-ties.">
-            <div class="gallery-thumb">
-              <img src="images/04_xps_baffle_detail.jpg" alt="XPS Thermal Baffle Cutaway and Cutting Template" loading="lazy" />
-              <span class="zoom-hint">Inspect ↗</span>
-            </div>
-            <div class="gallery-meta">
-              <div class="gallery-cat">4-Season Thermal</div>
-              <h3>Drop-Proof 50 mm XPS Baffle</h3>
-              <p>Wrist-deep installation with 10 mm radial clearance so irregular bricks never jam.</p>
-            </div>
-          </article>
-
-          <article class="gallery-item" data-cat="ring" data-src="images/05_bolted_ring_assembly.jpg" data-title="1-Piece Bolted 360° Ring &amp; 0° C-Clamp Gate" data-desc="Nine 40° bolted PETG arcs with integrated 120° tripod saddles and an unbroken 45°-arched bridge under the 46 mm C-clamp gate.">
-            <div class="gallery-thumb">
-              <img src="images/05_bolted_ring_assembly.jpg" alt="1-Piece Bolted 360 Degree Ring and C-Clamp Gate" loading="lazy" />
-              <span class="zoom-hint">Inspect ↗</span>
-            </div>
-            <div class="gallery-meta">
-              <div class="gallery-cat">Bolted Ring v4.1</div>
-              <h3>360° Bolted Ring &amp; C-Clamp Gate</h3>
-              <p>57 kg concrete lid slides off freely without snagging or rotating the chimney ring.</p>
-            </div>
-          </article>
-
-          <article class="gallery-item" data-cat="ring" data-src="images/06_ring_centering_mechanics.jpg" data-title="v4.1 Irregular-Brick 3-Point Centering Mechanics" data-desc="Three top-dropped trapped M5 hex nuts let M5×35 jacking screws adjust 0–25 mm radially to center inside 56.5–62 cm uneven brick chimneys.">
-            <div class="gallery-thumb">
-              <img src="images/06_ring_centering_mechanics.jpg" alt="v4.1 Ring Centering and Irregular-Brick Alignment" loading="lazy" />
-              <span class="zoom-hint">Inspect ↗</span>
-            </div>
-            <div class="gallery-meta">
-              <div class="gallery-cat">Bolted Ring v4.1</div>
-              <h3>3-Point Irregular-Brick Regulation</h3>
-              <p>Zero-support trapped nut slots handle oval, D-shaped, or uneven brick walls.</p>
-            </div>
-          </article>
-
-          <article class="gallery-item" data-cat="electronics" data-src="images/07_dfr15088_soldering_map.png" data-title="DFR-15088 1:1 ProtoBoard Soldering &amp; Netlist Map" data-desc="Top component placement and mirrored bottom solder view with 5 planar point-to-point nets and zero wire crossings.">
-            <div class="gallery-thumb">
-              <img src="images/07_dfr15088_soldering_map.png" alt="DFR-15088 1:1 Top and Bottom Soldering Map" loading="lazy" />
-              <span class="zoom-hint">Inspect ↗</span>
-            </div>
-            <div class="gallery-meta">
-              <div class="gallery-cat">Electronics</div>
-              <h3>1:1 ProtoBoard Soldering Map</h3>
-              <p>Exact hole coordinates (Cols A–T × Rows 1–27) with 5 zero-crossing underside nets.</p>
-            </div>
-          </article>
-
-          <article class="gallery-item" data-cat="electronics" data-src="images/08_wago_enclosure_wiring.png" data-title="1:1 Enclosure Millimeter Budget &amp; Flat Wago 221-413 Layout" data-desc="Three side-by-side flat 3-pin Wago 221-413 blocks with empty center Port 2 safety buffer and 22 mm → 11 mm hairpin-folded 24 AWG Cat5e tips.">
-            <div class="gallery-thumb">
-              <img src="images/08_wago_enclosure_wiring.png" alt="True 1:1 Enclosure Layout with 3 Flat Wago 221-413 Blocks" loading="lazy" />
-              <span class="zoom-hint">Inspect ↗</span>
-            </div>
-            <div class="gallery-meta">
-              <div class="gallery-cat">Field Service</div>
-              <h3>Flat Wago 221-413 Enclosure Map</h3>
-              <p>All 9 orange levers face straight up with 20.1 mm vertical swing clearance.</p>
-            </div>
-          </article>
-
-          <article class="gallery-item" data-cat="electronics" data-src="images/09_plastik70_and_disconnect.png" data-title="Plastik 70 Masking Map &amp; 5-Step Field Disconnect" data-desc="Exact masking zones before spraying Plastik 70 conformal coat plus the 30-second tank-side box removal procedure for indoor recharging.">
-            <div class="gallery-thumb">
-              <img src="images/09_plastik70_and_disconnect.png" alt="Plastik 70 Conformal Coating Masking Map and Field Disconnect Workflow" loading="lazy" />
-              <span class="zoom-hint">Inspect ↗</span>
-            </div>
-            <div class="gallery-meta">
-              <div class="gallery-cat">Field Service</div>
-              <h3>Plastik 70 Masking &amp; 30s Removal</h3>
-              <p>99% IPA flux scrub hygiene and 1-finger disconnect without pulling the tank cable.</p>
-            </div>
-          </article>
-        </div>
-      </div>
+    <!-- KEY SPECS -->
+    <section id="specs">
+      <h2>Technical Specifications</h2>
+      <table class="spec-table">
+        <tbody>
+          <tr>
+            <th>Node Hardware</th>
+            <td>Adafruit Feather 32u4 RFM95 (868 MHz), DFRobot <code>SEN0311</code> (A02YYUW IP67 UART), Pololu 2810 MOSFET switch, <code>DFR-15088</code> ProtoBoard</td>
+          </tr>
+          <tr>
+            <th>Gateway Hardware</th>
+            <td>Heltec WiFi LoRa 32 V3 (ESP32-S3 + SX1262 + 0.96″ OLED) over USB-C, RadioLib v8</td>
+          </tr>
+          <tr>
+            <th>Sleep Current &amp; Runtime</th>
+            <td><strong>~140–200 µA</strong> stock Feather (<strong>14–22 mos</strong> on 2,500 mAh Li-Po; <strong>2.3–3.3 yrs</strong> on drop-in 5,000 mAh <code>LP105085</code>) · <strong>~69–108 µA</strong> with optional <code>BAS16</code> diode + BOD fuse mod</td>
+          </tr>
+          <tr>
+            <th>Wake Cadence &amp; Staleness</th>
+            <td>Adaptive <code>8 h</code> (&lt;70%), <code>4 h</code> (70–83%), <code>2 h</code> (≥83% / anomaly), <code>24 h</code> (&lt;3.42 V hibernate). Backend staleness scales dynamically at <code>2.4×</code> next wake interval</td>
+          </tr>
+          <tr>
+            <th>3D-Printed CAD</th>
+            <td>Parametric OpenSCAD (<code>case_v3</code>, <code>case_v4_ring</code>, <code>case_v4_upgrades</code>, <code>gateway_case</code>) — <strong>14 individual STLs</strong>, PETG, 0 supports, <code>./export_stl.sh</code></td>
+          </tr>
+          <tr>
+            <th>Backend &amp; Deployment</th>
+            <td>Python 3.12 FastAPI + <code>pyserial</code> via Docker Compose (USB hot-plug cgroup rules, no <code>privileged: true</code>) or native <code>systemd</code>. LAN-only port <code>8000</code></td>
+          </tr>
+          <tr>
+            <th>License</th>
+            <td><a href="https://github.com/szysz3/poo-ping/blob/main/LICENSE" target="_blank" rel="noopener">GNU General Public License v3.0 (GPL-3.0)</a> — copyleft across code and OpenSCAD CAD</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
 
-    <!-- INTERACTIVE POWER BUDGET CALCULATOR -->
-    <section id="power">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Interactive Power Budget</div>
-          <h2>Drop-in battery autonomy from 14 months to 4+ years.</h2>
-          <p class="section-desc">All four battery upgrades fit straight inside the exact same printed <code>case_v3.scad</code> enclosure—zero CAD modifications required.</p>
+    <!-- QUICK DEPLOY -->
+    <section id="deploy">
+      <h2>Quick Start</h2>
+      <p class="section-note">Plug the flashed Heltec V3 gateway into any Linux host via USB-C and run:</p>
+      <div class="code-wrap">
+        <div class="code-bar">
+          <span>bash</span>
+          <button type="button" class="copy-btn" id="copyBtn">Copy</button>
         </div>
-
-        <div class="power-panel">
-          <div>
-            <div class="bat-options" id="batOptions">
-              <button type="button" class="bat-btn active" data-bat="akyga">
-                <div class="b-name">Akyga 2,500 mAh Li-Po</div>
-                <div class="b-spec">Stock · Under-PCB tray · -10 °C</div>
-              </button>
-              <button type="button" class="bat-btn" data-bat="lp5000">
-                <div class="b-name">LP105085 5,000 mAh Li-Po</div>
-                <div class="b-spec">2× drop-in tray · -20 °C</div>
-              </button>
-              <button type="button" class="bat-btn" data-bat="molicel">
-                <div class="b-name">Molicel 18650 3,500 mAh</div>
-                <div class="b-spec">Above PCB + 1S PCM · -40 °C</div>
-              </button>
-              <button type="button" class="bat-btn" data-bat="er26500">
-                <div class="b-name">ER26500M 6,500 mAh</div>
-                <div class="b-spec">3.6 V Li-SOCl2 · -55 °C</div>
-              </button>
-            </div>
-
-            <div class="mod-toggle">
-              <label for="hwModSwitch">
-                <strong>Optional Hardware Low-Leak Mod</strong>
-                Swap D1 Schottky → BAS16 + 1 MΩ divider + BOD fuse off (~69–108 µA vs ~140–200 µA stock)
-              </label>
-              <label class="switch">
-                <input id="hwModSwitch" type="checkbox" />
-                <span class="slider-sw"></span>
-              </label>
-            </div>
-          </div>
-
-          <div class="power-readout">
-            <div class="sm-k">Estimated 4-Season Autonomy (to 15% Alert)</div>
-            <div id="powAutonomy" class="autonomy-big">~14–22 months</div>
-            <div id="powSummary" class="autonomy-sub">Avg draw: ~140–200 µA · Cold rating: -10 °C · Under-PCB tray (85×50×4.7 mm)</div>
-
-            <div class="power-bars">
-              <div>
-                <div class="p-row-head"><span>Regulator + Divider + PCM Floor</span><span id="pbFloorVal">~88 µA</span></div>
-                <div class="p-track"><div id="pbFloor" class="p-fill" style="width:52%; background:var(--cyan)"></div></div>
-              </div>
-              <div>
-                <div class="p-row-head"><span>Schottky D1 Reverse Leak (4-Season Avg)</span><span id="pbDiodeVal">~55 µA</span></div>
-                <div class="p-track"><div id="pbDiode" class="p-fill" style="width:32%; background:var(--amber)"></div></div>
-              </div>
-              <div>
-                <div class="p-row-head"><span>ATmega32u4 PWR_DOWN + WDT + RFM95 Sleep</span><span id="pbMcuVal">~25 µA</span></div>
-                <div class="p-track"><div id="pbMcu" class="p-fill" style="width:15%; background:var(--violet)"></div></div>
-              </div>
-              <div>
-                <div class="p-row-head"><span>Active 3-Frame Sense + SF7 LoRa TX (8h avg)</span><span id="pbActiveVal">~0.8 µA (&lt;1%)</span></div>
-                <div class="p-track"><div id="pbActive" class="p-fill" style="width:3%; background:var(--emerald-bright)"></div></div>
-              </div>
-            </div>
-
-            <div id="powNote" class="power-note">
-              Start at 100% (4.20 V) for comfortable 1+ year margin. Live backend OLS tracks <code>battery_mv_per_day</code> (&lt;3 mV/day = zero leak).
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2-MINUTE QUICK START -->
-    <section id="quickstart">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Zero-Friction Deployment</div>
-          <h2>Up and running in Home Assistant in under 2 minutes.</h2>
-          <p class="section-desc">Plug the flashed Heltec V3 gateway into any Linux host (Mini PC, Raspberry Pi, or NAS) via USB-C and spin up the container.</p>
-        </div>
-
-        <div class="code-shell">
-          <div class="code-tabs">
-            <div class="tab-group" role="tablist">
-              <button type="button" class="code-tab active" data-tab="docker">1. Docker Compose</button>
-              <button type="button" class="code-tab" data-tab="ha">2. Home Assistant</button>
-              <button type="button" class="code-tab" data-tab="tanks">3. Multi-Tank JSON</button>
-              <button type="button" class="code-tab" data-tab="stl">4. Export 14 STLs</button>
-            </div>
-            <button type="button" class="copy-btn" id="copyCodeBtn">Copy snippet</button>
-          </div>
-
-          <div class="code-pane active" data-pane="docker"><pre><span class="tok-c"># Clone repo &amp; launch USB hot-plug-safe FastAPI backend (no privileged mode needed)</span>
+        <pre id="quickCmd"><span class="c-dim"># 1. Clone and start USB hot-plug-safe Docker backend</span>
 git clone https://github.com/szysz3/poo-ping.git &amp;&amp; cd poo-ping
-
-<span class="tok-c"># Optional: pin persistent USB port so it never drifts across reboots</span>
-echo <span class="tok-s">"SERIAL_PORT=$(ls /dev/serial/by-id/*Silicon_Labs* | head -n1)"</span> &gt; .env
-
 docker compose up -d --build
 
-<span class="tok-c"># Verify live JSON telemetry</span>
-curl -s http://localhost:8000/api/pooping | python3 -m json.tool</pre></div>
+<span class="c-dim"># 2. Verify telemetry &amp; pull auto-generated Home Assistant YAML</span>
+curl -s http://localhost:8000/api/pooping | python3 -m json.tool
+curl -s http://&lt;YOUR_SERVER_IP&gt;:8000/api/homeassistant/package -o /config/packages/pooping.yaml
 
-          <div class="code-pane" data-pane="ha"><pre><span class="tok-c"># Auto-generate all 11 sensors + 4 binary alerts for EVERY tank in tanks.json</span>
-mkdir -p /config/packages
-curl -s http://&lt;YOUR_SERVER_IP&gt;:8000/api/homeassistant/package \
-  -o /config/packages/pooping.yaml
-
-<span class="tok-c"># Reload RESTful Entities (or restart HA on first rest: setup),</span>
-<span class="tok-c"># then paste homeassistant/pooping_tab_card.yaml into any Lovelace tab!</span></pre></div>
-
-          <div class="code-pane" data-pane="tanks"><pre><span class="tok-c">// Edit ./data/tanks.json anytime — hot-reloads automatically with zero restart!</span>
-{
-  <span class="tok-k">"default_tank"</span>: <span class="tok-s">"septic"</span>,
-  <span class="tok-k">"tanks"</span>: {
-    <span class="tok-k">"septic"</span>: {
-      <span class="tok-k">"name"</span>: <span class="tok-s">"PooPing Septic"</span>,
-      <span class="tok-k">"dist_empty_mm"</span>: <span class="tok-n">1720</span>,
-      <span class="tok-k">"dist_full_mm"</span>: <span class="tok-n">220</span>,
-      <span class="tok-k">"capacity_liters"</span>: <span class="tok-n">10000</span>,
-      <span class="tok-k">"rapid_fill_alert_mm"</span>: <span class="tok-n">120</span>
-    },
-    <span class="tok-k">"rainwater"</span>: {
-      <span class="tok-k">"name"</span>: <span class="tok-s">"Rainwater Tank"</span>,
-      <span class="tok-k">"dist_empty_mm"</span>: <span class="tok-n">1800</span>,
-      <span class="tok-k">"dist_full_mm"</span>: <span class="tok-n">300</span>,
-      <span class="tok-k">"capacity_liters"</span>: <span class="tok-n">5000</span>
-    }
-  }
-}</pre></div>
-
-          <div class="code-pane" data-pane="stl"><pre><span class="tok-c"># 1-command Docker OpenSCAD exporter — strictly 1 model → 1 binary STL (0 supports)</span>
-./export_stl.sh              <span class="tok-c"># All 14 production STLs (node + v4 ring + upgrades + gateway)</span>
-./export_stl.sh ring         <span class="tok-c"># Only the 4 v4.1 bolted 360° ring arc STLs</span>
-./export_stl.sh upgrades     <span class="tok-c"># Only v4 proud-horn sensor cup + Ø96 mm XPS pipe flange</span>
-./export_stl.sh gateway      <span class="tok-c"># Zero-screw snap-fit Heltec V3 desktop enclosure</span></pre></div>
-        </div>
+<span class="c-dim"># 3. Export all 14 zero-support production STLs locally</span>
+./export_stl.sh</pre>
       </div>
     </section>
 
-    <!-- HARDWARE & 3D PRINT OVERVIEW -->
-    <section id="hardware">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Open-Source Hardware &amp; Parametric CAD</div>
-          <h2>Off-the-shelf electronics + 14 zero-support PETG prints.</h2>
-          <p class="section-desc">Everything is parametric OpenSCAD—easily tweak chimney diameter, lid thickness, or sensor drop height before exporting your STLs.</p>
+    <!-- SCHEMATICS -->
+    <section id="diagrams">
+      <h2>Engineering Schematics</h2>
+      <p class="section-note">Selected cutaways and wiring maps (click to enlarge). All 9 diagrams and the 10-step bring-up procedure are in <a href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md" target="_blank" rel="noopener">DEV_SETUP.md</a>.</p>
+      <div class="diag-grid">
+        <div class="diag-card zoomable" data-src="images/01_chimney_before_after.jpg" data-cap="4-season chimney hardening: wind-seal ring, 50 mm XPS baffle, and isothermal vault.">
+          <img src="images/01_chimney_before_after.jpg" alt="4-season chimney thermal cutaway" loading="lazy" />
+          <p>Chimney thermal &amp; condensation cutaway</p>
         </div>
-
-        <div class="hw-grid">
-          <article class="hw-card">
-            <h3>Electronics Bill of Materials</h3>
-            <ul class="hw-list">
-              <li><span class="hw-item">Tank Node MCU + Radio</span><span class="hw-spec">Adafruit Feather 32u4 RFM95 (868 MHz)</span></li>
-              <li><span class="hw-item">Ultrasonic Sensor</span><span class="hw-spec">DFRobot SEN0311 (A02YYUW IP67 UART)</span></li>
-              <li><span class="hw-item">Zero-Leak Sensor Power Switch</span><span class="hw-spec">Pololu 2810 MOSFET Load Switch</span></li>
-              <li><span class="hw-item">Indoor LoRa Gateway</span><span class="hw-spec">Heltec WiFi LoRa 32 V3 (SX1262 + OLED)</span></li>
-              <li><span class="hw-item">Battery</span><span class="hw-spec">2,500–5,000 mAh 1S Li-Po / 18650</span></li>
-              <li><span class="hw-item">Board &amp; Quick-Disconnect</span><span class="hw-spec">DFR-15088 + 3× Wago 221-413 + Plastik 70</span></li>
-            </ul>
-          </article>
-
-          <article class="hw-card">
-            <h3>3D-Printed PETG Stack (0 Supports)</h3>
-            <ul class="hw-list">
-              <li><span class="hw-item">Base Enclosure &amp; Canopy (<code>case_v3.scad</code>)</span><span class="hw-spec">Enclosure, Lid, Solar Shield, C-Clamp Arm</span></li>
-              <li><span class="hw-item">120° PVC Tripod (<code>case_v3.scad</code>)</span><span class="hw-spec">3-Way Hub + Printed M12×1.5 Sensor Head</span></li>
-              <li><span class="hw-item">v4.1 Bolted 360° Rim Ring (<code>case_v4_ring.scad</code>)</span><span class="hw-spec">Saddle A, 2× Saddle B/C, Gate Arc, 5× Plain</span></li>
-              <li><span class="hw-item">v4 4-Season Upgrades (<code>case_v4_upgrades.scad</code>)</span><span class="hw-spec">Proud-Horn Cup v4 + Ø96 mm XPS Flange</span></li>
-              <li><span class="hw-item">Indoor Gateway Case (<code>gateway_case.scad</code>)</span><span class="hw-spec">Snap-fit Base + Lid (~25 g, 0 screws)</span></li>
-              <li><span class="hw-item">Recommended Print Profile</span><span class="hw-spec">White/Grey PETG · 0.20 mm · 25% Gyroid</span></li>
-            </ul>
-          </article>
+        <div class="diag-card zoomable" data-src="images/02_sensor_cup_v4.jpg" data-cap="v3 capillary trap vs. v4 proud-horn SEN0311 sensor cup cross-section.">
+          <img src="images/02_sensor_cup_v4.jpg" alt="v4 proud-horn sensor cup cross-section" loading="lazy" />
+          <p>v4 proud-horn sensor cup cross-section</p>
         </div>
-      </div>
-    </section>
-
-    <!-- FINAL CTA -->
-    <section>
-      <div class="container">
-        <div class="cta-banner">
-          <h2>Ready to wire up your own tank?</h2>
-          <p>Clone the repository for complete firmware, FastAPI Docker stack, Home Assistant dashboards, parametric OpenSCAD files, and the 10-step bring-up guide.</p>
-          <div class="cta-actions">
-            <a href="https://github.com/szysz3/poo-ping" target="_blank" rel="noopener" class="btn btn-primary">Star &amp; Clone on GitHub →</a>
-            <a href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md" target="_blank" rel="noopener" class="btn btn-ghost">Read 10-Step Bring-Up Guide</a>
-            <a href="https://github.com/szysz3/poo-ping/blob/main/README.md" target="_blank" rel="noopener" class="btn btn-ghost">Full Technical Reference</a>
-          </div>
+        <div class="diag-card zoomable" data-src="images/05_bolted_ring_assembly.jpg" data-cap="9-segment bolted 360° rim ring and 0° concrete-lid C-clamp gate geometry.">
+          <img src="images/05_bolted_ring_assembly.jpg" alt="Bolted 360 degree rim ring assembly" loading="lazy" />
+          <p>v4.1 bolted 360° ring &amp; C-clamp gate</p>
+        </div>
+        <div class="diag-card zoomable" data-src="images/07_dfr15088_soldering_map.png" data-cap="1:1 DFR-15088 top component layout and mirrored 5-net underside solder map.">
+          <img src="images/07_dfr15088_soldering_map.png" alt="DFR-15088 1:1 ProtoBoard soldering map" loading="lazy" />
+          <p>1:1 ProtoBoard &amp; Wago soldering map</p>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="container footer-inner">
-      <div><strong>PooPing</strong> — Open-source LoRa septic &amp; rainwater tank telemetry · Licensed under <a href="https://github.com/szysz3/poo-ping/blob/main/LICENSE" target="_blank" rel="noopener" style="color:var(--emerald-bright)">GPL-3.0</a>.</div>
+    <div class="wrap footer-row">
+      <div>PooPing · Released under <a href="https://github.com/szysz3/poo-ping/blob/main/LICENSE" target="_blank" rel="noopener">GNU GPL-3.0</a></div>
       <div class="footer-links">
         <a href="https://github.com/szysz3/poo-ping" target="_blank" rel="noopener">Repository</a>
-        <a href="https://github.com/szysz3/poo-ping/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0 License</a>
-        <a href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md" target="_blank" rel="noopener">DEV_SETUP.md</a>
         <a href="https://github.com/szysz3/poo-ping/tree/main/firmware" target="_blank" rel="noopener">Firmware</a>
         <a href="https://github.com/szysz3/poo-ping/tree/main/backend" target="_blank" rel="noopener">Backend</a>
         <a href="https://github.com/szysz3/poo-ping/tree/main/homeassistant" target="_blank" rel="noopener">Home Assistant</a>
+        <a href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md" target="_blank" rel="noopener">DEV_SETUP.md</a>
       </div>
     </div>
   </footer>
 
-  <!-- LIGHTBOX MODAL -->
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Blueprint Preview">
-    <div class="lb-inner">
-      <div class="lb-top">
-        <div class="lb-title" id="lbTitle">Blueprint</div>
-        <div class="lb-controls">
-          <button type="button" class="lb-btn" id="lbPrev" aria-label="Previous image">← Prev</button>
-          <button type="button" class="lb-btn" id="lbNext" aria-label="Next image">Next →</button>
-          <button type="button" class="lb-btn" id="lbClose" aria-label="Close preview">Esc ✕</button>
-        </div>
-      </div>
-      <div class="lb-img-wrap">
-        <img id="lbImg" src="" alt="" />
-      </div>
+  <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Image preview">
+    <div class="lb-box">
+      <img id="lbImg" src="" alt="" />
       <div class="lb-cap" id="lbCap"></div>
     </div>
   </div>
 
   <script>
-    // =========================================================================
-    // 1. INTERACTIVE TANK & TELEMETRY SIMULATOR
-    // =========================================================================
-    const fillSlider = document.getElementById('fillSlider');
-    const sliderLabel = document.getElementById('sliderLabel');
-    const simFillPct = document.getElementById('simFillPct');
-    const simVolText = document.getElementById('simVolText');
-    const simFillBar = document.getElementById('simFillBar');
-    const simSleepVal = document.getElementById('simSleepVal');
-    const simStaleVal = document.getElementById('simStaleVal');
-    const simBatVal = document.getElementById('simBatVal');
-    const simHealthVal = document.getElementById('simHealthVal');
-    const simStatusBadge = document.getElementById('simStatusBadge');
-    const simLiquidRect = document.getElementById('simLiquidRect');
-    const simLiquidLine = document.getElementById('simLiquidLine');
-    const liqStopTop = document.getElementById('liqStopTop');
-    const liqStopBot = document.getElementById('liqStopBot');
-    const simDistText = document.getElementById('simDistText');
-    const simDroplet = document.getElementById('simDroplet');
-    const simSonar = document.getElementById('simSonar');
-    const simJson = document.getElementById('simJson');
-    const modePills = document.querySelectorAll('.mode-pill');
-
-    let simMode = 'ok';
-
-    function updateSimulator() {
-      const pct = Number(fillSlider.value);
-      sliderLabel.textContent = `${pct}%`;
-
-      // Calibrated 1720 mm empty -> 220 mm full, 10,000 L capacity
-      const distMm = Math.round(1720 - (pct / 100) * (1720 - 220));
-      const volL = Math.round((pct / 100) * 10000);
-      const remL = 10000 - volL;
-
-      // SVG liquid geometry: y=260 (0%) to y=164 (100%)
-      const yTop = Math.round(260 - (pct / 100) * 96);
-      simLiquidRect.setAttribute('y', yTop);
-      simLiquidRect.setAttribute('height', 274 - yTop);
-      simLiquidLine.setAttribute('y1', yTop);
-      simLiquidLine.setAttribute('y2', yTop);
-
-      let color = '#34d399';
-      let topCol = '#10b981';
-      let botCol = '#065f46';
-      if (pct >= 85) {
-        color = '#fb7185'; topCol = '#f43f5e'; botCol = '#881337';
-      } else if (pct >= 70) {
-        color = '#fbbf24'; topCol = '#f59e0b'; botCol = '#78350f';
-      }
-
-      liqStopTop.setAttribute('stop-color', topCol);
-      liqStopBot.setAttribute('stop-color', botCol);
-      simLiquidLine.setAttribute('stroke', color);
-
-      simFillPct.textContent = `${pct.toFixed(1)}%`;
-      simFillPct.style.color = color;
-      simVolText.textContent = `${volL.toLocaleString()} L · ${remL.toLocaleString()} L free`;
-      simFillBar.style.width = `${pct}%`;
-      simFillBar.style.background = color;
-
-      // Adaptive sleep & packet fields
-      let nextH = pct >= 83 ? 2 : (pct >= 70 ? 4 : 8);
-      let q = 0;
-      let dField = distMm;
-      let sField = 3;
-      let vField = 4.092;
-      let batPct = 89;
-      let badgeText = pct >= 85 ? 'ALERT: ≥85% FULL (q=0)' : 'STATUS: OK (q=0)';
-      let badgeCls = pct >= 85 ? 'danger' : (pct >= 70 ? 'warn' : 'ok');
-      let healthText = 'healthy';
-      let healthCol = 'var(--emerald-bright)';
-      let note = pct >= 85
-        ? '≥85% triggers Home Assistant pump-out push alert & 2h high-frequency wakeups.'
-        : (pct >= 70
-          ? '70–83% fill escalates deep sleep from 8h → 4h automatically while staying ~100 µA.'
-          : 'Below 70% fill — node cruises in 8h deep sleep for maximum multi-year Li-Po life.');
-
-      simDroplet.style.display = 'none';
-      simSonar.style.opacity = '1';
-      simDistText.textContent = `dist: ${distMm} mm`;
-
-      if (simMode === 'blind') {
-        q = 5; dField = -3; sField = null; nextH = 2;
-        badgeText = 'ACOUSTIC_BLIND (q=5)';
-        badgeCls = 'warn';
-        healthText = 'degraded (wet)';
-        healthCol = 'var(--amber-bright)';
-        simDroplet.style.display = 'block';
-        simSonar.style.opacity = '0.25';
-        simDistText.textContent = `held: ${distMm} mm`;
-        note = 'Valid 0x0000 UART frames prove cable & sensor MCU are alive! Backend holds last good fill % and retries in 2h.';
-      } else if (simMode === 'fouling') {
-        q = 2; dField = -2; sField = null; nextH = 2;
-        badgeText = 'CLOSE_FOULING (q=2)';
-        badgeCls = 'warn';
-        healthText = 'degraded (<12cm)';
-        healthCol = 'var(--amber-bright)';
-        simDroplet.style.display = 'block';
-        simSonar.style.opacity = '0.35';
-        simDistText.textContent = `rejected <120 mm`;
-        note = 'Echo <120 mm (droplet/cobweb on eyes) is rejected so it never fakes a 100% FULL emergency alarm.';
-      } else if (simMode === 'lowbat') {
-        q = 4; dField = -1; sField = null; nextH = 24; vField = 3.395; batPct = 1;
-        badgeText = 'HIBERNATE 24h (q=4)';
-        badgeCls = 'danger';
-        healthText = 'healthy (saving)';
-        healthCol = 'var(--cyan)';
-        simSonar.style.opacity = '0.15';
-        simDistText.textContent = `held: ${distMm} mm`;
-        note = 'Resting OCV < 3.42 V (3.32 V below 0 °C) skips ultrasonic sensing and sleeps 24h to protect the Li-Po cell.';
-      }
-
-      simStatusBadge.textContent = badgeText;
-      simStatusBadge.className = `sim-badge ${badgeCls}`;
-      simSleepVal.textContent = `${nextH}h ${nextH === 24 ? 'hibernate' : 'adaptive'}`;
-      simStaleVal.textContent = `${(nextH * 2.4).toFixed(1)}h (2.4×)`;
-      simBatVal.textContent = `${vField.toFixed(3)} V (${batPct}%)`;
-      simBatVal.style.color = batPct <= 15 ? 'var(--rose)' : 'var(--emerald-bright)';
-      simHealthVal.textContent = healthText;
-      simHealthVal.style.color = healthCol;
-
-      const pkt = {
-        id: 'septic',
-        d: dField,
-        v: Number(vField.toFixed(3)),
-        t: 14,
-        s: sField,
-        q: q,
-        n: nextH,
-        c: 412,
-        rssi: -71.0,
-        snr: 9.5
-      };
-      simJson.innerHTML = `<span class="dim">RX ←</span> ${JSON.stringify(pkt)}<span class="note">${note}</span>`;
-    }
-
-    fillSlider.addEventListener('input', updateSimulator);
-    modePills.forEach(btn => {
-      btn.addEventListener('click', () => {
-        modePills.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        simMode = btn.dataset.mode;
-        updateSimulator();
-      });
-    });
-    updateSimulator();
-
-    // =========================================================================
-    // 2. GALLERY FILTER & LIGHTBOX
-    // =========================================================================
-    const filterBtns = document.querySelectorAll('.filter-btn');
-    const galleryItems = Array.from(document.querySelectorAll('.gallery-item'));
-
-    filterBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        filterBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const f = btn.dataset.filter;
-        galleryItems.forEach(item => {
-          item.classList.toggle('hidden', f !== 'all' && item.dataset.cat !== f);
-        });
-      });
-    });
-
-    const lightbox = document.getElementById('lightbox');
-    const lbImg = document.getElementById('lbImg');
-    const lbTitle = document.getElementById('lbTitle');
-    const lbCap = document.getElementById('lbCap');
-    let currentIdx = 0;
-
-    function getVisibleItems() {
-      return galleryItems.filter(el => !el.classList.contains('hidden'));
-    }
-
-    function openLightbox(item) {
-      const visible = getVisibleItems();
-      currentIdx = visible.indexOf(item);
-      renderLightbox(visible[currentIdx]);
-      lightbox.classList.add('open');
-      document.body.style.overflow = 'hidden';
-    }
-
-    function renderLightbox(item) {
-      if (!item) return;
-      lbImg.src = item.dataset.src;
-      lbImg.alt = item.dataset.title;
-      lbTitle.textContent = item.dataset.title;
-      lbCap.textContent = item.dataset.desc;
-    }
-
-    function closeLightbox() {
-      lightbox.classList.remove('open');
-      document.body.style.overflow = '';
-    }
-
-    galleryItems.forEach(item => item.addEventListener('click', () => openLightbox(item)));
-    document.getElementById('lbClose').addEventListener('click', closeLightbox);
-    document.getElementById('lbPrev').addEventListener('click', () => {
-      const visible = getVisibleItems();
-      currentIdx = (currentIdx - 1 + visible.length) % visible.length;
-      renderLightbox(visible[currentIdx]);
-    });
-    document.getElementById('lbNext').addEventListener('click', () => {
-      const visible = getVisibleItems();
-      currentIdx = (currentIdx + 1) % visible.length;
-      renderLightbox(visible[currentIdx]);
-    });
-    lightbox.addEventListener('click', (e) => {
-      if (e.target === lightbox) closeLightbox();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (!lightbox.classList.contains('open')) return;
-      if (e.key === 'Escape') closeLightbox();
-      if (e.key === 'ArrowLeft') document.getElementById('lbPrev').click();
-      if (e.key === 'ArrowRight') document.getElementById('lbNext').click();
-    });
-
-    // =========================================================================
-    // 3. INTERACTIVE POWER BUDGET CALCULATOR
-    // =========================================================================
-    const BATTERIES = {
-      akyga: {
-        name: 'Akyga AKY0156 (2,500 mAh)',
-        cold: '-10 °C',
-        fit: 'Under-PCB tray (85×50×4.7 mm)',
-        stockRange: '~14–22 months',
-        modRange: '~2.3–3.5+ years',
-        note: 'Start at 100% (4.20 V) for comfortable 1+ year margin. Live backend OLS tracks battery_mv_per_day (<3 mV/day = zero leak).'
-      },
-      lp5000: {
-        name: 'LP105085 (5,000 mAh 1S Li-Po)',
-        cold: '-10 to -20 °C',
-        fit: 'Exact under-PCB tray (85×50×10 mm)',
-        stockRange: '~2.3–3.3 years',
-        modRange: '~4.5–6.5+ years',
-        note: 'Easiest 2× plug-and-play upgrade — drops into the exact under-PCB tray with zero CAD, firmware, or charger changes.'
-      },
-      molicel: {
-        name: 'Molicel INR18650-M35A (3,500 mAh)',
-        cold: '-40 °C',
-        fit: 'Above PCB (Ø18.5×67 mm) + 1S PCM',
-        stockRange: '~1.7–2.4 years',
-        modRange: '~3.2–4.8 years',
-        note: 'Best sub-zero rechargeable cell — ~10× lower cold internal impedance prevents TX voltage sag in severe northern winters.'
-      },
-      er26500: {
-        name: 'Fanso / Saft ER26500M (6,500 mAh Li-SOCl2)',
-        cold: '-55 °C',
-        fit: 'Above PCB (Ø26.2×50 mm)',
-        stockRange: '~4.0 years',
-        modRange: '~7.0+ years',
-        note: 'Non-rechargeable industrial primary cell — requires a series 1N5819 diode (or removed MCP73831) to block USB charging.'
-      }
-    };
-
-    let selectedBat = 'akyga';
-    const hwModSwitch = document.getElementById('hwModSwitch');
-    const batBtns = document.querySelectorAll('.bat-btn');
-
-    function updatePower() {
-      const b = BATTERIES[selectedBat];
-      const mod = hwModSwitch.checked;
-      document.getElementById('powAutonomy').textContent = mod ? b.modRange : b.stockRange;
-      document.getElementById('powSummary').textContent =
-        `Avg draw: ${mod ? '~69–108 µA' : '~140–200 µA'} · Cold rating: ${b.cold} · ${b.fit}`;
-      document.getElementById('powNote').textContent = b.note;
-
-      if (mod) {
-        document.getElementById('pbFloorVal').textContent = '~63 µA';
-        document.getElementById('pbFloor').style.width = '38%';
-        document.getElementById('pbDiodeVal').textContent = '<0.1 µA (BAS16)';
-        document.getElementById('pbDiode').style.width = '1.5%';
-        document.getElementById('pbMcuVal').textContent = '~4.8 µA (BOD off)';
-        document.getElementById('pbMcu').style.width = '4%';
-        document.getElementById('pbActiveVal').textContent = '~0.8 µA (~1%)';
-        document.getElementById('pbActive').style.width = '2%';
-      } else {
-        document.getElementById('pbFloorVal').textContent = '~88 µA';
-        document.getElementById('pbFloor').style.width = '52%';
-        document.getElementById('pbDiodeVal').textContent = '~55 µA (summer peak)';
-        document.getElementById('pbDiode').style.width = '32%';
-        document.getElementById('pbMcuVal').textContent = '~25 µA (2.6V BOD)';
-        document.getElementById('pbMcu').style.width = '15%';
-        document.getElementById('pbActiveVal').textContent = '~0.8 µA (<1%)';
-        document.getElementById('pbActive').style.width = '2%';
-      }
-    }
-
-    batBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        batBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        selectedBat = btn.dataset.bat;
-        updatePower();
-      });
-    });
-    hwModSwitch.addEventListener('change', updatePower);
-    updatePower();
-
-    // =========================================================================
-    // 4. QUICK-START CODE TABS & COPY
-    // =========================================================================
-    const codeTabs = document.querySelectorAll('.code-tab');
-    const codePanes = document.querySelectorAll('.code-pane');
-    const copyBtn = document.getElementById('copyCodeBtn');
-
-    codeTabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        codeTabs.forEach(t => t.classList.remove('active'));
-        codePanes.forEach(p => p.classList.remove('active'));
-        tab.classList.add('active');
-        document.querySelector(`.code-pane[data-pane="${tab.dataset.tab}"]`).classList.add('active');
-        copyBtn.textContent = 'Copy snippet';
-      });
-    });
-
+    const copyBtn = document.getElementById('copyBtn');
+    const quickCmd = document.getElementById('quickCmd');
     copyBtn.addEventListener('click', async () => {
-      const activePre = document.querySelector('.code-pane.active pre');
-      if (!activePre) return;
       try {
-        await navigator.clipboard.writeText(activePre.innerText);
-        copyBtn.textContent = 'Copied ✓';
-        setTimeout(() => { copyBtn.textContent = 'Copy snippet'; }, 1800);
+        await navigator.clipboard.writeText(quickCmd.innerText);
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
       } catch {
-        copyBtn.textContent = 'Select & copy';
+        copyBtn.textContent = 'Select text';
       }
     });
+
+    const lb = document.getElementById('lb');
+    const lbImg = document.getElementById('lbImg');
+    const lbCap = document.getElementById('lbCap');
+
+    document.querySelectorAll('.zoomable').forEach(el => {
+      el.addEventListener('click', () => {
+        lbImg.src = el.dataset.src;
+        lbImg.alt = el.dataset.cap || '';
+        lbCap.textContent = el.dataset.cap || '';
+        lb.classList.add('open');
+      });
+    });
+
+    const closeLb = () => lb.classList.remove('open');
+    lb.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLb(); });
   </script>
 </body>
 </html>
