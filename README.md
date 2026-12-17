@@ -8,17 +8,25 @@ Battery-powered ultrasonic tank level sensor (`868.125 MHz` LoRa `SF7`) for sept
 
 <table>
   <tr>
-    <td width="44%" valign="top">
+    <td width="54%" align="center" valign="middle">
       <a href="docs/images/build_enclosure_electronics.jpg"><img src="docs/images/build_enclosure_electronics.jpg" alt="Node electronics inside PETG enclosure" /></a>
-      <br /><strong>Node Electronics:</strong> Feather 32u4 RFM95 (<code>82 mm</code> wire antenna), Pololu 2810 MOSFET switch, <code>DFR-15088</code> ProtoBoard, <code>3×</code> flat Wago 221-413 disconnects, and IP68 <code>M12</code> gland.
     </td>
-    <td width="30%" valign="top">
+    <td width="27%" align="center" valign="middle">
       <a href="docs/images/build_full_assembly.jpg"><img src="docs/images/build_full_assembly.jpg" alt="Complete bolted ring, PVC tripod, sensor head, and lid C-clamp assembly" /></a>
-      <br /><strong>Mechanical Assembly:</strong> Bolted <code>360°</code> PETG rim ring, <code>120°</code> <code>Ø20 mm</code> PVC tripod, <code>84 cm</code> drop pipe, bottom <code>SEN0311</code> head, and lid C-clamp.
     </td>
-    <td width="26%" valign="top">
+    <td width="19%" align="center" valign="middle">
       <a href="docs/images/ha_dashboard_card.jpg"><img src="docs/images/ha_dashboard_card.jpg" alt="Live Home Assistant dashboard showing animated glassmorphic liquid septic tank card at 54.4 percent, last reading timestamp, volume, distance, and telemetry status" /></a>
-      <br /><strong>Home Assistant Card:</strong> Custom animated liquid card (<code>54.4%</code>, <code>+5 mm</code> delta), <code>Last Reading</code> timestamp, volumes, distance, and telemetry/health status.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <strong>Node Electronics:</strong> Feather 32u4 RFM95 (<code>82 mm</code> wire antenna), Pololu 2810 MOSFET switch, <code>DFR-15088</code> ProtoBoard, <code>3×</code> flat Wago 221-413 disconnects, and IP68 <code>M12</code> gland.
+    </td>
+    <td valign="top">
+      <strong>Mechanical Assembly:</strong> Bolted <code>360°</code> PETG rim ring, <code>120°</code> <code>Ø20 mm</code> PVC tripod, <code>84 cm</code> drop pipe, bottom <code>SEN0311</code> head, and lid C-clamp.
+    </td>
+    <td valign="top">
+      <strong>Home Assistant Card:</strong> Custom animated liquid card (<code>54.4%</code>, <code>+5 mm</code> delta), <code>Last Reading</code> timestamp, volumes, distance, and telemetry/health status.
     </td>
   </tr>
 </table>
