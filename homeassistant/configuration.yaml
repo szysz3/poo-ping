@@ -89,6 +89,13 @@ rest:
           - gateway_ok
           - serial_error
 
+      - name: "PooPing Septic Last Update"
+        unique_id: pooping_last_update
+        value_template: "{{ value_json.last_update }}"
+        device_class: timestamp
+        icon: mdi:clock-outline
+        availability: "{{ value_json is mapping and value_json.last_update is not none }}"
+
       - name: "PooPing Septic Sensor Health"
         unique_id: pooping_sensor_health
         value_template: "{{ value_json.sensor_health }}"

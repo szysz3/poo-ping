@@ -4,23 +4,20 @@
 # =============================================================================
 # type: vertical-stack
 # cards:
-#   - type: gauge
-#     entity: sensor.pooping_septic_fill_level
-#     name: Septic Tank Level
-#     min: 0
-#     max: 100
-#     needle: true
-#     segments:
-#       - from: 0
-#         color: "#43a047"
-#       - from: 70
-#         color: "#fb8c00"
-#       - from: 85
-#         color: "#e53935"
+#   - type: custom:pooping-septic-card
+#     title: Septic Tank
+#     alert_threshold: 85
+#     height: 220
 #   - type: entities
 #     title: PooPing Septic Telemetry
 #     show_header_toggle: false
 #     entities:
+#       - type: attribute
+#         entity: sensor.pooping_septic_status
+#         attribute: last_update
+#         name: Last Reading
+#         icon: mdi:clock-outline
+#         time_format: datetime # or: relative
 #       - entity: sensor.pooping_septic_volume
 #         name: Current Volume
 #       - entity: sensor.pooping_septic_remaining_space

@@ -136,11 +136,14 @@ Auto-detects `/dev/serial/by-id/...`, installs `/opt/pooping` + `pooping.service
    curl -s http://<YOUR_SERVER_IP>:8000/api/homeassistant/package >> /config/configuration.yaml
    ```
    Then run **Developer Tools → YAML → Check Configuration** and **Restart Home Assistant** *(first-time `rest:` setup needs a full restart; afterwards just reload RESTful Entities)*.
-2. **Add the Dashboard (Gauge + Telemetry + 7-Day Fill & Battery Graphs):**
-   * **Single tab inside an existing multi-tab dashboard (safe — never touches other tabs):** copy [`homeassistant/pooping_tab_card.yaml`](homeassistant/pooping_tab_card.yaml) (`pbcopy < homeassistant/pooping_tab_card.yaml`) → open your tab → **Edit → `+ Add Card` → `Manual`** → paste & **Save**.
+2. **Install the Custom Animated Liquid Card (`custom:pooping-septic-card`):**
+   * Copy [`homeassistant/www/pooping-septic-card.js`](homeassistant/www/pooping-septic-card.js) to `/config/www/pooping-septic-card.js` on Home Assistant.
+   * Register it under **Settings → Dashboards → `⋮` → Resources → `+ Add Resource`**: URL `/local/pooping-septic-card.js`, type **JavaScript Module**.
+3. **Add the Dashboard (Responsive 3-Column Layout: Animated Tank Card & Level + Telemetry & Alerts + 7-Day Charts):**
+   * **Single tab inside an existing multi-tab dashboard (safe — never touches other tabs):** copy [`homeassistant/pooping_tab_card.yaml`](homeassistant/pooping_tab_card.yaml) (`pbcopy < homeassistant/pooping_tab_card.yaml`) → open your tab → **Edit (top-right pencil) → Tab pencil → `⋮` → Edit in YAML** → paste & **Save**.
    * **Standalone sidebar dashboard:** create a blank `PooPing` dashboard under *Settings → Dashboards* → **Edit → `⋮` → Raw configuration editor** → paste [`homeassistant/pooping_dashboard.yaml`](homeassistant/pooping_dashboard.yaml) & **Save**.
-3. **2-Decimal Battery Voltage (`4.07 V`):** Home Assistant defaults `device_class: voltage` to whole numbers (`4 V`). Click **`Battery Voltage`** on your dashboard → **⚙️ (Gear)** → **Display precision → `4.07`** → **Update**.
-4. **Optional Push Alerts:** See [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) for mobile alerts (`≥ 85%` full, rapid fill / leak, `≤ 15%` low battery, sensor cleaning needed, stale/offline).
+4. **2-Decimal Battery Voltage (`4.07 V`):** Home Assistant defaults `device_class: voltage` to whole numbers (`4 V`). Click **`Battery Voltage`** on your dashboard → **⚙️ (Gear)** → **Display precision → `4.07`** → **Update**.
+5. **Optional Push Alerts:** See [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) for mobile alerts (`≥ 85%` full, rapid fill / leak, `≤ 15%` low battery, sensor cleaning needed, stale/offline).
 
 ---
 
@@ -295,8 +298,9 @@ All parts are parametric OpenSCAD and print in **PETG with zero supports** (`0.2
 | [`backend/tanks.json`](backend/tanks.json) / [`tanks.example.json`](backend/tanks.example.json) | Production tank calibration (`1720 / 220 mm` on 84 cm PVC tripod, `10,000 L`) & 2-tank rainwater example |
 | [`docker-compose.yml`](docker-compose.yml) / [`backend/Dockerfile`](backend/Dockerfile) | 1-command Docker Compose deployment (USB hot-plug safe, persistent `./data/` volume) |
 | [`backend/install_backend.sh`](backend/install_backend.sh) / [`pooping.service`](backend/pooping.service) | Alternative 1-click native Ubuntu `systemd` installer & unit template |
-| [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) | Static REST sensor reference (11 sensors + 4 binary sensors) |
-| [`homeassistant/pooping_dashboard.yaml`](homeassistant/pooping_dashboard.yaml) / [`pooping_tab_card.yaml`](homeassistant/pooping_tab_card.yaml) | Standalone Lovelace dashboard & single-tab card |
+| [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) | Static REST sensor reference (12 sensors + 4 binary sensors) |
+| [`homeassistant/www/pooping-septic-card.js`](homeassistant/www/pooping-septic-card.js) | Zero-dependency glassmorphic animated liquid Lovelace card (`custom:pooping-septic-card`) |
+| [`homeassistant/pooping_dashboard.yaml`](homeassistant/pooping_dashboard.yaml) / [`pooping_tab_card.yaml`](homeassistant/pooping_tab_card.yaml) | Responsive 3-column Sections dashboard & single-tab view |
 | [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) | Mobile push notification automations (`≥85%`, rapid fill, low battery, cleaning, stale) |
 | [`cad/`](cad/) | Parametric OpenSCAD sources: [`node_enclosure.scad`](cad/node_enclosure.scad), [`rim_ring.scad`](cad/rim_ring.scad), [`sensor_cup_and_baffle.scad`](cad/sensor_cup_and_baffle.scad), [`gateway_case.scad`](cad/gateway_case.scad) |
 | [`export_stl.sh`](export_stl.sh) | 1-command Docker OpenSCAD exporter (strictly **1 model → 1 STL**: `./export_stl.sh`, `./export_stl.sh node`, `./export_stl.sh ring`, `./export_stl.sh baffle`, `./export_stl.sh gateway`) → 14 `.stl` files in `./stl/` |

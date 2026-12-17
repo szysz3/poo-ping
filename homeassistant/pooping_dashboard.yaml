@@ -3,60 +3,78 @@ views:
   - title: Septic Tank
     path: septic
     icon: mdi:water-percent
-    cards:
-      - type: gauge
-        entity: sensor.pooping_septic_fill_level
-        name: Septic Tank Level
-        min: 0
-        max: 100
-        needle: true
-        segments:
-          - from: 0
-            color: "#43a047"
-          - from: 70
-            color: "#fb8c00"
-          - from: 85
-            color: "#e53935"
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Tank Level
+            heading_style: title
+            icon: mdi:water-percent
+          - type: custom:pooping-septic-card
+            title: Septic Tank
+            alert_threshold: 85
+            height: 220
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - type: attribute
+                entity: sensor.pooping_septic_status
+                attribute: last_update
+                name: Last Reading
+                icon: mdi:clock-outline
+                time_format: datetime # or: relative
+              - entity: sensor.pooping_septic_volume
+                name: Current Volume
+              - entity: sensor.pooping_septic_remaining_space
+                name: Remaining Space
+              - entity: sensor.pooping_septic_distance
+                name: Sensor Distance
 
-      - type: entities
-        title: Live Telemetry & Alerts
-        show_header_toggle: false
-        entities:
-          - entity: sensor.pooping_septic_volume
-            name: Current Volume
-          - entity: sensor.pooping_septic_remaining_space
-            name: Remaining Space
-          - entity: sensor.pooping_septic_distance
-            name: Sensor Distance
-          - entity: sensor.pooping_septic_battery_level
-            name: Battery Level
-          - entity: sensor.pooping_septic_battery_voltage
-            name: Battery Voltage
-          - entity: sensor.pooping_septic_lora_signal
-            name: LoRa Signal (RSSI)
-          - entity: sensor.pooping_septic_enclosure_temperature
-            name: Box Temperature
-          - entity: sensor.pooping_septic_status
-            name: Status
-          - entity: sensor.pooping_septic_sensor_health
-            name: Sensor Health
-          - entity: binary_sensor.pooping_septic_rapid_fill_alert
-            name: Rapid Fill / Leak Alert
-          - entity: binary_sensor.pooping_septic_sensor_cleaning_needed
-            name: Cleaning Needed
-          - entity: binary_sensor.pooping_septic_battery_low
-            name: Battery Low
+      - type: grid
+        cards:
+          - type: heading
+            heading: Telemetry & Alerts
+            heading_style: title
+            icon: mdi:heart-pulse
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: sensor.pooping_septic_status
+                name: Status
+              - entity: sensor.pooping_septic_sensor_health
+                name: Sensor Health
+              - entity: sensor.pooping_septic_battery_level
+                name: Battery Level
+              - entity: sensor.pooping_septic_battery_voltage
+                name: Battery Voltage
+              - entity: sensor.pooping_septic_lora_signal
+                name: LoRa Signal (RSSI)
+              - entity: sensor.pooping_septic_enclosure_temperature
+                name: Box Temperature
+              - entity: binary_sensor.pooping_septic_rapid_fill_alert
+                name: Rapid Fill / Leak Alert
+              - entity: binary_sensor.pooping_septic_sensor_cleaning_needed
+                name: Cleaning Needed
+              - entity: binary_sensor.pooping_septic_battery_low
+                name: Battery Low
 
-      - type: history-graph
-        title: Tank Level (Last 7 Days)
-        hours_to_show: 168
-        entities:
-          - entity: sensor.pooping_septic_fill_level
-            name: Fill %
-
-      - type: history-graph
-        title: Battery Voltage (Last 7 Days)
-        hours_to_show: 168
-        entities:
-          - entity: sensor.pooping_septic_battery_voltage
-            name: Battery (V)
+      - type: grid
+        cards:
+          - type: heading
+            heading: 7-Day History
+            heading_style: title
+            icon: mdi:chart-line
+          - type: history-graph
+            title: Tank Level
+            hours_to_show: 168
+            entities:
+              - entity: sensor.pooping_septic_fill_level
+                name: Fill %
+          - type: history-graph
+            title: Battery Voltage
+            hours_to_show: 168
+            entities:
+              - entity: sensor.pooping_septic_battery_voltage
+                name: Battery (V)
