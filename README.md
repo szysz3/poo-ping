@@ -17,8 +17,8 @@ Battery-powered ultrasonic tank level sensor (`868.125 MHz` LoRa `SF7`) for sept
       <br /><strong>Mechanical Assembly:</strong> Bolted <code>360°</code> PETG rim ring, <code>120°</code> <code>Ø20 mm</code> PVC tripod, <code>84 cm</code> drop pipe, bottom <code>SEN0311</code> head, and lid C-clamp.
     </td>
     <td width="26%" valign="top">
-      <a href="docs/images/ha_dashboard_card.jpg"><img src="docs/images/ha_dashboard_card.jpg" alt="Live Home Assistant Lovelace card showing 51.1 percent tank level and telemetry" /></a>
-      <br /><strong>Home Assistant Card:</strong> Live gauge, volumes, distance, battery OCV, LoRa RSSI, box temp (<code>-2.0 °C</code>), and alert states.
+      <a href="docs/images/ha_dashboard_card.jpg"><img src="docs/images/ha_dashboard_card.jpg" alt="Live Home Assistant dashboard showing animated glassmorphic liquid septic tank card at 54.4 percent, last reading timestamp, volume, distance, and telemetry status" /></a>
+      <br /><strong>Home Assistant Card:</strong> Custom animated liquid card (<code>54.4%</code>, <code>+5 mm</code> delta), <code>Last Reading</code> timestamp, volumes, distance, and telemetry/health status.
     </td>
   </tr>
 </table>
