@@ -112,6 +112,10 @@ bash backend/install_backend.sh
 
 ## Connect Home Assistant
 
+<a href="docs/images/ha_dashboard_desktop.jpg"><img src="docs/images/web/dashboard-week-1200.jpg" alt="Home Assistant on a desktop: the tank card in amber at 72.9 percent, and seven-day charts of the fill level and battery voltage" /></a>
+
+<sub>A week of real readings on a customised dashboard. The included tank card turns amber from 60%, orange from 75% and red from 85%.</sub>
+
 **1. Add the sensors.** The backend writes the configuration for you. Run this in the Home Assistant terminal, using the address of your Linux computer:
 
 ```bash
