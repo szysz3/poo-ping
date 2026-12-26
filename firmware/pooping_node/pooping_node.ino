@@ -62,7 +62,7 @@ const unsigned long BURST_TIMEOUT_MS = 1800;
 
 // RF parameters — MUST match firmware/pooping_gateway/pooping_gateway.ino!
 const long LORA_FREQ_HZ = 868125E3;
-// SF7 (~110 ms air-time vs 329 ms at SF9) slashes winter Li-Po TX voltage sag 3x while retaining >50 dB link margin
+// SF7 (~125 ms air-time vs ~400 ms at SF9) slashes winter Li-Po TX voltage sag 3x while retaining >50 dB link margin
 // at verified -71 dBm outdoor RSSI (SX1262 sensitivity at SF7/BW125 is -123 dBm).
 const int LORA_SF = 7;
 // 14 dBm (~65-85 mA peak total on PA_BOOST) minimizes cold-weather Li-Po voltage sag vs 17-20 dBm (~100-130 mA).

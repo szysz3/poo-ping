@@ -1,658 +1,356 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PooPing — LoRa Ultrasonic Tank Level Monitor</title>
-  <meta name="description" content="Open-source 868.125 MHz LoRa ultrasonic septic and rainwater tank level monitor with parametric OpenSCAD hardware, FastAPI Docker backend, and Home Assistant integration." />
-  <meta property="og:title" content="PooPing — LoRa Ultrasonic Tank Level Monitor" />
-  <meta property="og:description" content="Battery-powered 868.125 MHz LoRa ultrasonic tank level monitor (~100 uA deep sleep), 4-season 3D-printed hardware, FastAPI backend, and Home Assistant integration." />
-  <meta property="og:image" content="images/build_enclosure_electronics.jpg" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PooPing: LoRa tank level sensor for Home Assistant</title>
+<meta name="description" content="Open-source, battery-powered ultrasonic level sensor for septic and rainwater tanks. 3D-printed hardware, LoRa radio, Home Assistant integration.">
+<link rel="canonical" href="https://szysz3.github.io/poo-ping/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://szysz3.github.io/poo-ping/">
+<meta property="og:title" content="PooPing: know how full the tank is without lifting the lid">
+<meta property="og:description" content="Open-source, battery-powered LoRa level sensor for septic and rainwater tanks, with 3D-printed hardware and Home Assistant integration.">
+<meta property="og:image" content="https://szysz3.github.io/poo-ping/images/web/social-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The PooPing sensor node with its electronics visible inside a 3D-printed enclosure">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fff;--band:#efede8;--ink:#1d252f;--soft:#55606d;--line:#d9d6cf;--card:#fff;
+  --slate:#364253;--on-slate:#f4f5f6;--on-slate-soft:#c3cad3;
+  --orange:#c8570b;--water:#1aa896;--water-deep:#0f8577;
+  --concrete:#c4c2bc;--wall:#aeb4bb;--foam:#f4d35e;--air:#f7f5f0;--soil:#dcd5c8;--print:#364253;
+  --head:'Barlow Semi Condensed','Arial Narrow',Arial,sans-serif;
+  --body:'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#14181d;--band:#1b2027;--ink:#e9ebee;--soft:#a4adb8;--line:#323a45;--card:#1b2027;
+  --slate:#2a3442;--on-slate-soft:#b7c0cb;
+  --orange:#f39445;--water-deep:#35c4b2;
+  --concrete:#6d7178;--wall:#4a525d;--foam:#c9a838;--air:#222831;--soil:#241f1a;--print:#8796a9;
+}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--body);overflow-x:clip}
+img,svg{display:block;max-width:100%}
+img{height:auto}
+a{color:var(--orange);text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px;border-radius:4px}
+h1,h2,h3{font-family:var(--head);line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,3.6vw,44px);font-weight:700}
+h3{font-size:22px;font-weight:600;line-height:1.2}
+p{margin:0}
+code{font:.88em var(--mono);overflow-wrap:anywhere}
+.band{padding-block:clamp(48px,7vw,96px);padding-inline:max(5vw,18px)}
+.in{max-width:1180px;margin-inline:auto}
+.alt{background:var(--band)}
+.sub{color:var(--soft);max-width:62ch;margin-top:14px}
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+/* header */
+header{position:sticky;top:0;z-index:5;background:var(--slate);color:var(--on-slate)}
+header .in{display:flex;align-items:center;gap:26px;height:58px;padding-inline:max(5vw,18px);max-width:none}
+header a{color:var(--on-slate);text-decoration:none;font-weight:500;font-size:16px;padding:10px 0}
+header a:hover{text-decoration:underline}
+header .name{font:700 23px var(--head);margin-right:auto;display:flex;align-items:center;gap:10px}
+header .name img{width:28px;height:28px}
 
-  <style>
-    :root {
-      --bg: #ffffff;
-      --bg-subtle: #f6f8fa;
-      --border: #d0d7de;
-      --border-muted: #e5e9ef;
-      --text: #1f2328;
-      --text-muted: #59636e;
-      --accent: #0969da;
-      --code-bg: #f6f8fa;
-      --code-text: #1f2328;
-      --radius: 8px;
-      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
+/* hero */
+.hero{background:var(--slate);color:var(--on-slate);padding-top:clamp(28px,4vw,56px);padding-bottom:0}
+.hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,4vw,64px);align-items:center}
+.hero .in>div:first-child{padding-bottom:clamp(8px,4vw,56px)}
+.hero h1{font-size:clamp(38px,5vw,64px);font-weight:700;line-height:1.02}
+.hero p{color:var(--on-slate-soft);font-size:19px;margin-top:20px;max-width:46ch}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.go a{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:6px;font-weight:600;text-decoration:none;border:2px solid var(--on-slate-soft);color:var(--on-slate)}
+.go a:hover{background:#ffffff1a}
+.go a.main{background:#f08a2c;border-color:#f08a2c;color:#1d1206}
+.go a.main:hover{background:#ff9d44}
+.shot{position:relative;margin-bottom:clamp(-72px,-5vw,-36px)}
+.shot>img{width:100%;border-radius:10px;box-shadow:0 24px 50px -20px #000a}
+.hero+.band{padding-top:clamp(96px,11vw,160px)}
 
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0d1117;
-        --bg-subtle: #161b22;
-        --border: #30363d;
-        --border-muted: #21262d;
-        --text: #e6edf3;
-        --text-muted: #8b949e;
-        --accent: #58a6ff;
-        --code-bg: #161b22;
-        --code-text: #e6edf3;
-      }
-    }
+/* tank to phone */
+.path{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr) minmax(0,250px);gap:clamp(24px,4vw,60px);align-items:center;margin-top:40px}
+.path ol{list-style:none;margin:0;padding:0;display:grid;gap:26px;border-left:3px solid var(--line)}
+.path li{padding-left:24px;position:relative}
+.path li::before{content:"";position:absolute;left:-9.5px;top:7px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:4px solid var(--orange)}
+.path li p,.why p{color:var(--soft);margin-top:4px}
+.phone{border-radius:28px;border:7px solid #10151b;box-shadow:0 18px 40px -18px #0009;width:100%}
+.fig{margin:0}
+.fig figcaption{color:var(--soft);font-size:15px;margin-top:12px}
+.sec text{font:500 14.5px var(--body);fill:var(--ink)}
+.sec .m{fill:var(--soft)}
+.sec .b{font-weight:600}
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+/* chimney */
+.why{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,5vw,72px);align-items:start}
+.why>.fig img{border-radius:10px;width:100%}
+.why dl{margin:34px 0 0;display:grid;gap:26px}
+.why dt{font:600 22px/1.2 var(--head)}
+.why dd{margin:5px 0 0;color:var(--soft)}
+.why .cup{margin-top:34px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.why .cup img{width:100%}
 
-    body {
-      font-family: var(--font-sans);
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      font-size: 15px;
-      -webkit-font-smoothing: antialiased;
-    }
+/* tables */
+table{border-collapse:collapse;width:100%;margin-top:34px}
+th,td{text-align:left;vertical-align:top;padding:15px 20px 15px 0;border-top:1px solid var(--line)}
+thead th{border:0;color:var(--soft);font-weight:500;font-size:15px;padding-bottom:9px}
+tbody th{font-weight:600;width:27%}
+td{color:var(--soft)}
+td b{color:var(--ink);font-weight:600}
 
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    img { display: block; max-width: 100%; }
-    code {
-      font-family: var(--font-mono);
-      font-size: 0.87em;
-      background: var(--code-bg);
-      padding: 0.12em 0.36em;
-      border-radius: 4px;
-      border: 1px solid var(--border-muted);
-    }
+/* battery */
+.power{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(32px,6vw,88px);margin-top:40px}
+.bars{display:grid;gap:20px;margin-top:20px}
+.bars div{display:grid;grid-template-columns:1fr auto;gap:5px 14px}
+.bars span:nth-child(2){font-weight:600}
+.bars i{grid-column:1/-1;height:18px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
+.bars i::after{content:"";position:absolute;inset:0 auto 0 var(--a,0%);width:var(--w);background:var(--c,var(--water))}
+.note{font-size:15px;color:var(--soft);margin-top:18px}
 
-    .wrap {
-      max-width: 980px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
+/* setup */
+.steps{display:grid;gap:34px;margin-top:40px}
+.steps>div{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:12px clamp(24px,4vw,56px);align-items:start}
+.steps p{color:var(--soft);margin-top:6px}
+.code{position:relative;background:#1a212b;color:#e6eaef;border-radius:8px;border:1px solid #323c4a}
+.code pre{margin:0;padding:18px 20px;overflow-x:auto;font:14.5px/1.65 var(--mono)}
+.code em{color:#98a5b5;font-style:normal}
+.code button{position:absolute;right:8px;top:8px;min-height:36px;padding:0 13px;border-radius:5px;border:1px solid #4a586b;background:#2a3442;color:#fff;font:600 14px var(--body);cursor:pointer}
+.code button:hover{background:#3b495c}
+.code pre{padding-right:92px}
 
-    /* HEADER / NAV */
-    header {
-      border-bottom: 1px solid var(--border-muted);
-      background: var(--bg);
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-    .nav {
-      height: 56px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-    .nav-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .brand {
-      font-weight: 700;
-      font-size: 1rem;
-      color: var(--text);
-      letter-spacing: -0.02em;
-    }
-    .brand:hover { text-decoration: none; }
-    .tag {
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      border: 1px solid var(--border);
-      padding: 1px 7px;
-      border-radius: 999px;
-    }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-      font-size: 0.88rem;
-    }
-    .nav-links a { color: var(--text-muted); }
-    .nav-links a:hover { color: var(--text); text-decoration: none; }
-    .nav-links a.repo-link {
-      color: var(--text);
-      font-weight: 600;
-      border: 1px solid var(--border);
-      padding: 5px 11px;
-      border-radius: 6px;
-    }
-    .nav-links a.repo-link:hover { background: var(--bg-subtle); }
+/* drawings */
+.draw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 18px;margin-top:36px}
+.draw button{all:unset;cursor:zoom-in;display:block;box-sizing:border-box}
+.draw button:focus-visible{outline:3px solid var(--orange);outline-offset:4px;border-radius:8px}
+.draw img{width:100%;aspect-ratio:8/5;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);background:#fff}
+.draw span{display:block;margin-top:9px;font-weight:500;line-height:1.35}
+.draw button:hover span{text-decoration:underline}
+dialog{border:0;padding:0;background:none;max-width:96vw;max-height:94vh;color:#fff}
+dialog::backdrop{background:#0a0d11e6}
+dialog img{max-width:94vw;max-height:80vh;width:auto;margin:auto;background:#fff;border-radius:6px}
+dialog div{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:12px 2px}
+dialog button{min-height:44px;padding:0 20px;border-radius:6px;border:0;background:#fff;color:#1d252f;font:600 16px var(--body);cursor:pointer;flex:none}
 
-    /* INTRO & PHOTOS */
-    .intro {
-      padding: 48px 0 36px;
-    }
-    h1 {
-      font-size: clamp(1.85rem, 3vw, 2.35rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.2;
-      margin-bottom: 12px;
-    }
-    .lead {
-      font-size: 1.04rem;
-      color: var(--text-muted);
-      max-width: 740px;
-      margin-bottom: 20px;
-    }
-    .meta-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px 18px;
-      font-size: 0.9rem;
-      font-weight: 500;
-      margin-bottom: 32px;
-    }
+footer{background:var(--slate);color:var(--on-slate-soft)}
+footer .band{padding-block:44px}
+footer .in{display:flex;flex-wrap:wrap;gap:14px 30px;align-items:center}
+footer p{margin-right:auto}
+footer a{color:var(--on-slate)}
 
-    .photo-grid {
-      display: grid;
-      grid-template-columns: 1.35fr 0.9fr 0.75fr;
-      gap: 14px;
-    }
-    figure {
-      margin: 0;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      background: var(--bg-subtle);
-      display: flex;
-      flex-direction: column;
-    }
-    .photo-frame {
-      height: 360px;
-      background: #141414;
-      overflow: hidden;
-      cursor: zoom-in;
-    }
-    .photo-frame img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transition: transform 0.25s ease;
-    }
-    .photo-frame.contain img {
-      object-fit: contain;
-    }
-    .photo-frame:hover img { transform: scale(1.02); }
-    figcaption {
-      padding: 11px 14px;
-      font-size: 0.83rem;
-      color: var(--text-muted);
-      border-top: 1px solid var(--border-muted);
-      line-height: 1.45;
-    }
-    figcaption strong { color: var(--text); font-weight: 600; }
-
-    /* SECTIONS */
-    section {
-      padding: 36px 0;
-      border-top: 1px solid var(--border-muted);
-    }
-    h2 {
-      font-size: 1.2rem;
-      font-weight: 600;
-      letter-spacing: -0.015em;
-      margin-bottom: 16px;
-    }
-    .section-note {
-      color: var(--text-muted);
-      font-size: 0.92rem;
-      margin-top: -8px;
-      margin-bottom: 18px;
-    }
-
-    /* ARCHITECTURE */
-    .arch-flow {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-    }
-    .arch-node {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 15px;
-      background: var(--bg-subtle);
-    }
-    .arch-step {
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 5px;
-    }
-    .arch-node h3 {
-      font-size: 0.95rem;
-      font-weight: 600;
-      margin-bottom: 5px;
-    }
-    .arch-node p {
-      font-size: 0.83rem;
-      color: var(--text-muted);
-      line-height: 1.45;
-    }
-
-    /* FUNDAMENTALS GRID */
-    .feat-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 16px 24px;
-    }
-    .feat {
-      padding: 2px 0;
-    }
-    .feat h3 {
-      font-size: 0.96rem;
-      font-weight: 600;
-      margin-bottom: 5px;
-    }
-    .feat p {
-      font-size: 0.88rem;
-      color: var(--text-muted);
-      line-height: 1.55;
-    }
-
-    /* SPECS TABLE */
-    .spec-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.89rem;
-    }
-    .spec-table th,
-    .spec-table td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border-muted);
-      vertical-align: top;
-    }
-    .spec-table th {
-      width: 240px;
-      font-weight: 600;
-      color: var(--text);
-      background: var(--bg-subtle);
-    }
-    .spec-table td { color: var(--text-muted); }
-    .spec-table td strong { color: var(--text); font-weight: 600; }
-
-    /* CODE BLOCK */
-    .code-wrap {
-      position: relative;
-      background: var(--code-bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-    }
-    .code-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 7px 12px;
-      border-bottom: 1px solid var(--border-muted);
-      font-family: var(--font-mono);
-      font-size: 0.76rem;
-      color: var(--text-muted);
-    }
-    .copy-btn {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      color: var(--text);
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 3px 9px;
-      cursor: pointer;
-    }
-    .copy-btn:hover { background: var(--bg-subtle); }
-    pre {
-      padding: 14px 16px;
-      overflow-x: auto;
-      font-family: var(--font-mono);
-      font-size: 0.82rem;
-      line-height: 1.6;
-      color: var(--code-text);
-    }
-    .c-dim { color: var(--text-muted); }
-
-    /* SCHEMATICS STRIP */
-    .diag-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-    }
-    .diag-card {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      background: var(--bg-subtle);
-      cursor: zoom-in;
-    }
-    .diag-card img {
-      aspect-ratio: 16 / 10;
-      width: 100%;
-      object-fit: cover;
-      border-bottom: 1px solid var(--border-muted);
-    }
-    .diag-card p {
-      padding: 8px 10px;
-      font-size: 0.79rem;
-      color: var(--text-muted);
-      line-height: 1.35;
-    }
-
-    /* FOOTER */
-    footer {
-      border-top: 1px solid var(--border-muted);
-      padding: 28px 0 40px;
-      font-size: 0.84rem;
-      color: var(--text-muted);
-    }
-    .footer-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-    .footer-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-    .footer-links a { color: var(--text-muted); }
-    .footer-links a:hover { color: var(--text); }
-
-    /* SIMPLE LIGHTBOX */
-    .lb {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      background: rgba(0, 0, 0, 0.86);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      cursor: zoom-out;
-    }
-    .lb.open { display: flex; }
-    .lb-box {
-      max-width: 1100px;
-      max-height: 90vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      cursor: default;
-    }
-    .lb-box img {
-      max-height: 82vh;
-      max-width: 100%;
-      border-radius: 6px;
-      background: #000;
-    }
-    .lb-cap {
-      color: #d0d7de;
-      font-size: 0.86rem;
-      text-align: center;
-    }
-
-    @media (max-width: 820px) {
-      .photo-grid, .feat-grid { grid-template-columns: 1fr; }
-      .photo-frame { height: 300px; }
-      .arch-flow, .diag-grid { grid-template-columns: repeat(2, 1fr); }
-      .spec-table th { width: 150px; }
-    }
-    @media (max-width: 560px) {
-      .nav-links a:not(.repo-link) { display: none; }
-      .arch-flow, .diag-grid { grid-template-columns: 1fr; }
-    }
-  </style>
+@media (max-width:1020px){
+  .path{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+  .path ol{grid-column:1/-1;grid-row:2}
+  .phone{max-width:270px;margin-inline:auto}
+  .draw{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  header .in{gap:18px}
+  header .opt{display:none}
+  .hero .in,.why,.power,.steps>div{grid-template-columns:minmax(0,1fr)}
+  .hero p{font-size:18px}
+  .why>.fig{max-width:460px;margin-inline:auto;order:1}
+  .code{display:flex;flex-direction:column}
+  .code button{position:static;align-self:flex-end;margin:8px 8px 0}
+  .code pre{padding:8px 18px 18px}
+  thead{display:none}
+  tbody tr{display:block;border-top:1px solid var(--line);padding:14px 0}
+  th,td{display:block;border:0;padding:0}
+  tbody th{width:auto;margin-bottom:3px}
+}
+@media (max-width:560px){
+  .path{grid-template-columns:minmax(0,1fr)}
+  .path ol{grid-row:auto}
+  .sec text{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
 </head>
 <body>
+<header><div class="in">
+  <a class="name" href="#top"><img src="favicon.svg" alt="">PooPing</a>
+  <a class="opt" href="#how">How it works</a>
+  <a class="opt" href="#build">Hardware</a>
+  <a class="opt" href="#battery">Battery</a>
+  <a href="#setup">Set up</a>
+  <a href="https://github.com/szysz3/poo-ping">GitHub</a>
+</div></header>
 
-  <header>
-    <div class="wrap nav">
-      <div class="nav-left">
-        <a href="#" class="brand">PooPing</a>
-        <span class="tag">GPL-3.0</span>
-      </div>
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#architecture">Architecture</a>
-        <a href="#fundamentals">Design</a>
-        <a href="#specs">Specs</a>
-        <a href="#deploy">Deploy</a>
-        <a class="repo-link" href="https://github.com/szysz3/poo-ping" target="_blank" rel="noopener">GitHub ↗</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="wrap">
-    <!-- INTRO + REAL HARDWARE PHOTOS -->
-    <div class="intro">
-      <h1>PooPing</h1>
-      <p class="lead">
-        Autonomous <code>868.125 MHz</code> LoRa ultrasonic tank level monitor for septic and rainwater tanks. Designed for sub-zero outdoor operation, condensing chimneys, multi-year Li-Po runtime, and local Home Assistant integration via Docker.
-      </p>
-      <div class="meta-links">
-        <a href="https://github.com/szysz3/poo-ping" target="_blank" rel="noopener">Source Repository ↗</a>
-        <a href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md" target="_blank" rel="noopener">Hardware Bring-Up Guide (DEV_SETUP.md) ↗</a>
-        <a href="https://github.com/szysz3/poo-ping/blob/main/README.md" target="_blank" rel="noopener">Full Technical Reference ↗</a>
-        <a href="https://github.com/szysz3/poo-ping/blob/main/LICENSE" target="_blank" rel="noopener">GNU GPL-3.0 ↗</a>
-      </div>
-
-      <div class="photo-grid">
-        <figure>
-          <div class="photo-frame zoomable" data-src="images/build_enclosure_electronics.jpg" data-cap="Outdoor node electronics: Adafruit Feather 32u4 RFM95 (82 mm λ/4 wire antenna), Pololu 2810 MOSFET load switch, 3× flat Wago 221-413 quick-disconnects, M3 heat-set inserts, and IP68 M12 cable gland.">
-            <img src="images/build_enclosure_electronics.jpg" alt="Inside view of the 3D-printed PETG node enclosure showing Feather 32u4, Pololu 2810, and three Wago 221-413 blocks" />
-          </div>
-          <figcaption><strong>Node Electronics.</strong> Feather 32u4 RFM95, Pololu 2810 MOSFET switch, <code>DFR-15088</code> ProtoBoard, <code>3×</code> flat Wago 221-413 disconnect blocks, and IP68 M12 gland inside PETG housing.</figcaption>
-        </figure>
-
-        <figure>
-          <div class="photo-frame zoomable" data-src="images/build_full_assembly.jpg" data-cap="Complete mechanical assembly: 9-segment bolted 360° PETG rim ring, 120° Ø20 mm PVC tripod, 84 cm vertical drop pipe, bottom 4° proud-horn SEN0311 sensor head, and concrete-lid C-clamp enclosure mount.">
-            <img src="images/build_full_assembly.jpg" alt="Full assembled PooPing mechanical rig with bolted 360 degree PETG rim ring, PVC tripod, vertical drop pipe, sensor head, and lid C-clamp box" style="object-position: center 42%;" />
-          </div>
-          <figcaption><strong>Mechanical Assembly.</strong> Bolted <code>360°</code> PETG rim ring, <code>120°</code> Ø20 mm PVC tripod, <code>84 cm</code> drop pipe, bottom <code>SEN0311</code> head, and lid C-clamp.</figcaption>
-        </figure>
-
-        <figure>
-          <div class="photo-frame contain zoomable" data-src="images/ha_dashboard_card.jpg?v=2" data-cap="Live Home Assistant Sections dashboard with the custom glassmorphic animated liquid tank card (54.4%, +5 mm delta), last reading timestamp, current/remaining volume, sensor distance, and telemetry health status.">
-            <img src="images/ha_dashboard_card.jpg?v=2" alt="Live Home Assistant dashboard showing animated glassmorphic liquid septic tank card at 54.4 percent, last reading timestamp, volume, distance, and telemetry status" />
-          </div>
-          <figcaption><strong>Home Assistant Card.</strong> Custom animated liquid card (<code>54.4%</code>, <code>+5 mm</code>), <code>Last Reading</code> timestamp, volumes, distance, and telemetry/health status.</figcaption>
-        </figure>
-      </div>
-    </div>
-
-    <!-- ARCHITECTURE -->
-    <section id="architecture">
-      <h2>System Architecture</h2>
-      <div class="arch-flow">
-        <div class="arch-node">
-          <div class="arch-step">1. Tank Node</div>
-          <h3>Feather 32u4 + SEN0311</h3>
-          <p>Reads 16× oversampled OCV, powers IP67 ultrasonic sensor via Pololu 2810 MOSFET, computes 3-frame median, shuts down peripherals.</p>
-        </div>
-        <div class="arch-node">
-          <div class="arch-step">2. RF Link</div>
-          <h3>868.125 MHz LoRa SF7</h3>
-          <p>BW 125 kHz, CR 4/5, SyncWord <code>0x12</code>, <code>14 dBm</code> TX (~110 ms ToA). Verified <code>-71 dBm</code> RSSI (&gt;50 dB margin).</p>
-        </div>
-        <div class="arch-node">
-          <div class="arch-step">3. USB-C Gateway</div>
-          <h3>Heltec WiFi LoRa 32 V3</h3>
-          <p>ESP32-S3 + SX1262 receiver with auto-dimming OLED and RX watchdog. Streams newline-delimited JSON at <code>9600 8N1</code>.</p>
-        </div>
-        <div class="arch-node">
-          <div class="arch-step">4. Host &amp; HA</div>
-          <h3>FastAPI → Home Assistant</h3>
-          <p>Hot-reloading multi-tank <code>tanks.json</code>, spike filter, OLS <code>mV/day</code> battery slope, and auto-generated HA REST YAML.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- CORE FUNDAMENTALS -->
-    <section id="fundamentals">
-      <h2>Core Engineering Fundamentals</h2>
-      <div class="feat-grid">
-        <div class="feat">
-          <h3>Low-Quiescent AVR Deep Sleep (~100 µA)</h3>
-          <p><code>VBUS</code>-gated USB/PLL/regulator shutdown on battery boot, disabled Schmitt triggers on mid-rail <code>A9</code>, clamped <code>RFM95_RST</code>, and adaptive <code>8h → 4h → 2h</code> WDT sleep with cold-aware <code>3.32 V</code> hibernation below 0 °C.</p>
-        </div>
-        <div class="feat">
-          <h3>Acoustic Fault Isolation (<code>q=0..5</code>)</h3>
-          <p>3-frame median and spread check reject <code>&lt;120 mm</code> close fouling (<code>q=2</code>) and distinguish wet/frosted piezo eyes (<code>q=5</code> valid <code>0x0000</code> UART frames) from cable or power failures (<code>q=3</code> timeout) without faking 100% full readings.</p>
-        </div>
-        <div class="feat">
-          <h3>Condensation-Resistant Hardware</h3>
-          <p>A <code>50 mm</code> closed-cell XPS disc held by a single pipe collar thermally isolates the chimney vault from the cold concrete lid, paired with a proud-horn sensor cup (<code>1.2 mm</code> protruding piezo tips, <code>45°</code> bevels, <code>+3.2 mm</code> drip eave).</p>
-        </div>
-        <div class="feat">
-          <h3>Multi-Tank API &amp; Zero-Restart Calibration</h3>
-          <p>One gateway serves multiple nodes (e.g. <code>septic</code>, <code>rainwater</code>). Editing <code>tanks.json</code> hot-reloads calibration immediately, and <code>GET /api/homeassistant/package</code> outputs ready-to-use YAML for all configured tanks.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- KEY SPECS -->
-    <section id="specs">
-      <h2>Technical Specifications</h2>
-      <table class="spec-table">
-        <tbody>
-          <tr>
-            <th>Node Hardware</th>
-            <td>Adafruit Feather 32u4 RFM95 (868 MHz), DFRobot <code>SEN0311</code> (A02YYUW IP67 UART), Pololu 2810 MOSFET switch, <code>DFR-15088</code> ProtoBoard</td>
-          </tr>
-          <tr>
-            <th>Gateway Hardware</th>
-            <td>Heltec WiFi LoRa 32 V3 (ESP32-S3 + SX1262 + 0.96″ OLED) over USB-C, RadioLib v8</td>
-          </tr>
-          <tr>
-            <th>Sleep Current &amp; Runtime</th>
-            <td><strong>~140–200 µA</strong> stock Feather (<strong>14–22 mos</strong> on 2,500 mAh Li-Po; <strong>2.3–3.3 yrs</strong> on drop-in 5,000 mAh <code>LP105085</code>) · <strong>~69–108 µA</strong> with optional <code>BAS16</code> diode + BOD fuse mod</td>
-          </tr>
-          <tr>
-            <th>Wake Cadence &amp; Staleness</th>
-            <td>Adaptive <code>8 h</code> (&lt;70%), <code>4 h</code> (70–83%), <code>2 h</code> (≥83% / anomaly), <code>24 h</code> (&lt;3.42 V hibernate). Backend staleness scales dynamically at <code>2.4×</code> next wake interval</td>
-          </tr>
-          <tr>
-            <th>3D-Printed CAD</th>
-            <td>Parametric OpenSCAD (<code>cad/node_enclosure.scad</code>, <code>cad/rim_ring.scad</code>, <code>cad/sensor_cup_and_baffle.scad</code>, <code>cad/gateway_case.scad</code>) — <strong>14 individual STLs</strong>, PETG, 0 supports, <code>./export_stl.sh</code></td>
-          </tr>
-          <tr>
-            <th>Backend &amp; Deployment</th>
-            <td>Python 3.12 FastAPI + <code>pyserial</code> via Docker Compose (USB hot-plug cgroup rules, no <code>privileged: true</code>) or native <code>systemd</code>. LAN-only port <code>8000</code></td>
-          </tr>
-          <tr>
-            <th>License</th>
-            <td><a href="https://github.com/szysz3/poo-ping/blob/main/LICENSE" target="_blank" rel="noopener">GNU General Public License v3.0 (GPL-3.0)</a> — copyleft across code and OpenSCAD CAD</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <!-- QUICK DEPLOY -->
-    <section id="deploy">
-      <h2>Quick Start</h2>
-      <p class="section-note">Plug the flashed Heltec V3 gateway into any Linux host via USB-C and run:</p>
-      <div class="code-wrap">
-        <div class="code-bar">
-          <span>bash</span>
-          <button type="button" class="copy-btn" id="copyBtn">Copy</button>
-        </div>
-        <pre id="quickCmd"><span class="c-dim"># 1. Clone and start USB hot-plug-safe Docker backend</span>
-git clone https://github.com/szysz3/poo-ping.git &amp;&amp; cd poo-ping
-docker compose up -d --build
-
-<span class="c-dim"># 2. Verify telemetry &amp; pull auto-generated Home Assistant YAML</span>
-curl -s http://localhost:8000/api/pooping | python3 -m json.tool
-curl -s http://&lt;YOUR_SERVER_IP&gt;:8000/api/homeassistant/package -o /config/packages/pooping.yaml
-
-<span class="c-dim"># 3. Export all 14 zero-support production STLs locally</span>
-./export_stl.sh</pre>
-      </div>
-    </section>
-
-    <!-- SCHEMATICS -->
-    <section id="diagrams">
-      <h2>Engineering Schematics</h2>
-      <p class="section-note">Selected cutaways and wiring maps (click to enlarge). All 8 diagrams and the 10-step bring-up procedure are in <a href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md" target="_blank" rel="noopener">DEV_SETUP.md</a>.</p>
-      <div class="diag-grid">
-        <div class="diag-card zoomable" data-src="images/chimney_architecture.jpg" data-cap="4-season chimney architecture: bolted wind-seal ring, 50 mm XPS baffle, and isothermal vault.">
-          <img src="images/chimney_architecture.jpg" alt="4-season chimney and thermal vault architecture" loading="lazy" />
-          <p>Chimney &amp; thermal vault architecture</p>
-        </div>
-        <div class="diag-card zoomable" data-src="images/sensor_cup_cross_section.jpg" data-cap="Anti-capillary proud-horn SEN0311 sensor cup cross-section (5.2 mm base, 1.2 mm proud tips).">
-          <img src="images/sensor_cup_cross_section.jpg" alt="Proud-horn sensor cup cross-section" loading="lazy" />
-          <p>Proud-horn sensor cup cross-section</p>
-        </div>
-        <div class="diag-card zoomable" data-src="images/05_bolted_ring_assembly.jpg" data-cap="9-segment bolted 360° rim ring and 0° concrete-lid C-clamp gate geometry.">
-          <img src="images/05_bolted_ring_assembly.jpg" alt="Bolted 360 degree rim ring assembly" loading="lazy" />
-          <p>Bolted 360° ring &amp; C-clamp gate</p>
-        </div>
-        <div class="diag-card zoomable" data-src="images/07_dfr15088_soldering_map.png" data-cap="1:1 DFR-15088 top component layout and mirrored 5-net underside solder map.">
-          <img src="images/07_dfr15088_soldering_map.png" alt="DFR-15088 1:1 ProtoBoard soldering map" loading="lazy" />
-          <p>1:1 ProtoBoard &amp; Wago soldering map</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <div class="wrap footer-row">
-      <div>PooPing · Released under <a href="https://github.com/szysz3/poo-ping/blob/main/LICENSE" target="_blank" rel="noopener">GNU GPL-3.0</a></div>
-      <div class="footer-links">
-        <a href="https://github.com/szysz3/poo-ping" target="_blank" rel="noopener">Repository</a>
-        <a href="https://github.com/szysz3/poo-ping/tree/main/firmware" target="_blank" rel="noopener">Firmware</a>
-        <a href="https://github.com/szysz3/poo-ping/tree/main/backend" target="_blank" rel="noopener">Backend</a>
-        <a href="https://github.com/szysz3/poo-ping/tree/main/homeassistant" target="_blank" rel="noopener">Home Assistant</a>
-        <a href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md" target="_blank" rel="noopener">DEV_SETUP.md</a>
-      </div>
-    </div>
-  </footer>
-
-  <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Image preview">
-    <div class="lb-box">
-      <img id="lbImg" src="" alt="" />
-      <div class="lb-cap" id="lbCap"></div>
+<main id="top">
+<section class="band hero"><div class="in">
+  <div>
+    <h1>Know how full the tank is without lifting the lid</h1>
+    <p>PooPing is an open-source level sensor for septic and rainwater tanks. It runs on a battery, reports over LoRa radio, and shows up in Home Assistant with no cloud involved.</p>
+    <div class="go">
+      <a class="main" href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md">Read the build guide</a>
+      <a href="https://github.com/szysz3/poo-ping/releases/latest">Download the STLs</a>
     </div>
   </div>
+  <div class="shot"><img src="images/web/electronics-1400.jpg" srcset="images/web/electronics-800.jpg 800w, images/web/electronics-1400.jpg 1400w" sizes="(max-width:760px) 92vw, 52vw" width="1400" height="935" alt="The sensor node with its lid off: a Feather radio board, three orange Wago connectors and a small power switch inside a slate-blue 3D-printed box"></div>
+</div></section>
 
-  <script>
-    const copyBtn = document.getElementById('copyBtn');
-    const quickCmd = document.getElementById('quickCmd');
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(quickCmd.innerText);
-        copyBtn.textContent = 'Copied';
-        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
-      } catch {
-        copyBtn.textContent = 'Select text';
-      }
-    });
+<section class="band" id="how"><div class="in">
+  <h2>One reading, from the tank to your phone</h2>
+  <div class="path">
+    <svg class="sec" viewBox="0 0 430 600" role="img" aria-label="Cross-section of the tank chimney. The node sits on the concrete lid. A pipe carries the ultrasonic sensor 84 cm down, below a foam disc. The liquid is 904 mm below the sensor, which is 54.4 percent full.">
+      <rect x="0" y="92" width="430" height="508" fill="var(--soil)"/>
+      <rect x="38" y="92" width="26" height="508" fill="var(--wall)"/><rect x="186" y="92" width="26" height="508" fill="var(--wall)"/>
+      <rect x="64" y="92" width="122" height="508" fill="var(--air)"/>
+      <path d="M64 443q15-7 30.5 0t30.5 0 30.5 0 30.5 0V600H64z" fill="var(--water)"/>
+      <rect x="24" y="66" width="202" height="24" rx="2" fill="var(--concrete)"/>
+      <rect x="92" y="28" width="66" height="38" rx="4" fill="var(--print)"/><rect x="86" y="22" width="78" height="9" rx="3" fill="var(--print)"/>
+      <path d="M172 34a16 16 0 0 1 0 22M181 27a27 27 0 0 1 0 36" fill="none" stroke="var(--orange)" stroke-width="3" stroke-linecap="round"/>
+      <rect x="54" y="90" width="142" height="7" fill="var(--print)"/>
+      <rect x="121" y="97" width="8" height="166" fill="var(--print)"/>
+      <rect x="67" y="116" width="54" height="12" fill="var(--foam)"/><rect x="129" y="116" width="54" height="12" fill="var(--foam)"/>
+      <path d="M106 262h38l-6 11h-26z" fill="var(--print)"/>
+      <path d="M116 284q9 6 18 0M111 294q14 9 28 0" fill="none" stroke="var(--orange)" stroke-width="2.5" stroke-linecap="round"/>
+      <g stroke="var(--soft)" stroke-width="1.5" fill="none"><path d="M125 304V432M120 304h10M120 432h10"/><path d="M190 47h50" opacity="0"/><path d="M160 122h72M146 268h86M133 366h99M186 317h46M186 588h46" stroke-dasharray="2 4"/></g>
+      <text x="240" y="40" class="b">Node on the lid</text><text x="240" y="58" class="m">battery, radio, electronics</text>
+      <text x="240" y="127" class="b">50 mm foam disc</text><text x="240" y="145" class="m">keeps the warmth in</text>
+      <text x="240" y="265" class="b">Ultrasonic sensor</text><text x="240" y="283" class="m">on an 84 cm pipe</text>
+      <text x="240" y="322" class="m">Full: 220 mm away</text>
+      <text x="240" y="371" class="b">904 mm = 54.4%</text>
+      <text x="240" y="592" class="m">Empty: 1,720 mm away</text>
+    </svg>
+    <ol>
+      <li><h3>Measure</h3><p>The node wakes up, powers the sensor and takes the middle value of three echoes.</p></li>
+      <li><h3>Send</h3><p>One short LoRa packet goes out at 868 MHz. It takes about an eighth of a second.</p></li>
+      <li><h3>Receive</h3><p>A Heltec board on a USB cable indoors picks it up. One gateway serves several tanks.</p></li>
+      <li><h3>Show</h3><p>A small backend filters bad readings, works out litres and feeds Home Assistant.</p></li>
+    </ol>
+    <img class="phone" src="images/web/dashboard-560.jpg" width="560" height="1215" loading="lazy" alt="Home Assistant on a phone: the tank card shows 54.4 percent, 5,440 litres filled and 4,560 litres free">
+  </div>
+</div></section>
 
-    const lb = document.getElementById('lb');
-    const lbImg = document.getElementById('lbImg');
-    const lbCap = document.getElementById('lbCap');
+<section class="band alt" id="build"><div class="in why">
+  <figure class="fig"><img src="images/web/assembly-900.jpg" width="900" height="1304" loading="lazy" alt="The complete printed rig on a tiled floor: a round rim ring, three spokes, a long drop pipe with the sensor at the end, and the node box connected by a cable">
+    <figcaption>The whole rig before installation. The ring sits on the chimney rim and the box clamps to the lid.</figcaption></figure>
+  <div>
+    <h2>Made for a wet chimney that freezes</h2>
+    <dl>
+      <div><dt>The lid still slides off</dt><dd>Nine printed arcs bolt into one ring that rests on the rim. The lid slides over it, so you can open the tank without taking anything apart.</dd></div>
+      <div><dt>Crooked brickwork is fine</dt><dd>Three bolts push out against the bricks and centre the ring in openings from 56.5 to 62 cm.</dd></div>
+      <div><dt>The box comes indoors, the sensor stays</dt><dd>Flip three levers, pull the cable and carry the electronics inside to charge.</dd></div>
+      <div><dt>Water can't settle on the sensor</dt><dd>The sensor faces stick out 1.2 mm past a bevelled cup, so drops run off to the side.</dd></div>
+    </dl>
+    <div class="cup"><img src="images/web/cup-detail.jpg" width="956" height="492" loading="lazy" alt="Cross-section of the sensor cup, with both sensor faces 1.2 mm proud of the bevelled edge"></div>
+  </div>
+</div></section>
 
-    document.querySelectorAll('.zoomable').forEach(el => {
-      el.addEventListener('click', () => {
-        lbImg.src = el.dataset.src;
-        lbImg.alt = el.dataset.cap || '';
-        lbCap.textContent = el.dataset.cap || '';
-        lb.classList.add('open');
-      });
-    });
+<section class="band"><div class="in">
+  <h2>When it can't see, it says so</h2>
+  <p class="sub">A wet or frosted sensor can easily look like a full tank. PooPing keeps the last good level, tells you how old it is, and names the likely cause.</p>
+  <table>
+    <thead><tr><th>What happens</th><th>What PooPing does</th><th>What you see</th></tr></thead>
+    <tbody>
+      <tr><th>Drops, frost or a cobweb on the sensor</th><td>Rejects the reading and tries again in 2 hours</td><td><b>Cleaning needed</b> after three in a row</td></tr>
+      <tr><th>Loose cable or no power</th><td>Reports it separately from a dirty sensor</td><td><b>Sensor error</b></td></tr>
+      <tr><th>The level suddenly jumps</th><td>Holds the new value until the next reading confirms it</td><td>The old level, then the confirmed one</td></tr>
+      <tr><th>The level rises too fast</th><td>Compares the rise with the time that has passed</td><td><b>Rapid fill</b>, perhaps a running toilet</td></tr>
+      <tr><th>No valid level for 19 hours</th><td>Keeps the last level but marks it as old</td><td><b>Level outdated</b></td></tr>
+      <tr><th>The node goes silent</th><td>Waits 2.4 times the expected sleep</td><td><b>Stale</b></td></tr>
+    </tbody>
+  </table>
+</div></section>
 
-    const closeLb = () => lb.classList.remove('open');
-    lb.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLb(); });
-  </script>
+<section class="band alt" id="battery"><div class="in">
+  <h2>Awake for 1.5 seconds, asleep for up to 8 hours</h2>
+  <div class="power">
+    <div><h3>It checks more often as the tank fills</h3>
+      <div class="bars">
+        <div style="--w:100%"><span>Below 70% full</span><span>every 8 hours</span><i></i></div>
+        <div style="--w:50%"><span>70 to 83%</span><span>every 4 hours</span><i></i></div>
+        <div style="--w:25%;--c:#f08a2c"><span>Above 83%, rising fast or a bad reading</span><span>every 2 hours</span><i></i></div>
+      </div>
+      <p class="note">With a nearly empty battery it stops measuring and reports in once a day, to protect the cell.</p></div>
+    <div><h3>Estimated life on one charge</h3>
+      <div class="bars">
+        <div style="--a:29.2%;--w:16.6%"><span>2,500 mAh Li-Po</span><span>14 to 22 months</span><i></i></div>
+        <div style="--a:41.7%;--w:18.7%"><span>3,500 mAh Molicel 18650, for hard frost</span><span>20 to 29 months</span><i></i></div>
+        <div style="--a:58.3%;--w:25%"><span>5,000 mAh Li-Po</span><span>28 to 40 months</span><i></i></div>
+      </div>
+      <p class="note">Bars run from 0 to 48 months. Calculated from an average draw of 140 to 200 µA over four seasons, not yet proven over a full battery life.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="setup"><div class="in">
+  <h2>Set it up</h2>
+  <div class="steps">
+    <div><div><h3>Build and flash</h3><p>The <a href="https://github.com/szysz3/poo-ping/blob/main/DEV_SETUP.md">build guide</a> covers wiring, soldering, flashing both boards and assembly in ten steps. All 14 printed parts are in the <a href="https://github.com/szysz3/poo-ping/releases/latest">latest release</a>: PETG, no supports.</p></div>
+      <table style="margin:0"><tbody>
+        <tr><th>Node</th><td>Adafruit Feather 32u4 RFM95 (868 MHz), DFRobot SEN0311 waterproof sensor, Pololu 2810 power switch</td></tr>
+        <tr><th>Gateway</th><td>Heltec WiFi LoRa 32 V3 with an 868 MHz antenna</td></tr>
+        <tr><th>Host</th><td>Any Linux machine with Docker and a free USB port</td></tr>
+      </tbody></table></div>
+    <div><div><h3>Start the backend</h3><p>Plug the gateway into the Linux host and run this there. It has no login, so keep port 8000 on your home network.</p></div>
+      <div class="code"><button type="button">Copy</button><pre>git clone https://github.com/szysz3/poo-ping.git
+cd poo-ping
+docker compose up -d --build
+<em># the last reading, as JSON</em>
+curl -s http://localhost:8000/api/pooping</pre></div></div>
+    <div><div><h3>Connect Home Assistant</h3><p>Run this in the Home Assistant terminal with your host's address, then restart. The <a href="https://github.com/szysz3/poo-ping#connect-home-assistant">README</a> adds the tank card, dashboard and phone alerts.</p></div>
+      <div class="code"><button type="button">Copy</button><pre>HOST=192.168.1.50   <em># address of the Linux host</em>
+mkdir -p /config/packages
+curl -s "http://$HOST:8000/api/homeassistant/package" \
+  -o /config/packages/pooping.yaml</pre></div></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="drawings"><div class="in">
+  <h2>Drawings</h2>
+  <div class="draw" id="draw"></div>
+</div></section>
+</main>
+
+<footer><div class="band"><div class="in">
+  <p>PooPing is free software under the <a href="https://github.com/szysz3/poo-ping/blob/main/LICENSE">GPL-3.0</a>, including the CAD files.</p>
+  <a href="https://github.com/szysz3/poo-ping">Source</a>
+  <a href="https://github.com/szysz3/poo-ping/blob/main/docs/REFERENCE.md">API reference</a>
+  <a href="https://github.com/szysz3/poo-ping/issues">Report a problem</a>
+</div></div></footer>
+
+<dialog id="view" aria-label="Drawing"><img alt=""><div><span></span><button type="button">Close</button></div></dialog>
+
+<script>
+{
+  const drawings=[
+    ['d-chimney','chimney_architecture.jpg','The chimney in cross-section'],
+    ['d-cup','sensor_cup_cross_section.jpg','Sensor cup that sheds water'],
+    ['d-baffle','04_xps_baffle_detail.jpg','Foam disc and cutting template'],
+    ['d-ring','05_bolted_ring_assembly.jpg','Rim ring and lid clamp'],
+    ['d-centering','06_ring_centering_mechanics.jpg','Centring the ring in rough brickwork'],
+    ['d-solder','07_dfr15088_soldering_map.png','Soldering map for the board'],
+    ['d-wago','08_wago_enclosure_wiring.png','Wiring inside the enclosure'],
+    ['d-coating','09_plastik70_and_disconnect.png','Coating the board and disconnecting it']
+  ];
+  const view=document.getElementById('view'),big=view.querySelector('img'),cap=view.querySelector('span');
+  const box=document.getElementById('draw');
+  for(const [thumb,file,title] of drawings){
+    const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Enlarge: '+title);
+    const i=new Image();i.loading='lazy';i.alt='';i.src='images/web/'+thumb+'.jpg';
+    const s=document.createElement('span');s.textContent=title;
+    b.append(i,s);
+    b.onclick=()=>{big.src='images/'+file;big.alt=title;cap.textContent=title;view.showModal()};
+    box.append(b);
+  }
+  view.onclick=e=>{if(e.target===view||e.target.tagName==='BUTTON')view.close()};
+  view.onclose=()=>big.removeAttribute('src');
+  for(const b of document.querySelectorAll('.code button'))b.onclick=async()=>{
+    const pre=b.nextElementSibling;
+    try{await navigator.clipboard.writeText(pre.textContent);b.textContent='Copied'}
+    catch{getSelection().selectAllChildren(pre);b.textContent='Selected'}
+    setTimeout(()=>b.textContent='Copy',1600);
+  };
+}
+</script>
 </body>
 </html>

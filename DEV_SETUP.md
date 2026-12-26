@@ -70,7 +70,7 @@ For the deep-chimney `84 cm` PVC tripod drop, extend the factory `SEN0311` lead 
 5. Connect the Feather via **Micro-USB** (data cable, not charge-only), select **Tools → Board → Adafruit AVR Boards → Adafruit Feather 32u4**, pick the USB serial port, and click **Upload**.
 6. Open **Tools → Serial Monitor** at **`115200` baud**. You should see:
    * **2 short red LED blinks** on boot (RFM95 OK) and `[OK] RFM95 initialized: 868.125 MHz, SF7, BW 125 kHz...`
-   * Every **`~6.5–7 seconds`** (`5 s` wait + `~1.4 s` 3-frame ultrasonic read + `0.11 s` LoRa TX; LED flashes briefly during TX):
+   * Every **`~6.5–7 seconds`** (`5 s` wait + `~1.4 s` 3-frame ultrasonic read + `0.12 s` LoRa TX; LED flashes briefly during TX):
      ```text
      TX -> {"id":"septic","d":1420,"v":4.132,"t":23,"s":4,"q":0,"n":8,"c":1}  (OK)
      ```
@@ -237,6 +237,22 @@ If your battery drops faster than expected (`> 5 mV/day` at steady outdoor tempe
 2. Verify polarity (`Red = +`, `Black = -`) and connect to either:
    * A **CC/CV bench power supply** set to **`4.20 V`** exact, current limit **`0.5–1.0 A`** (`0.2C–0.4C` for the `2500 mAh` cell). Charge at room temperature (`10–30 °C`, **never charge a frozen Li-Po below `0 °C`**!) until current tapers below **`50 mA`**.
    * Or a verified external **1S `4.20 V` TP4056 / Li-Po USB charger** (measure open-circuit output `4.20 V` before connecting — cheap faulty dongles can output `< 1 V` and falsely show green!).
+
+### 8.3 Optional Low-Power Mod (`~69–108 µA` Average)
+
+The stock Feather averages `~140–200 µA` over four seasons. Three changes bring that down to `~69–108 µA`. None of them is needed for normal use.
+
+| Where the current goes | Stock | After the mod |
+| :--- | :---: | :--- |
+| `AP2112K` regulator (`~55 µA`), `A9` battery divider (`~20 µA`), Li-Po protection (`~4 µA`) | `~80–95 µA` | Replace the `200 kΩ` divider with `1 MΩ` in total |
+| Feather `D1` (`MBR120VLSFT1G`) reverse leakage | `~15–40 µA` at `20 °C`, `~150–400 µA` at `45–50 °C` | `< 0.1 µA` with a `BAS16` or `1N4148WS` in its place |
+| ATmega32u4 sleep, watchdog and `2.6 V` brown-out detector (`efuse 0xCB`) | `~25 µA` | `~4.8 µA` with the brown-out detector off (`efuse 0xFF`) |
+| Pololu 2810 off, `SEN0311` unpowered | `< 0.2 µA` | No change |
+| Measuring and sending, averaged over an `8 h` cycle | `~0.8 µA` | No change |
+
+* **`D1` diode:** gives the most in summer, because the stock Schottky diode leaks more as the box heats up.
+* **`1 MΩ` divider:** the ADC then reads a much higher source resistance, so compare the reported `battery_v` with a multimeter afterwards.
+* **Brown-out fuse:** changing it needs an ISP programmer; the USB bootloader cannot write fuses. Without the detector the chip can misbehave as the battery runs flat, so keep the low-battery hibernation enabled.
 
 ---
 

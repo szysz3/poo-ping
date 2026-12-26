@@ -72,8 +72,8 @@ if [[ ! -e "${SERIAL_PORT}" ]]; then
   echo "  [NOTE] ${SERIAL_PORT} is not plugged in right now — service will auto-connect once Heltec V3 is plugged in."
 fi
 
-# 2. Ensure python3-venv is available
-if ! python3 -m venv --help >/dev/null 2>&1; then
+# 2. Ensure python3-venv is available (Debian/Ubuntu ship the venv module without ensurepip, so check for that)
+if ! python3 -c 'import ensurepip' >/dev/null 2>&1; then
   echo "[INFO] Installing python3-venv..."
   sudo apt-get update -qq && sudo apt-get install -y python3-venv
 fi

@@ -158,10 +158,8 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  echo "Error: Docker image '$IMAGE' not found locally." >&2
-  echo "Pull it with: docker pull $IMAGE" >&2
-  echo "Or pass --image <your-openscad-image>." >&2
-  exit 1
+  echo "Downloading OpenSCAD image '$IMAGE' (first run only)..."
+  docker pull "$IMAGE"
 fi
 
 SPECS=()
