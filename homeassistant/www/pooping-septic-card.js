@@ -10,7 +10,7 @@
  */
 
 (() => {
-const CARD_VERSION = "2.0.0";
+const CARD_VERSION = "2.1.0";
 
 const DEFAULT_ENTITIES = {
   fill_level: "sensor.pooping_septic_fill_level",
@@ -415,6 +415,7 @@ class PooPingSepticCard extends HTMLElement {
       title: "Septic Tank",
       alert_threshold: 85,
       height: 220,
+      navigation_path: "",
       theme_mode: "auto",
       entities: { ...DEFAULT_ENTITIES },
     };
@@ -436,6 +437,7 @@ class PooPingSepticCard extends HTMLElement {
       title: "Septic Tank",
       alert_threshold: 85,
       height: 220,
+      navigation_path: "",
       theme_mode: "auto",
       ...config,
       entities: {
@@ -504,6 +506,11 @@ class PooPingSepticCard extends HTMLElement {
     };
 
     this._el.card.addEventListener("click", () => {
+      if (this._config.navigation_path) {
+        window.history.pushState(null, "", this._config.navigation_path);
+        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+        return;
+      }
       const entityId = this._config.entities.fill_level;
       if (!entityId) return;
       this.dispatchEvent(
@@ -521,6 +528,9 @@ class PooPingSepticCard extends HTMLElement {
   _applyConfig() {
     if (!this._el) return;
     this._el.title.textContent = this._config.title || "Septic Tank";
+    this._el.card.title = this._config.navigation_path
+      ? `Tap to open ${this._config.title || "Septic Tank"}`
+      : "Tap for fill history";
     const h = Math.max(150, Math.min(360, Number(this._config.height) || 220));
     this.style.setProperty("--ps-height", `${h}px`);
 
