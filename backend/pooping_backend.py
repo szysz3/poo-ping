@@ -75,12 +75,22 @@ PERSISTED_KEYS = (
     "unexpected_reboots",
     "battery_samples",
     "last_update",
+    "last_level_at",
+    "pre_drop_mm",
     "status",
 )
 
 MAX_BATTERY_SAMPLES = 24
 MIN_BATTERY_SAMPLE_SPACING_S = 3600
 RECHARGE_JUMP_V = 0.08
+
+# rapid_fill_alert_mm is the rise allowed within one normal wake cycle: 8h max sleep + AVR WDT cold drift.
+# After a longer gap (outage, blind sensor, hibernate) the threshold grows with the elapsed time.
+RAPID_FILL_REF_HOURS = 9.0
+
+# A level older than this is reported as level_outdated: 8h max sleep + AVR WDT drift + 1 missed packet.
+# Deliberately not stale_after_seconds: that is tunable per tank and may be shorter than one 8h sleep.
+LEVEL_OUTDATED_AFTER_S = 68400
 
 # 68400s (19h) fallback accommodates 8h max adaptive sleep + AVR WDT drift + 1 missed packet;
 # when firmware sends `"n"` (2/4/8/24h), build_tank_snapshot() scales staleness dynamically (2.4x wake interval).
@@ -119,6 +129,15 @@ def _is_num(val: Any) -> bool:
     return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
 
 
+def _seconds_since(iso_ts: Any, now_dt: datetime) -> Optional[float]:
+    if not isinstance(iso_ts, str):
+        return None
+    try:
+        return max(0.0, (now_dt - datetime.fromisoformat(iso_ts)).total_seconds())
+    except Exception:
+        return None
+
+
 config_path: Optional[Path] = None
 config_mtime: float = -1.0
 default_tank_id: str = "septic"
@@ -151,6 +170,8 @@ def _empty_tank_state() -> dict[str, Any]:
         "unexpected_reboots": 0,
         "battery_samples": [],
         "last_update": None,
+        "last_level_at": None,
+        "pre_drop_mm": None,
         "status": "waiting_for_first_packet",
     }
 
@@ -317,6 +338,15 @@ def calc_battery_mv_per_day(samples: Any) -> Optional[float]:
     return round(slope, 1)
 
 
+def _restore_tank_state(st: dict[str, Any], saved: dict[str, Any]) -> None:
+    for key in PERSISTED_KEYS:
+        if key in saved:
+            st[key] = saved[key]
+    # State files written before last_level_at existed: the last packet carried the level only if it was accepted
+    if "last_level_at" not in saved and st.get("status") in ("ok", "ok_noisy"):
+        st["last_level_at"] = st.get("last_update")
+
+
 def load_persisted_state() -> None:
     if not STATE_FILE.exists():
         return
@@ -329,16 +359,10 @@ def load_persisted_state() -> None:
                 for tid, tdata in saved["tanks"].items():
                     tid_str = str(tid)
                     if isinstance(tdata, dict) and VALID_TANK_ID_RE.match(tid_str):
-                        st = tank_states.setdefault(tid_str, _empty_tank_state())
-                        for key in PERSISTED_KEYS:
-                            if key in tdata:
-                                st[key] = tdata[key]
+                        _restore_tank_state(tank_states.setdefault(tid_str, _empty_tank_state()), tdata)
             else:
                 # Seamless migration from legacy single-tank flat last_state.json
-                st = tank_states.setdefault(default_tank_id, _empty_tank_state())
-                for key in PERSISTED_KEYS:
-                    if key in saved:
-                        st[key] = saved[key]
+                _restore_tank_state(tank_states.setdefault(default_tank_id, _empty_tank_state()), saved)
     except Exception as exc:
         logger.warning("Failed to load persisted state from %s: %s", STATE_FILE, exc)
 
@@ -381,6 +405,8 @@ def process_packet(payload: dict[str, Any]) -> Optional[str]:
             auto_discovered_configs[tank_id] = cfg
 
         st = tank_states.setdefault(tank_id, _empty_tank_state())
+        now_dt = datetime.now(timezone.utc)
+        now_iso = now_dt.isoformat()
 
         dist = payload.get("d")
         vbat = payload.get("v")
@@ -485,9 +511,21 @@ def process_packet(payload: dict[str, Any]) -> Optional[str]:
                 st["volume_liters"] = vol_l
                 st["remaining_liters"] = rem_l
                 st["level_change_mm"] = delta_up if isinstance(prev_dist, int) else 0
-                st["rapid_fill_alert"] = bool(
-                    rapid_thresh is not None and isinstance(prev_dist, int) and delta_up >= rapid_thresh
-                )
+
+                rapid_fill = False
+                pre_drop = None
+                if rapid_thresh is not None and isinstance(prev_dist, int):
+                    level_age_s = _seconds_since(st.get("last_level_at"), now_dt) or 0.0
+                    allowed_rise = rapid_thresh * max(1.0, level_age_s / (RAPID_FILL_REF_HOURS * 3600))
+                    # Back at the level seen just before a sudden drop: the drop was a false far echo, not an inflow
+                    last_pre_drop = st.get("pre_drop_mm")
+                    returned = isinstance(last_pre_drop, int) and abs(dist_int - last_pre_drop) <= rapid_thresh
+                    rapid_fill = delta_up >= allowed_rise and not returned
+                    if -delta_up >= rapid_thresh:
+                        pre_drop = prev_dist
+                st["rapid_fill_alert"] = rapid_fill
+                st["pre_drop_mm"] = pre_drop
+                st["last_level_at"] = now_iso
 
                 if q_code == 1:
                     st["consecutive_errors"] = int(st.get("consecutive_errors") or 0) + 1
@@ -499,9 +537,6 @@ def process_packet(payload: dict[str, Any]) -> Optional[str]:
                     st["consecutive_errors"] = 0
                     st["status"] = "ok"
                     st["sensor_health"] = "healthy"
-
-        now_dt = datetime.now(timezone.utc)
-        now_iso = now_dt.isoformat()
 
         prev_vbat = st.get("battery_v")
         prev_wake = st.get("wake_count")
@@ -582,17 +617,18 @@ def build_tank_snapshot(tank_id: str) -> dict[str, Any]:
     else:
         stale_after = int(cfg.get("stale_after_seconds") or 68400)
 
-    is_stale = False
-    last_update = st.get("last_update")
+    now_dt = datetime.now(timezone.utc)
     current_status = str(st.get("status") or "")
-    if last_update and current_status != "waiting_for_first_packet":
-        try:
-            dt = datetime.fromisoformat(last_update)
-            age_s = (datetime.now(timezone.utc) - dt).total_seconds()
-            if age_s > stale_after:
-                is_stale = True
-        except Exception:
-            pass
+    packet_age_s = _seconds_since(st.get("last_update"), now_dt)
+    is_stale = (
+        current_status != "waiting_for_first_packet" and packet_age_s is not None and packet_age_s > stale_after
+    )
+
+    # Packets keep arriving while the sensor is blind or the node hibernates, so the level needs its own age check
+    level_age_s = _seconds_since(st.get("last_level_at"), now_dt)
+    st["level_outdated"] = st.get("distance_mm") is not None and (
+        level_age_s is None or level_age_s > LEVEL_OUTDATED_AFTER_S
+    )
 
     if is_stale:
         st["status"] = "stale"
@@ -602,6 +638,7 @@ def build_tank_snapshot(tank_id: str) -> dict[str, Any]:
         else:
             st["status"] = "gateway_disconnected"
 
+    st.pop("pre_drop_mm", None)
     raw_samples = st.pop("battery_samples", [])
     st["battery_mv_per_day"] = calc_battery_mv_per_day(raw_samples)
     st["stale_after_seconds"] = stale_after
@@ -728,6 +765,7 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "        availability: \"{{ value_json is mapping and value_json.status is not none }}\"",
                 "        json_attributes:",
                 "          - last_update",
+                "          - last_level_at",
                 "          - signal_quality",
                 "          - next_wake_hours",
                 "          - stale_after_seconds",
@@ -785,6 +823,13 @@ def render_homeassistant_yaml(base_url: str) -> str:
                 "        value_template: \"{{ value_json.sensor_health == 'needs_cleaning' }}\"",
                 "        device_class: problem",
                 "        icon: mdi:spray-bottle",
+                "        availability: \"{{ value_json is mapping }}\"",
+                "",
+                f"      - name: {_qname('Level Outdated')}",
+                f"        unique_id: {prefix}_level_outdated",
+                "        value_template: \"{{ value_json.level_outdated | default(false) }}\"",
+                "        device_class: problem",
+                "        icon: mdi:clock-alert-outline",
                 "        availability: \"{{ value_json is mapping }}\"",
                 "",
                 f"      - name: {_qname('Battery Low')}",

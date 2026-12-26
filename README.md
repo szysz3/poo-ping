@@ -151,7 +151,7 @@ Auto-detects `/dev/serial/by-id/...`, installs `/opt/pooping` + `pooping.service
    * **Single tab inside an existing multi-tab dashboard (safe — never touches other tabs):** copy [`homeassistant/pooping_tab_card.yaml`](homeassistant/pooping_tab_card.yaml) (`pbcopy < homeassistant/pooping_tab_card.yaml`) → open your tab → **Edit (top-right pencil) → Tab pencil → `⋮` → Edit in YAML** → paste & **Save**.
    * **Standalone sidebar dashboard:** create a blank `PooPing` dashboard under *Settings → Dashboards* → **Edit → `⋮` → Raw configuration editor** → paste [`homeassistant/pooping_dashboard.yaml`](homeassistant/pooping_dashboard.yaml) & **Save**.
 4. **2-Decimal Battery Voltage (`4.07 V`):** Home Assistant defaults `device_class: voltage` to whole numbers (`4 V`). Click **`Battery Voltage`** on your dashboard → **⚙️ (Gear)** → **Display precision → `4.07`** → **Update**.
-5. **Optional Push Alerts:** See [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) for mobile alerts (`≥ 85%` full, rapid fill / leak, `≤ 15%` low battery, sensor cleaning needed, stale/offline).
+5. **Optional Push Alerts:** See [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) for mobile alerts (`≥ 85%` full, rapid fill / leak, `≤ 15%` low battery, sensor cleaning needed, level outdated, stale/offline).
 
 ---
 
@@ -208,7 +208,9 @@ To add a second node on a rainwater tank:
 | `2,500 mAh` 1S Li-Po (under-PCB tray) | `-10 °C` | `~14–22 months` |
 | `LP105085` `5,000 mAh` 1S Li-Po (under-PCB tray) | `-20 °C` | `~2.3–3.3 years` |
 | `Molicel INR18650-M35A` (`3,500 mAh` + 1S PCM) | `-40 °C` | `~1.7–2.4 years` |
-| `ER26500M` `6,500 mAh` `3.6 V Li-SOCl2` *(primary, diode req.)* | `-55 °C` | `~4.0 years` |
+| `ER26500M` `6,500 mAh` `3.6 V Li-SOCl2` *(primary, diode req.; **not supported yet**, see below)* | `-55 °C` | `~4.0 years` (theoretical) |
+
+> **Li-SOCl2 cells:** the firmware hibernate cutoff (`3.42 V`) and the backend battery curve are tuned for Li-Po. A `3.6 V` primary cell reads as `~7%` and, after the diode drop, can fall below the cutoff and keep the node in `24 h` hibernation.
 
 ---
 
@@ -268,11 +270,12 @@ Endpoints served by [`backend/pooping_backend.py`](backend/pooping_backend.py) o
 | :--- | :--- | :--- |
 | `distance_mm`, `fill_percent`, `volume_liters`, `remaining_liters` | Computed | Latest accepted level reading & tank volumes from `tanks.json` calibration (`1720 / 220 mm`, `10,000 L`). Held on `sensor_error` / `close_fouling` / `low_battery_hibernate`. |
 | `battery_v`, `battery_percent` | Firmware `v` (16× ADC) | Resting 3-decimal Li-Po open-circuit voltage (`V`) and temperature-independent 1S Li-Po lookup `%`. |
-| `battery_mv_per_day` | Backend OLS slope | Rolling linear-regression battery drain rate (`mV/day`, populated after ≥ 3 wakes spanning ≥ 6 h). `< 3 mV/day` at steady temp = zero hardware leak. |
+| `battery_mv_per_day` | Backend OLS slope | Rolling linear-regression battery drain rate (`mV/day`, populated after ≥ 3 wakes spanning ≥ 24 h). `< 3 mV/day` at steady temp = zero hardware leak. |
 | `enclosure_temp_c` | Firmware `t` | Internal ATmega32u4 die temperature (`°C`, calibrated via `TEMP_OFFSET_C`). |
 | `sample_spread_mm` | Firmware `s` | Max − min ultrasonic spread (`mm`) across the 3-frame burst (`null` on timeout/fouling). |
 | `rssi_dbm`, `snr_db` | Heltec V3 gateway | Received `868.125 MHz` LoRa signal strength (`dBm`) & signal-to-noise ratio (`dB`). |
-| `level_change_mm`, `rapid_fill_alert`, `pending_spike_mm` | Backend filter | Delta vs previous accepted reading, rapid-inflow alert flag (`≥ 120 mm`), and unconfirmed jump held for 1-cycle confirmation. |
+| `last_update`, `last_level_at`, `level_outdated` | Backend | Time of the last packet, time of the last **accepted level reading**, and a flag set when that reading is older than `19 h`. Packets keep arriving while the sensor is blind or the node hibernates, so only `last_level_at` tells you how old the level is. |
+| `level_change_mm`, `rapid_fill_alert`, `pending_spike_mm` | Backend filter | Delta vs previous accepted reading, rapid-inflow alert flag (`≥ 120 mm` per wake cycle; the threshold grows with elapsed time after gaps over `9 h`, and a return to the level before a false far echo is ignored), and unconfirmed jump held for 1-cycle confirmation. |
 | `wake_count`, `unexpected_reboots` | Firmware `c` / Backend | Monotonic boot-session wake counter; if `c` resets to `1` unexpectedly, `unexpected_reboots` increments (spots brownouts or manual resets). |
 | `next_wake_hours`, `stale_after_seconds` | Firmware `n` / Backend | Node's scheduled next deep sleep (`8` / `4` / `2` / `24 h`) and dynamic staleness deadline (`2.4×` `next_wake_hours`). |
 | `gateway_ok`, `serial_error` | Backend serial thread | Live USB-C connection state to the Heltec V3 gateway (`false` + error string if unplugged). |
@@ -303,13 +306,14 @@ All parts are parametric OpenSCAD and print in **PETG with zero supports** (`0.2
 | [`firmware/pooping_node/pooping_node.ino`](firmware/pooping_node/pooping_node.ino) | Feather 32u4 RFM95 node firmware (`SF7`, 3-frame median, `q = 5 acoustic_blind`, `8 s` WDT, cold-aware `3.32 V` hibernate, adaptive `8h/4h/2h` sleep) |
 | [`firmware/pooping_gateway/pooping_gateway.ino`](firmware/pooping_gateway/pooping_gateway.ino) | Heltec WiFi LoRa 32 V3 USB-C gateway firmware (`SF7`, RadioLib v8 + OLED + boot/RX auto-recovery) |
 | [`backend/pooping_backend.py`](backend/pooping_backend.py) | FastAPI multi-tank REST API (hot-reloading `tanks.json`, `q = 5 acoustic_blind`, dynamic staleness, 1S Li-Po OCV, HA YAML generator) |
+| [`backend/tests/`](backend/tests/) | Backend test suite: `pip install -r backend/requirements-dev.txt && pytest backend/tests` |
 | [`backend/tanks.json`](backend/tanks.json) / [`tanks.example.json`](backend/tanks.example.json) | Production tank calibration (`1720 / 220 mm` on 84 cm PVC tripod, `10,000 L`) & 2-tank rainwater example |
 | [`docker-compose.yml`](docker-compose.yml) / [`backend/Dockerfile`](backend/Dockerfile) | 1-command Docker Compose deployment (USB hot-plug safe, persistent `./data/` volume) |
 | [`backend/install_backend.sh`](backend/install_backend.sh) / [`pooping.service`](backend/pooping.service) | Alternative 1-click native Ubuntu `systemd` installer & unit template |
-| [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) | Static REST sensor reference (12 sensors + 4 binary sensors) |
+| [`homeassistant/configuration.yaml`](homeassistant/configuration.yaml) | Static REST sensor reference (12 sensors + 5 binary sensors) |
 | [`homeassistant/www/pooping-septic-card.js`](homeassistant/www/pooping-septic-card.js) | Zero-dependency glassmorphic animated liquid Lovelace card (`custom:pooping-septic-card`) |
 | [`homeassistant/pooping_dashboard.yaml`](homeassistant/pooping_dashboard.yaml) / [`pooping_tab_card.yaml`](homeassistant/pooping_tab_card.yaml) | Responsive 3-column Sections dashboard & single-tab view |
-| [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) | Mobile push notification automations (`≥85%`, rapid fill, low battery, cleaning, stale) |
+| [`homeassistant/dashboard_and_automations.yaml`](homeassistant/dashboard_and_automations.yaml) | Mobile push notification automations (`≥85%`, rapid fill, low battery, cleaning, level outdated, stale) |
 | [`cad/`](cad/) | Parametric OpenSCAD sources: [`node_enclosure.scad`](cad/node_enclosure.scad), [`rim_ring.scad`](cad/rim_ring.scad), [`sensor_cup_and_baffle.scad`](cad/sensor_cup_and_baffle.scad), [`gateway_case.scad`](cad/gateway_case.scad) |
 | [`export_stl.sh`](export_stl.sh) | 1-command Docker OpenSCAD exporter (strictly **1 model → 1 STL**: `./export_stl.sh`, `./export_stl.sh node`, `./export_stl.sh ring`, `./export_stl.sh baffle`, `./export_stl.sh gateway`) → 14 `.stl` files in `./stl/` |
 | [`DEV_SETUP.md`](DEV_SETUP.md) & `docs/images/` | Step-by-step wiring, ProtoBoard soldering & `Plastik 70`, sleep-current diagnostics, bolted ring & XPS/cup assembly with engineering diagrams |

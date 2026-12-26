@@ -81,6 +81,7 @@ rest:
         availability: "{{ value_json is mapping and value_json.status is not none }}"
         json_attributes:
           - last_update
+          - last_level_at
           - signal_quality
           - next_wake_hours
           - stale_after_seconds
@@ -129,6 +130,13 @@ rest:
         value_template: "{{ value_json.sensor_health == 'needs_cleaning' }}"
         device_class: problem
         icon: mdi:spray-bottle
+        availability: "{{ value_json is mapping }}"
+
+      - name: "PooPing Septic Level Outdated"
+        unique_id: pooping_level_outdated
+        value_template: "{{ value_json.level_outdated | default(false) }}"
+        device_class: problem
+        icon: mdi:clock-alert-outline
         availability: "{{ value_json is mapping }}"
 
       - name: "PooPing Septic Battery Low"

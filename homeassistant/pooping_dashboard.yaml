@@ -21,7 +21,7 @@ views:
             entities:
               - type: attribute
                 entity: sensor.pooping_septic_status
-                attribute: last_update
+                attribute: last_level_at
                 name: Last Reading
                 icon: mdi:clock-outline
                 time_format: datetime # or: relative
@@ -57,6 +57,8 @@ views:
                 name: Rapid Fill / Leak Alert
               - entity: binary_sensor.pooping_septic_sensor_cleaning_needed
                 name: Cleaning Needed
+              - entity: binary_sensor.pooping_septic_level_outdated
+                name: Level Outdated
               - entity: binary_sensor.pooping_septic_battery_low
                 name: Battery Low
 

@@ -14,7 +14,7 @@
 #     entities:
 #       - type: attribute
 #         entity: sensor.pooping_septic_status
-#         attribute: last_update
+#         attribute: last_level_at
 #         name: Last Reading
 #         icon: mdi:clock-outline
 #         time_format: datetime # or: relative
@@ -34,6 +34,8 @@
 #         name: Rapid Fill / Leak Alert
 #       - entity: binary_sensor.pooping_septic_sensor_cleaning_needed
 #         name: Cleaning Needed
+#       - entity: binary_sensor.pooping_septic_level_outdated
+#         name: Level Outdated
 #       - entity: binary_sensor.pooping_septic_battery_low
 #         name: Battery Low
 
@@ -95,6 +97,28 @@ automation:
         data:
           title: "PooPing Sensor Needs Wiping"
           message: "3 consecutive fouled or error readings detected. Wipe condensation/spiderwebs off the ultrasonic eyes."
+
+  - id: pooping_septic_level_outdated_alert
+    alias: "PooPing: Tank Level Outdated"
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.pooping_septic_level_outdated
+        to: "on"
+        for: "01:00:00"
+    condition:
+      # The stale alert below already covers a node that has gone silent
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: sensor.pooping_septic_status
+            state: "stale"
+    action:
+      - service: notify.notify
+        data:
+          title: "Septic Level Not Updating"
+          message: >
+            The node is online but has no valid level reading (status: {{ states('sensor.pooping_septic_status') }}).
+            {{ states('sensor.pooping_septic_fill_level') }}% is the last known level, so the >= 85% alert cannot fire.
 
   - id: pooping_septic_stale_alert
     alias: "PooPing: Sensor Offline / Stale"
